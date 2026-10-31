@@ -160,6 +160,7 @@ def _frame_blocks_sizeof(fb: "_FrameBlocks") -> int:
 class FfmpegBlockDataProvider:
     """H.264 逐块数据来源。实现 adapters.base.BlockDataProvider 协议。"""
 
+    frame_order = 'display'
     codec = "h264"
 
     def __init__(self, es_path: Path) -> None:

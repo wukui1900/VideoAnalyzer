@@ -87,3 +87,43 @@ def test_changing_component_invalidates_inflight_detail(indexed, monkeypatch):
     indexed._on_chroma_tree_toggled(True)
     old.run()
     assert indexed.blocks_panel.rowCount() == 0
+
+
+def test_cancelling_light_upgrade_restores_pixels_without_retry_loop(indexed):
+    from video_analyzer.core.index_builder import build_index
+    from video_analyzer.models.enums import OverlayKind
+    indexed.session.index = build_index(indexed.session.es, light=True)
+    indexed.overlay_actions[OverlayKind.MB_PARTITION].setChecked(True)
+    task = indexed.runner.tasks[-1]
+    task.cancel()
+    task.run()
+    assert not indexed._upgrading
+    assert indexed._analysis_cancelled
+    decoded = indexed.runner.tasks[-1]
+    assert decoded is not task
+    count = len(indexed.runner.tasks)
+    decoded.run()
+    assert len(indexed.runner.tasks) == count
+    assert indexed._displayed_frame == indexed.state.current_frame
+
+
+def test_playback_waits_for_matching_overlay_before_advancing(indexed, monkeypatch):
+    from video_analyzer.models.enums import OverlayKind
+    shown = Mock()
+    monkeypatch.setattr(indexed.playback, 'report_frame_shown', shown)
+    indexed.overlay_actions[OverlayKind.MB_PARTITION].setChecked(True)
+    indexed.goto_frame(0)
+    indexed.runner.tasks[-1].run()
+    shown.assert_not_called()
+    indexed.runner.tasks[-1].run()
+    shown.assert_called_once()
+
+
+def test_click_after_cancelled_pixel_request_restarts_decode_and_shows_details(indexed):
+    indexed._displayed_frame = None
+    indexed.picture.block_clicked.emit(100, 100)
+    assert len(indexed.runner.tasks) == 1
+    indexed.runner.tasks[-1].run()
+    assert indexed._displayed_frame == indexed.state.current_frame
+    indexed.runner.tasks[-1].run()
+    assert indexed.blocks_panel.rowCount() > 5

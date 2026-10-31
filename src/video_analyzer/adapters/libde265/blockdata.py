@@ -125,6 +125,7 @@ def _mb_type_of(cb: _CodingBlock) -> MbType:
 class Libde265BlockDataProvider:
     """HEVC 逐块数据来源。满足 adapters.base.BlockDataProvider 协议。"""
 
+    frame_order = 'display'
     codec = "hevc"
 
     def __init__(self, es_path: Path, *, library_path: Path | None = None) -> None:

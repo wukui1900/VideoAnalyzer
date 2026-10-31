@@ -24,6 +24,8 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from video_analyzer.adapters.native_paths import vendor_paths
+
 from video_analyzer.models.cache import LruCache, block_set_sizeof
 from video_analyzer.models.blocks import (
     BlockInfo,
@@ -72,8 +74,7 @@ class InspectUnavailable(Exception):
 
 def default_inspect_path() -> Path:
     name = "inspect.exe" if platform.system() == "Windows" else "inspect"
-    root = Path(__file__).resolve().parents[3].parent
-    return root / "vendor" / "libaom" / name
+    return vendor_paths('libaom', name)[0]
 
 
 def candidate_paths() -> list[Path]:
@@ -81,7 +82,8 @@ def candidate_paths() -> list[Path]:
     env = os.environ.get("VIDEO_ANALYZER_LIBAOM_INSPECT")
     if env:
         out.append(Path(env))
-    out.append(default_inspect_path())
+    name = 'inspect.exe' if platform.system() == 'Windows' else 'inspect'
+    out.extend(vendor_paths('libaom', name))
     return out
 
 

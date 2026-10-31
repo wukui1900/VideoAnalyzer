@@ -21,7 +21,7 @@ from video_analyzer.models.cache import (
     numpy_frame_sizeof,
 )
 from video_analyzer.core.config import Config
-from video_analyzer.core.frame_locator import gop_of, plan_decode
+from video_analyzer.core.frame_locator import gop_of
 from video_analyzer.core.index_builder import (
     IndexProgress,
     StreamIndex,
@@ -137,6 +137,27 @@ class AnalysisSession:
         assert self.index is not None
         return self.index
 
+    @_serialized("_pixel_lock")
+    @_serialized("_provider_lock")
+    def ensure_full_index(self, *, cancel=None, progress=None):
+        """Upgrade atomically; cancelled analysis leaves the light index intact."""
+        if self.index is not None and not self.index.is_light:
+            return self.index
+        completed = None
+        for item in build_index_iter(self.es, light=False, cancel=cancel):
+            if isinstance(item, StreamIndex):
+                completed = item
+            elif progress is not None:
+                progress(item)
+        if cancel is not None:
+            cancel.raise_if_cancelled()
+        if completed is None:
+            raise RuntimeError('完整索引未完成')
+        self.clear_caches()
+        self._tools = None
+        self.index = completed
+        return completed
+
     @property
     def frame_count(self) -> int:
         return self.index.frame_count if self.index else 0
@@ -207,36 +228,39 @@ class AnalysisSession:
         budget = min(MAX_BATCH_BYTES, self._frame_cache.max_bytes or MAX_BATCH_BYTES)
         batch = max(1, min(self.config.decode.batch_frames,
                            self._frame_cache.max_items, budget // max(1, estimated_bytes)))
-        plan = plan_decode(
-            idx,
-            decode_order,
-            cached_frames=set(self._frame_cache.keys()),
-            batch=batch,
-            frame_bytes=estimated_bytes,
-        )
-        if plan is None:
-            cached = self._frame_cache.get(decode_order)
-            if cached is not None:
-                return cached
-            return DecodedFrame.failed(decode_order, "无法制定解码计划")
-
+        output_order = entry.display_order
+        if output_order is None:
+            if not idx.is_light:
+                return DecodedFrame.failed(decode_order, "无法确定该访问单元的显示顺序，不能匹配像素与块信息")
+            # Light browsing exposes output ordinals until full analysis is requested.
+            output_order = decode_order
+        start = max(0, output_order - batch // 2)
+        count = min(batch, idx.frame_count - start)
         from video_analyzer.adapters.backend import create_pixel_decoder
-
         if self._pixel_decoder is None:
             self._pixel_decoder = create_pixel_decoder(self.es.data_path)
+        position = getattr(self._pixel_decoder, 'position', None)
+        if position is not None and start < position <= output_order:
+            # Earlier outputs already passed through this decoder. Do not rewind
+            # merely to refill the backward half of the prefetch window.
+            start = position
+            count = min(batch, idx.frame_count - start)
         frames = self._pixel_decoder.decode_range(
-            start_frame=decode_order,
-            count=min(batch, plan.start_frame + plan.count - decode_order),
-            width=width,
-            height=height,
-            pix_fmt=pix_fmt,
-            cancel=cancel,
+            start_frame=start, count=count, width=width, height=height,
+            pix_fmt=pix_fmt, cancel=cancel,
         )
-        for f in frames:
-            self._frame_cache.put(f.decode_order, f)
-
-        result = self._frame_cache.get(decode_order)
-        return result or DecodedFrame.failed(decode_order, "解码未产出该帧")
+        requested = None
+        for frame in frames:
+            owner = (idx.entry(frame.decode_order) if idx.is_light
+                     else idx.by_display_order(frame.decode_order))
+            if owner is None:
+                continue
+            frame = frame.model_copy(update={'decode_order': owner.decode_order})
+            if owner.decode_order == decode_order:
+                requested = frame
+            self._frame_cache.put(owner.decode_order, frame)
+        return (self._frame_cache.get(decode_order) or requested
+                or DecodedFrame.failed(decode_order, "解码未产出该帧"))
 
     def _dimensions(self, entry: FrameIndexEntry) -> tuple[int | None, int | None]:
         """从该帧引用的 SPS 版本取尺寸 —— 不是用轨道信息。
@@ -276,6 +300,10 @@ class AnalysisSession:
         不可用时返回 unavailable 的 BlockInfoSet 而非抛异常 ——
         「这一帧拿不到逐块数据」是正常状态（FR-031、章程 I.1）。
         """
+        if self.require_index().is_light:
+            return BlockInfoSet.unavailable(decode_order,
+                AvailabilityState.UNAVAILABLE_NOT_LOADED,
+                '当前为轻量浏览，需建立完整帧映射后才能匹配块信息')
         cached = self._block_cache.get(decode_order)
         if cached is not None:
             return cached
@@ -285,13 +313,18 @@ class AnalysisSession:
             result = BlockInfoSet.unavailable(
                 decode_order,
                 AvailabilityState.UNAVAILABLE_TOOL_MISSING,
-                "逐块分析不可用（缺少 PyAV 或 FFmpeg）",
+                "未配置当前编码的块统计后端，请查看能力检测",
             )
         else:
+            number = self._block_output_order(provider, decode_order)
+            if number is None:
+                return BlockInfoSet.unavailable(decode_order,
+                    AvailabilityState.UNAVAILABLE_NOT_LOADED, '无法确定显示顺序，块数据不能与图像匹配')
             cancellable = getattr(provider, 'get_blocks_cancellable', None)
-            result = (cancellable(self.es, decode_order, cancel=cancel)
+            result = (cancellable(self.es, number, cancel=cancel)
                       if cancellable is not None and cancel is not None
-                      else provider.get_blocks(self.es, decode_order))
+                      else provider.get_blocks(self.es, number))
+            result = result.model_copy(update={'frame_decode_order': decode_order})
             result = self._enrich_blocks(result, decode_order)
 
         self._block_cache.put(decode_order, result)
@@ -349,6 +382,12 @@ class AnalysisSession:
                 if cancellable is not None and cancel is not None
                 else getter(self.es, decode_order))
 
+    def _block_output_order(self, provider, decode_order):
+        if getattr(provider, 'frame_order', 'decode') == 'display':
+            entry = self.require_index().entry(decode_order)
+            return entry.display_order if entry is not None else None
+        return decode_order
+
     def _block_provider(self):
         """按 codec 选逐块数据来源。
 
@@ -362,24 +401,18 @@ class AnalysisSession:
 
         codec = self.track.codec
         if codec == "hevc":
-            from video_analyzer.adapters.libde265 import bindings
             from video_analyzer.adapters.libde265.blockdata import (
                 Libde265BlockDataProvider,
             )
 
-            if not bindings.available():
-                return None
             self._blocks_provider = Libde265BlockDataProvider(self.es.data_path)
             return self._blocks_provider
 
         if codec == "av1":
             from video_analyzer.adapters.libaom.blockdata import (
                 LibaomBlockDataProvider,
-                available as libaom_available,
             )
 
-            if not libaom_available():
-                return None
             # OBU→IVF 封装需要尺寸 —— 从序列头取（章程 I.1：不猜）
             width = height = None
             if self.index and self.index.parse_result:
@@ -396,21 +429,15 @@ class AnalysisSession:
         if codec == "vvc":
             from video_analyzer.adapters.vtm.blockdata import (
                 VtmBlockDataProvider,
-                available as vtm_available,
             )
 
-            if not vtm_available():
-                return None
             self._blocks_provider = VtmBlockDataProvider(self.es.data_path)
             return self._blocks_provider
 
         from video_analyzer.adapters.ffmpeg.blockdata import (
             FfmpegBlockDataProvider,
-            pyav_available,
         )
 
-        if not pyav_available():
-            return None
         self._blocks_provider = FfmpegBlockDataProvider(self.es.data_path)
         return self._blocks_provider
 

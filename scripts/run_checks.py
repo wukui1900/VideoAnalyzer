@@ -24,11 +24,16 @@ PROFILES = {
     'regression': ['tests/unit/test_video_format.py', 'tests/unit/test_presentation.py',
                    'tests/unit/test_high_depth_pixels.py', 'tests/unit/test_vtm_cancellation.py',
                    'tests/unit/test_trace_store.py', 'tests/integration/test_sequential_pixels.py',
-                   'tests/integration/test_vtm_disk_cache.py',
+                   'tests/integration/test_vtm_disk_cache.py', 'tests/integration/test_frame_alignment.py',
+                   'tests/unit/test_native_paths.py', 'tests/gui/test_real_block_interaction.py',
+                   'tests/gui/test_light_analysis_upgrade.py',
                    'tests/integration/test_pixel_readiness.py', 'tests/gui/test_request_ownership.py',
                    'tests/gui/test_worker_coalescing.py', 'tests/gui/test_vvc_window_readiness.py',
                    'tests/gui/test_overlay_compositing.py', 'tests/gui/test_quick_frontend.py',
                    'tests/integration/test_vvc_blockdata.py'],
+    'hevc': ['tests/unit/test_native_paths.py', 'tests/unit/test_hevc_build_command.py',
+             'tests/integration/test_hevc_blockdata.py', 'tests/gui/test_hevc_workflow.py',
+             'tests/integration/test_frame_alignment.py::test_pixels_use_display_position_but_keep_access_unit_identity[hevc_basic.mp4]'],
     'full': ['tests'],
     'performance': ['tests/gui/test_overlay_perf.py', '--serial'],
 }
@@ -45,6 +50,12 @@ def main():
         from video_analyzer.adapters.vtm.blockdata import available
         if missing or not available():
             parser.error(f'Regression requires four-codec fixtures and tracing VTM. Missing fixtures: {missing}; VTM: {available()}')
+    if args.profile == 'hevc':
+        from video_analyzer.adapters.libde265 import bindings
+        missing = [name for name in ('hevc_basic.mp4', 'hevc_basic.h265')
+                   if not (ROOT / 'tests' / 'fixtures' / name).is_file()]
+        if missing or not bindings.available() or not bindings.qp_export_available():
+            parser.error(f'HEVC gate requires generated HEVC fixtures and libde265 internal+QP. Missing fixtures: {missing}. Run python scripts/build_libde265.py first.')
     reports = args.report_dir.resolve()
     reports.mkdir(parents=True, exist_ok=True)
     junit = reports / f'{args.profile}.xml'
@@ -76,7 +87,7 @@ def main():
                        'skipped' if case.find('skipped') is not None else 'passed')
             counts[outcome] += 1
         summary['outcomes'] = counts
-        if args.profile == 'regression' and (counts['skipped'] or counts['expected_failures']):
+        if args.profile in ('regression', 'hevc') and (counts['skipped'] or counts['expected_failures']):
             summary['exit_code'] = 1
         if not cases and result.returncode == 0:
             summary['exit_code'] = 5

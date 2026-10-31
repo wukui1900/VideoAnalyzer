@@ -15,6 +15,8 @@ import os
 import platform
 from pathlib import Path
 
+from video_analyzer.adapters.native_paths import vendor_paths
+
 # ---------------------------------------------------------------- 库定位
 
 _LIB_NAMES = {
@@ -27,8 +29,7 @@ _LIB_NAMES = {
 def default_library_path() -> Path:
     """默认库位置：仓库内 vendor/libde265/。"""
     name = _LIB_NAMES.get(platform.system(), "libde265.so")
-    root = Path(__file__).resolve().parents[3].parent
-    return root / "vendor" / "libde265" / name
+    return vendor_paths('libde265', name)[0]
 
 
 def candidate_paths() -> list[Path]:
@@ -37,7 +38,10 @@ def candidate_paths() -> list[Path]:
     env = os.environ.get("VIDEO_ANALYZER_LIBDE265")
     if env:
         out.append(Path(env))
-    out.append(default_library_path())
+    name = _LIB_NAMES.get(platform.system(), 'libde265.so')
+    out.extend(vendor_paths('libde265', name))
+    if platform.system() == 'Windows':
+        out.extend(vendor_paths('libde265', 'libde265.dll'))
     # 系统安装位置（未打补丁的话 QP 会不可用，但其余功能仍可用）
     name = _LIB_NAMES.get(platform.system(), "libde265.so")
     for prefix in ("/opt/homebrew/lib", "/usr/local/lib", "/usr/lib"):
@@ -216,7 +220,7 @@ def _load(path: Path | None) -> tuple[Path, C.CDLL]:
         return candidate, lib
 
     raise Libde265Error(
-        "未找到可用的 libde265。请运行 scripts/build_libde265.sh 构建，"
+        "未找到可用的 libde265。请运行 python scripts/build_libde265.py 构建 internal+QP 后端，"
         "或用环境变量 VIDEO_ANALYZER_LIBDE265 指定路径。\n  尝试过：\n    "
         + "\n    ".join(tried)
     )

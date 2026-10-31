@@ -216,14 +216,14 @@ def _probe_libde265() -> ToolInfo:
             path=None,
             version=None,
             availability=Availability.TOOL_MISSING,
-            detail_zh=f"{exc.message_zh}（运行 scripts/build_libde265.sh 构建）",
+            detail_zh=f"{exc.message_zh}（运行 python scripts/build_libde265.py 构建）",
         )
 
     detail = ""
     if not lib.has_qp_export:
         detail = (
             "库未打 QP 导出补丁 —— 逐块 QP 不可用，"
-            "请用 scripts/build_libde265.sh 重新构建"
+            "请用 python scripts/build_libde265.py 重新构建"
         )
     return ToolInfo(
         name="libde265",

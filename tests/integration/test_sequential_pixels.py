@@ -34,6 +34,26 @@ def test_forward_batches_reuse_decoder_and_rewind_is_exact(fixture_path, name, m
     assert decoder.closed
 
 
+def test_default_session_cache_keeps_forward_display_navigation_in_one_decoder(fixture_path, monkeypatch):
+    import av
+    from video_analyzer.core.session import AnalysisSession
+    session = AnalysisSession.open(fixture_path('basic.mp4'))
+    session.build_index()
+    original = av.open
+    calls = []
+    def counted(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+    monkeypatch.setattr(av, 'open', counted)
+    try:
+        for display in range(session.frame_count):
+            entry = session.index.by_display_order(display)
+            assert session.frame(entry.decode_order).ok
+        assert len(calls) == 1
+    finally:
+        session.clear_caches()
+
+
 def test_cancelled_request_does_not_corrupt_next_request(fixture_path):
     decoder = SequentialDecoder(fixture_path('basic.h264'))
     try:
@@ -61,9 +81,10 @@ def test_session_reuses_decoder_and_tiny_cache_still_returns_requested_frame(fix
     session._frame_cache = LruCache(max_items=1, max_bytes=1)
     try:
         for number in range(5):
-            frame = session.frame(number)
+            entry = session.index.by_display_order(number)
+            frame = session.frame(entry.decode_order)
             assert frame.ok, frame.error_zh
-            assert frame.decode_order == number
+            assert frame.decode_order == entry.decode_order
         assert len(calls) == 1
         decoder = session._pixel_decoder
     finally:

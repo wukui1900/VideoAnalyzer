@@ -26,7 +26,7 @@ python scripts/run_checks.py --profile performance
 
 每次运行生成 `artifacts/checks/<profile>.xml` 与 `.json`，记录退出码、平台、依赖版本、通过/失败/错误/跳过/预期失败数量。结果文件在开始时刷新，零用例运行不能算通过。原始 pytest 退出状态保留；严格门禁额外拒绝跳过。
 
-脚本默认使用 Qt offscreen + Quick software，适合功能自动化。**它们不验证 Windows GPU 帧时间、DPI、远程桌面和安装包。** `.github/workflows/gui-checks.yml` 在 Linux/Windows 运行基本功能检查；当前工作流不安装 VTM/VVenC，VVC 原生门禁仍需单独在配置好的机器运行。新增工作流尚需真实 CI 运行结果确认。
+脚本默认使用 Qt offscreen + Quick software，适合功能自动化。**它们不验证 Windows GPU 帧时间、DPI、远程桌面和安装包。** `.github/workflows/gui-checks.yml` 在 Linux/Windows 运行基本功能检查；基础工作流不安装 VTM/VVenC，VVC 原生门禁仍需单独在配置好的机器运行。另有 Windows HEVC native 作业，构建并验证 libde265 internal+QP 后运行真实块和 GUI 检查。新增工作流尚需真实 CI 运行结果确认。
 
 ## 用例设计
 
@@ -62,3 +62,9 @@ Windows 实机还需检查：1080p/UHD、长 GOP/长流、不同显卡和驱动�
 索引预算不限制 VTM 首次解码生成的原始临时 trace；该文件可能很大，转换完成或取消后清理。超过索引预算/缓存不可写会退回逐请求扫描，因此不宣称所有环境都能永久避免重复解码。并发进程可重复构建同一索引，最终文件原子替换；总预算淘汰为尽力执行。
 
 顺序解码保持现有输出序语义，尚未引入基于裸流时间戳的 seek。后退未缓存请求会重新打开和预滚；首帧仍可能等待完整索引。这些能力需在后续渐进索引和访问点工作中继续实现。
+
+## HEVC 默认界面专项门禁
+
+`python scripts/run_checks.py --profile hevc` 要求 libde265 internal+QP 和生成的 HEVC 素材；任何跳过都不能算通过。跨平台后端构建命令为 `python scripts/build_libde265.py --jobs 2`，详见 [Windows HEVC 指南](windows-hevc-blocks.md)。该后端已在当前 Linux 环境实际构建与重复构建，Windows 构建计划及打包资源路径有单元覆盖，但 Windows 实际编译/运行仍需 CI 或实机结果。
+
+新增帧对齐检查会在 B 帧重排素材上比较真实显示位置，而非仅检查图层非空；VVC 还与 VTM 重建 Y 平面逐像素对比。界面用真实鼠标事件验证详情，覆盖缺后端、轻量索引升级、取消后恢复及播放等待叠加的时序。

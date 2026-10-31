@@ -206,10 +206,10 @@ class PictureView(QGraphicsView):
 
     def _image_pos(self, view_pos) -> tuple[int, int] | None:
         scene_pos: QPointF = self.mapToScene(view_pos)
-        x, y = int(scene_pos.x()), int(scene_pos.y())
+        x, y = scene_pos.x(), scene_pos.y()
         w, h = self._frame_size
         if 0 <= x < w and 0 <= y < h:
-            return x, y
+            return int(x), int(y)
         return None
 
     def mouseMoveEvent(self, event) -> None:

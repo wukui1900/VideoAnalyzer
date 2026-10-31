@@ -211,4 +211,5 @@ def test_no_rows_for_unavailable_data(tmp_path, fixture_path):
     session.index = build_index(session.es, light=True)
     out = write_csv(session, tmp_path / "light_stats.csv", frames=[0, 1])
     _, data = _split(out)
+    assert not session.index.is_light, "导出块数据前必须补齐帧映射"
     assert data, "轻量索引下仍应有逐块数据（QP 来自 side data 而非 slice header）"

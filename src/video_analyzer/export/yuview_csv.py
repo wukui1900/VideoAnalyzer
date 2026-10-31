@@ -161,6 +161,8 @@ def write_csv(
     :param progress: 可选回调 ``(done, total)``
     """
     index = session.require_index()
+    if index.is_light:
+        index = session.ensure_full_index()
     entries = index.entries
     targets = frames if frames is not None else [e.decode_order for e in entries]
 

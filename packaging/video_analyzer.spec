@@ -8,7 +8,8 @@
 产出 ``dist/码流分析器.app``（macOS）或 ``dist/video-analyzer/``（其它平台）。
 
 **自包含**：PyAV 自带完整的 libav* 动态库，故 app 无需用户机器上有
-ffmpeg。子进程后端会自动降级为不可用，PyAV 后端接管全部功能
+ffmpeg。子进程后端会自动降级为不可用，PyAV 后端接管像素解码及 H.264 side data 功能；
+其它标准的逐块分析仍需独立后端
 （见 adapters/backend.py）。
 
 体积控制：我们只用 QtCore/QtGui/QtWidgets 三个 Qt 模块，
@@ -90,10 +91,16 @@ EXCLUDE_OTHER = [
 
 # ---------------------------------------------------------------- 分析
 
+# Bundle installed native block backends. Missing backends remain explicitly
+# unavailable; PyAV pixel decoding cannot supply VTM/libde265/inspect statistics.
+sys.path.insert(0, str(ROOT / 'src'))
+from video_analyzer.adapters.native_paths import collect_vendor_binaries
+native_binaries = collect_vendor_binaries(ROOT)
+
 a = Analysis(
     [str(ROOT / "analyze.py")],
     pathex=[str(ROOT / "src")],
-    binaries=[],
+    binaries=native_binaries,
     datas=[],
     hiddenimports=[
         # 惰性 import 的模块 PyInstaller 静态分析看不到

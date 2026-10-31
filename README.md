@@ -112,3 +112,5 @@ PyAV 是逐块分析的额外依赖：MV 与块级 QP 存在 libavcodec 的 side
 Qt Quick 原型：`python -m video_analyzer.gui.quick.app path/to/stream.mp4`。
 原型支持画布缩放/平移、帧导航、多图层、分量切换及选块详情，
 尚未迁移完整语法树、统计和导出界面；Windows GPU 和安装包验收前不替换默认入口。
+
+HEVC 能显示画面但没有叠加/块详情时，按 [Windows HEVC 后端指南](docs/windows-hevc-blocks.md) 检查 libde265 internal+QP；普通 FFmpeg/PyAV 安装不能替代该后端。

@@ -42,5 +42,33 @@ jobs:
         with:
           name: results-${{ matrix.os }}
           path: artifacts/checks/
-# Native VTM/VVenC fixtures and real GPU/package acceptance are a separate gate.
-# This job intentionally reports VVC block cases as skipped if not provisioned.
+  hevc-native-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e ".[dev,gui,blocks]" cmake
+      - run: choco install ffmpeg --no-progress -y
+      - name: Build and verify HEVC internals plus QP
+        run: python scripts/build_libde265.py --jobs 2
+      - name: Require the real native backend
+        run: python -c "from video_analyzer.adapters.libde265 import bindings; assert bindings.available() and bindings.qp_export_available()"
+      - name: Generate HEVC streams
+        run: python scripts/gen_fixtures.py --out tests/fixtures --only hevc
+      - name: Verify HEVC blocks and default GUI workflow
+        run: python -m pytest tests/integration/test_hevc_blockdata.py tests/gui/test_hevc_workflow.py -q --junitxml=artifacts/checks/hevc-windows.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hevc-native-windows
+          path: |
+            vendor/libde265/*.dll
+            vendor/libde265/COPYING
+            artifacts/checks/hevc-windows.xml
+# VTM/VVenC and real GPU/package acceptance remain separate gates.

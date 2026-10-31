@@ -52,6 +52,9 @@ class QuickBridge(QObject):
         self._status = '请选择码流（Qt Quick 验证版）'
         self._frame = 0
         self._shown = None
+        self._upgrading = False
+        self._analysis_cancelled = False
+        self._pending_selection = None
         self._base_version = 0
         self._overlay_version = 0
         self._layers = []
@@ -77,11 +80,11 @@ class QuickBridge(QObject):
         if cancel is not None:
             cancel(channel)
 
-    def _submit(self, worker, channel, done, progress=None):
+    def _submit(self, worker, channel, done, progress=None, failed=None):
         context = self.requests.issue(channel)
         worker.signals.finished.connect(lambda value: done(value) if self.requests.accepts(context) else None)
-        worker.signals.failed.connect(lambda message: self._error(message) if self.requests.accepts(context) else None)
-        worker.signals.cancelled.connect(lambda: self._error('已取消') if self.requests.accepts(context) else None)
+        worker.signals.failed.connect(lambda message: (failed or self._error)(message) if self.requests.accepts(context) else None)
+        worker.signals.cancelled.connect(lambda: (failed or self._error)('已取消') if self.requests.accepts(context) else None)
         if progress:
             worker.signals.progress.connect(lambda value: progress(value) if self.requests.accepts(context) else None)
         self.runner.submit(worker, key=channel)
@@ -95,6 +98,10 @@ class QuickBridge(QObject):
         self.open_path(Path(url.toLocalFile()))
 
     def open_path(self, path):
+        self._invalidate("analysis")
+        self._analysis_cancelled = False
+        self._upgrading = False
+        self._pending_selection = None
         self.runner.cancel_current()
         self._error('正在打开…')
         prepared = {}
@@ -118,6 +125,8 @@ class QuickBridge(QObject):
     def seek(self, number):
         if self.session is None or not 0 <= number < self.session.frame_count:
             return
+        if self._frame != number:
+            self._pending_selection = None
         self._frame = number
         self._shown = None
         self._detail = ''
@@ -128,6 +137,8 @@ class QuickBridge(QObject):
         self.images.put('overlay', None)
         self.overlayChanged.emit()
         self.changed.emit()
+        if self._upgrading:
+            return
         session = self.session
         def decode(cancel=None):
             frame = session.frame(number, cancel=cancel)
@@ -144,10 +155,19 @@ class QuickBridge(QObject):
             self.baseChanged.emit()
             self.changed.emit()
             self._refresh_overlay()
-        self._submit(Worker(decode), 'frame', show)
+            pending = self._pending_selection
+            if pending and pending[0] == number and pending[3] == self._chroma:
+                self._pending_selection = None
+                self.selectBlock(pending[1], pending[2])
+        def failed(message):
+            self._pending_selection = None
+            self._detail = f'图像解码失败，无法匹配块信息：{message}'
+            self._error(message)
+        self._submit(Worker(decode), 'frame', show, failed=failed)
 
     @Slot(str, bool)
     def setLayer(self, name, enabled):
+        self._analysis_cancelled = False
         kind = OverlayKind(name)
         self._layers = [item for item in self._layers if item != kind]
         if enabled:
@@ -156,7 +176,9 @@ class QuickBridge(QObject):
 
     @Slot(bool)
     def setChroma(self, enabled):
+        self._analysis_cancelled = False
         self._chroma = enabled
+        self._pending_selection = None
         self._invalidate('detail')
         self._detail = ''
         self._selected = []
@@ -169,11 +191,44 @@ class QuickBridge(QObject):
         self._opacity = max(0, min(1, opacity))
         self._refresh_overlay()
 
+    def _request_full_analysis(self):
+        if self.session is None or not self.session.require_index().is_light:
+            return False
+        if self._upgrading or self._analysis_cancelled:
+            return True
+        self._upgrading = True
+        self._shown = None
+        for channel in ('frame', 'overlay', 'detail'):
+            self._invalidate(channel)
+        self._error('正在建立完整帧映射，完成后显示块信息…')
+        session = self.session
+        from video_analyzer.core.preparation import prepare_full_analysis
+        def work(cancel=None):
+            return prepare_full_analysis(session, cancel=cancel,
+                progress=lambda value: worker.signals.progress.emit(value))
+        def ready(value):
+            self._upgrading = False
+            self._error('帧映射已就绪')
+            self.seek(min(self._frame, self.session.frame_count - 1))
+        def failed(message):
+            self._upgrading = False
+            self._analysis_cancelled = True
+            self._pending_selection = None
+            self.seek(self._frame)
+            self._detail = message
+            self._error(message)
+        worker = Worker(work)
+        self._submit(worker, 'analysis', ready,
+            progress=lambda p: self._error(f'{p.stage_zh} {p.done}/{p.total}'), failed=failed)
+        return True
+
     def _refresh_overlay(self):
         self._invalidate('overlay')
         if not self._layers:
             self.images.put('overlay', None)
             self.overlayChanged.emit()
+            return
+        if self._request_full_analysis():
             return
         if self._shown != self._frame:
             return
@@ -182,14 +237,22 @@ class QuickBridge(QObject):
             self.images.put('overlay', image)
             self._overlay_version += 1
             self.overlayChanged.emit()
-            if note:
-                self._error(note)
+            self._error(note or '图层已就绪')
+        self._error('正在提取块数据并生成叠加层…')
         self._submit(Worker(build_overlay_image, self.session, self._frame,
                             tuple(self._layers), self._chroma, self._opacity), 'overlay', show)
 
     @Slot(int, int)
     def selectBlock(self, x, y):
-        if self.session is None or self._shown != self._frame:
+        self._analysis_cancelled = False
+        if self.session is None:
+            return
+        if self._shown != self._frame or self.session.index.is_light:
+            self._pending_selection = (self._frame, x, y, self._chroma)
+            self._detail = '正在建立帧映射并加载块信息…'
+            self.changed.emit()
+            if not self._request_full_analysis():
+                self.seek(self._frame)
             return
         session, number, chroma = self.session, self._frame, self._chroma
         self._detail = '正在加载块信息…'
@@ -214,7 +277,12 @@ class QuickBridge(QObject):
                     self._detail += f'\n{key}: {stat.value}'
             self.selectionChanged.emit()
             self.changed.emit()
-        self._submit(Worker(fetch), 'detail', show)
+        def failed(message):
+            self._detail = message
+            self._selected = []
+            self.selectionChanged.emit()
+            self._error(message)
+        self._submit(Worker(fetch), 'detail', show, failed=failed)
 
     @Slot()
     def cancel(self):
@@ -231,8 +299,8 @@ class QuickBridge(QObject):
 
 def create_engine():
     images = FrameImages()
-    bridge = QuickBridge(images)
     engine = QQmlApplicationEngine()
+    bridge = QuickBridge(images, parent=engine)
     engine.addImageProvider('frames', images)
     engine.rootContext().setContextProperty('analysis', bridge)
     engine.load(QUrl.fromLocalFile(str(Path(__file__).with_name('Main.qml'))))

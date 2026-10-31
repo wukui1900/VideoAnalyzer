@@ -20,6 +20,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from video_analyzer.adapters.native_paths import vendor_paths
+
 from video_analyzer.adapters.ffmpeg.runner import Cancelled, run as run_process
 
 from video_analyzer.adapters.vtm.vtmbms import (
@@ -76,8 +78,7 @@ class VtmUnavailable(Exception):
 
 def default_decoder_path() -> Path:
     name = "DecoderApp.exe" if platform.system() == "Windows" else "DecoderApp"
-    root = Path(__file__).resolve().parents[3].parent
-    return root / "vendor" / "vtm" / name
+    return vendor_paths('vtm', name)[0]
 
 
 def candidate_paths() -> list[Path]:
@@ -85,7 +86,8 @@ def candidate_paths() -> list[Path]:
     env = os.environ.get("VIDEO_ANALYZER_VTM_DECODER")
     if env:
         out.append(Path(env))
-    out.append(default_decoder_path())
+    name = 'DecoderApp.exe' if platform.system() == 'Windows' else 'DecoderApp'
+    out.extend(vendor_paths('vtm', name))
     found = shutil.which("DecoderApp")
     if found:
         out.append(Path(found))
@@ -98,7 +100,9 @@ def find_decoder(path: Path | None = None) -> Path:
             return Path(cand)
     raise VtmUnavailable(
         "未找到 VTM 的 DecoderApp（运行 scripts/build_vtm.sh 构建）。"
-        "VVC 的语法层与工具识别不受影响，仅逐块分析不可用。"
+        "也可将带 ENABLE_TRACING 的 DecoderApp.exe 放入 vendor/vtm/，"
+        "或通过 VIDEO_ANALYZER_VTM_DECODER 指定路径。"
+        "像素可解码不代表块统计后端已安装。"
     )
 
 

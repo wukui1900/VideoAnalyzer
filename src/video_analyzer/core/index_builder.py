@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Any, Iterator
 
 from video_analyzer.adapters.ffmpeg.runner import CancelToken, Cancelled
@@ -65,11 +66,12 @@ class StreamIndex:
             return self.entries[decode_order]
         return None
 
+    @cached_property
+    def _display_entries(self):
+        return {e.display_order: e for e in self.entries if e.display_order is not None}
+
     def by_display_order(self, display_order: int) -> FrameIndexEntry | None:
-        for e in self.entries:
-            if e.display_order == display_order:
-                return e
-        return None
+        return self._display_entries.get(display_order)
 
     def nearest_idr_at_or_before(self, decode_order: int) -> int:
         """不晚于指定位置的最近 IDR。无 IDR 则返回 0。"""

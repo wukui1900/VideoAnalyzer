@@ -37,9 +37,10 @@ class BlockDetailPanel(QTableWidget):
         if block is None:
             self.setRowCount(1)
             self.setItem(0, 0, QTableWidgetItem("状态"))
-            self.setItem(
-                0, 1, QTableWidgetItem(reason_zh or "未选中宏块")
-            )
+            item = QTableWidgetItem(reason_zh or "未选中宏块")
+            item.setToolTip(item.text())
+            self.setItem(0, 1, item)
+            self.resizeRowToContents(0)
             return
 
         rows: list[tuple[str, str]] = [
@@ -79,7 +80,9 @@ class BlockDetailPanel(QTableWidget):
         self.setRowCount(len(rows))
         for r, (k, v) in enumerate(rows):
             self.setItem(r, 0, QTableWidgetItem(k))
-            self.setItem(r, 1, QTableWidgetItem(v))
+            item = QTableWidgetItem(v)
+            item.setToolTip(v)
+            self.setItem(r, 1, item)
 
     def clear_block(self) -> None:
         self.setRowCount(0)

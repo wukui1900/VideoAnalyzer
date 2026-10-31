@@ -35,3 +35,22 @@ def test_missing_backend_gives_explanation_instead_of_render_exception():
     _, image, reason = build_overlay_image(session, 0, [OverlayKind.QP_HEATMAP], False, 0.6)
     assert image is None
     assert 'missing backend' in reason
+
+
+def test_unsupported_layer_explains_failure_and_keeps_valid_layers(qapp):
+    from types import SimpleNamespace
+    from video_analyzer.gui.rendering import build_overlay_image
+    from video_analyzer.models.blocks import BlockInfoSet, BlockInfo
+    from video_analyzer.models.enums import AvailabilityState
+    base = BlockInfoSet(frame_decode_order=0, availability=AvailabilityState.AVAILABLE,
+        blocks=(BlockInfo(x=0, y=0, width=16, height=16),))
+    unavailable = BlockInfoSet.unavailable(0, AvailabilityState.UNAVAILABLE_UNSUPPORTED,
+                                           '该后端不提供几何划分')
+    session = SimpleNamespace(blocks=lambda *a, **kw: base,
+        blocks_for_overlay=lambda number, kind, **kw: unavailable if kind == OverlayKind.GEO_PARTITION else base,
+        require_index=lambda: SimpleNamespace(entry=lambda number: object()),
+        _dimensions=lambda entry: (16, 16))
+    _, image, note, _ = build_overlay_image(session, 0,
+        [OverlayKind.MB_PARTITION, OverlayKind.GEO_PARTITION], False, 0.6)
+    assert image is not None
+    assert '不提供几何划分' in note

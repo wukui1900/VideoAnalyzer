@@ -1,5 +1,6 @@
 """Shared rendering pipeline for Widgets and Quick."""
 from video_analyzer.gui.i18n import labels
+from video_analyzer.models import palette
 from video_analyzer.gui.views.overlay_layer import render_overlays
 
 
@@ -23,18 +24,22 @@ def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, cancel=Non
     from video_analyzer.core.overlay_builder import build_overlay
 
     overlays = []
+    notes = []
     for k in kinds:
         blocks = base
         if not chroma:
             got = session.blocks_for_overlay(frame_no, k, cancel=cancel)
-            # 取不到就退回主数据 —— 该 kind 自然产不出图元，
-            # 不该因此让整幅叠加层失败
-            if got.ok:
-                blocks = got
-        overlays.append(
-            build_overlay(k, blocks, opacity=opacity)
-        )
+            blocks = got
+        overlay = build_overlay(k, blocks, opacity=opacity)
+        overlays.append(overlay)
+        title = palette.OVERLAY_LABELS[k]
+        if not overlay.ok:
+            notes.append(f'{title}：{overlay.unavailable_reason_zh}')
+        elif not overlay.primitives:
+            notes.append(f'{title}：当前帧未导出可绘制数据（可能为零矢量或帧内块）')
+    if chroma and not len(base.blocks):
+        notes = ['当前帧没有独立色度块数据；可切回亮度树查看共享划分']
     entry = session.require_index().entry(frame_no)
     width, height = session._dimensions(entry) if entry else (0, 0)
     image = render_overlays(overlays, width or 0, height or 0)
-    return (frame_no, image, "", base)
+    return (frame_no, image, '；'.join(notes), base)

@@ -22,3 +22,11 @@ def prepare_session(path: Path, *, cancel):
     tools = None if index.is_light else session.tools()
     cancel.raise_if_cancelled()
     return PreparedSession(session, stats, tools)
+
+
+def prepare_full_analysis(session, *, cancel, progress=None):
+    index = session.ensure_full_index(cancel=cancel, progress=progress)
+    stats = compute_statistics(index, frame_rate=session.track.frame_rate)
+    tools = session.tools()
+    cancel.raise_if_cancelled()
+    return PreparedSession(session, stats, tools)
