@@ -118,6 +118,8 @@ class PictureView(QGraphicsView):
         self._scale = 1.0
         self._frame_size = (0, 0)
         self._block_size = 16
+        self._blocks = None
+        self._press_pos = None
 
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
@@ -127,12 +129,13 @@ class PictureView(QGraphicsView):
 
     # ------------------------------------------------------------ 内容
 
-    def set_frame(self, frame: DecodedFrame) -> None:
+    def set_frame(self, frame: DecodedFrame, *, image: QImage | None = None) -> None:
         if not frame.ok:
             self.clear()
             return
-        rgb = yuv420_to_rgb(frame)
-        pixmap = QPixmap.fromImage(numpy_to_qimage(rgb))
+        if image is None:
+            image = numpy_to_qimage(yuv420_to_rgb(frame))
+        pixmap = QPixmap.fromImage(image)
         first = self._frame_size != (frame.width, frame.height)
         self._base_item.setPixmap(pixmap)
         self._frame_size = (frame.width, frame.height)
@@ -153,6 +156,7 @@ class PictureView(QGraphicsView):
         self._overlay_item.setPixmap(QPixmap())
         self._hover_box.setVisible(False)
         self._frame_size = (0, 0)
+        self.set_blocks(None)
 
     # ------------------------------------------------------------ 缩放
 
@@ -227,16 +231,33 @@ class PictureView(QGraphicsView):
         """设置块网格尺寸。H.264 为 16；后续标准的 CTU/superblock 更大。"""
         self._block_size = max(1, size)
 
+    def set_blocks(self, blocks) -> None:
+        self._blocks = blocks
+        self._hover_box.setVisible(False)
+
+    def select_block(self, block) -> None:
+        if block is None:
+            self._hover_box.setVisible(False)
+        else:
+            self._hover_box.setRect(block.x, block.y, block.width, block.height)
+            self._hover_box.setVisible(True)
+
     def _update_hover_box(self, x: int, y: int) -> None:
-        """把高亮框对齐到光标所在的块。"""
-        size = self._block_size
-        bx, by = (x // size) * size, (y // size) * size
-        self._hover_box.setRect(bx, by, size, size)
-        self._hover_box.setVisible(True)
+        block = self._blocks.block_at(x, y) if self._blocks is not None else None
+        self.select_block(block)
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
-            pos = self._image_pos(event.position().toPoint())
-            if pos:
-                self.block_clicked.emit(*pos)
+            self._press_pos = event.position().toPoint()
         super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._press_pos is not None:
+            from PySide6.QtWidgets import QApplication
+            end = event.position().toPoint()
+            if (end - self._press_pos).manhattanLength() < QApplication.startDragDistance():
+                pos = self._image_pos(end)
+                if pos:
+                    self.block_clicked.emit(*pos)
+            self._press_pos = None
+        super().mouseReleaseEvent(event)

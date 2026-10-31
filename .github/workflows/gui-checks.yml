@@ -1,0 +1,46 @@
+name: GUI and core regression
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  functional:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python development dependencies
+        run: python -m pip install -e ".[dev,gui,blocks]"
+      - name: Install FFmpeg on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libegl1
+      - name: Install FFmpeg on Windows
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg --no-progress -y
+      - name: Generate portable fixtures
+        run: python scripts/gen_fixtures.py --out tests/fixtures --only basic --only tools --only edge --only hevc --only av1
+      - name: Core checks
+        run: python scripts/run_checks.py --profile core
+      - name: GUI functional checks
+        if: success() || failure()
+        run: python scripts/run_checks.py --profile gui
+      - name: Publish test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.os }}
+          path: artifacts/checks/
+# Native VTM/VVenC fixtures and real GPU/package acceptance are a separate gate.
+# This job intentionally reports VVC block cases as skipped if not provisioned.

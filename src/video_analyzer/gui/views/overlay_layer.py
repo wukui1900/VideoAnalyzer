@@ -9,7 +9,6 @@ UHD 一帧 8160 个宏块，建那么多 item 不可行（plan 风险表）。
 
 from __future__ import annotations
 
-import numpy as np
 from PySide6.QtCore import QLineF, QPointF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 
@@ -40,81 +39,32 @@ def render_overlays(
     if not drawable or width <= 0 or height <= 0:
         return None
 
-    # RGBA 缓冲，numpy 直接写 —— 着色块占图元的绝大多数
-    buf = np.zeros((height, width, 4), dtype=np.uint8)
-
-    vector_layers: list[tuple[BlockOverlay, list]] = []
+    # Premultiplied storage and Qt source-over avoid full-frame numpy scratch
+    # arrays per layer and keep transparent RGB mathematically correct.
+    image = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    colors = {}
+    vectors = []
     for overlay in drawable:
-        rects: list[FilledRect] = []
-        vectors = []
+        layer_vectors = []
         for prim in overlay.primitives:
             if isinstance(prim, FilledRect):
-                rects.append(prim)
+                key = (prim.rgba, overlay.opacity)
+                color = colors.get(key)
+                if color is None:
+                    color = _qcolor(*key)
+                    colors[key] = color
+                painter.fillRect(prim.x, prim.y, prim.width, prim.height, color)
             else:
-                vectors.append(prim)
-        if rects:
-            _blend_rects_vectorized(buf, rects, overlay.opacity)
-        if vectors:
-            vector_layers.append((overlay, vectors))
-
-    image = QImage(
-        np.ascontiguousarray(buf).data, width, height, 4 * width,
-        QImage.Format.Format_RGBA8888,
-    ).copy()
-
-    # 线与箭头数量少（每宏块最多几个），用 QPainter 画质更好
-    if vector_layers:
-        painter = QPainter(image)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        for overlay, prims in vector_layers:
-            for prim in prims:
-                _draw_vector(painter, prim, overlay.opacity)
-        painter.end()
-
+                layer_vectors.append(prim)
+        vectors.append((overlay, layer_vectors))
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    for overlay, primitives in vectors:
+        for prim in primitives:
+            _draw_vector(painter, prim, overlay.opacity)
+    painter.end()
     return image
-
-
-def _blend_rects_vectorized(
-    buf: np.ndarray, rects: list[FilledRect], opacity: float
-) -> None:
-    """一次性混合全部着色块。
-
-    **必须向量化**：UHD 一帧 32400 个宏块，逐块调用 numpy 切片赋值
-    实测 300ms，超出 SC-010 的 200ms 预算。
-    做法是先在整幅 RGB 图上按矩形范围写颜色（仍是 Python 循环但只做
-    切片赋值，无浮点运算），最后一次性做 alpha 合成。
-    """
-    h, w = buf.shape[:2]
-
-    # 同一叠加层内所有块 alpha 相同（配色表里 alpha 一致），
-    # 故可先铺颜色再统一合成。若将来 alpha 不一致，需按 alpha 分组。
-    color_map = np.zeros((h, w, 3), dtype=np.uint8)
-    alpha_map = np.zeros((h, w), dtype=np.float32)
-
-    for rect in rects:
-        x0 = max(0, rect.x)
-        y0 = max(0, rect.y)
-        x1 = min(w, rect.x + rect.width)
-        y1 = min(h, rect.y + rect.height)
-        if x1 <= x0 or y1 <= y0:
-            continue
-        r, g, b, a = rect.rgba
-        color_map[y0:y1, x0:x1, 0] = r
-        color_map[y0:y1, x0:x1, 1] = g
-        color_map[y0:y1, x0:x1, 2] = b
-        alpha_map[y0:y1, x0:x1] = (a / 255.0) * opacity
-
-    # 整幅混合，不用布尔掩码 —— 掩码索引在 800 万像素上会产生
-    # 大量临时数组，实测比整幅运算更慢（640ms vs 100ms 量级）。
-    # alpha=0 处 src*0 + dst*1 == dst，结果与掩码等价。
-    #
-    # 用整数运算而非 float32：uint16 中间量足够（255*255 < 65536），
-    # 且避免 800 万×4 的 float 转换开销。
-    a = (alpha_map * 255).astype(np.uint16)[..., None]
-    src = color_map.astype(np.uint16)
-    dst = buf[..., :3].astype(np.uint16)
-    buf[..., :3] = ((src * a + dst * (255 - a)) // 255).astype(np.uint8)
-    np.maximum(buf[..., 3], a[..., 0].astype(np.uint8), out=buf[..., 3])
 
 
 def _qcolor(rgba: tuple[int, int, int, int], opacity: float) -> QColor:
@@ -176,8 +126,8 @@ def _draw_arrow(painter: QPainter, arrow: Arrow, opacity: float) -> None:
     ux, uy = dx / length, dy / length
     # 箭头两翼：反方向 ±30°
     for angle in (0.5236, -0.5236):
-        cos_a = np.cos(angle)
-        sin_a = np.sin(angle)
+        cos_a = 0.8660254037844386
+        sin_a = 0.5 if angle > 0 else -0.5
         bx = -ux * cos_a + uy * sin_a
         by = -uy * cos_a - ux * sin_a
         painter.drawLine(

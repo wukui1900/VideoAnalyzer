@@ -155,18 +155,13 @@ def test_pixel_hover_reports_yuv(loaded, qtbot):
     assert loaded.lbl_pixel.text(), "未显示像素值"
 
 
-def test_open_nonvideo_shows_error_not_crash(window, tmp_path, monkeypatch):
-    """打开非视频文件：提示而非崩溃（US1 场景 5）。"""
-    from PySide6.QtWidgets import QMessageBox
-
-    shown = []
-    monkeypatch.setattr(
-        QMessageBox, "warning", lambda *a, **k: shown.append(a[1:])
-    )
+def test_open_nonvideo_shows_error_not_crash(window, tmp_path, qtbot):
     bad = tmp_path / "notvideo.txt"
     bad.write_text("hello")
     window.open_file(bad)
-    assert shown, "未提示错误"
+    qtbot.waitUntil(lambda: not window.runner.busy, timeout=10000)
+    assert "失败" in window.lbl_mode.text()
+    assert window.lbl_mode.toolTip()
     assert window.session is None
 
 

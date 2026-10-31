@@ -174,7 +174,7 @@ def test_fail_on_not_triggered_by_clean_stream(tmp_path, fixture_path):
 
 def test_exit_tool_missing_with_strict():
     """doctor --strict 在能力缺失时 → 5。"""
-    proc = run("doctor", "--strict", env={"PATH": "/usr/bin:/bin"})
+    proc = run("doctor", "--strict", env={"PATH": ""})
     assert proc.returncode == EXIT_TOOL_MISSING
 
 
@@ -183,13 +183,13 @@ def test_exit_tool_missing_with_strict():
 
 def test_doctor_succeeds_without_ffmpeg():
     """SC-011：doctor 无 ffmpeg 时仍返回 0（报告而非判定失败）。"""
-    proc = run("doctor", env={"PATH": "/usr/bin:/bin"})
+    proc = run("doctor", env={"PATH": ""})
     assert proc.returncode == EXIT_OK
     assert "语法层" in proc.stdout
 
 
 def test_doctor_reports_missing_capabilities():
-    proc = run("doctor", "--json", env={"PATH": "/usr/bin:/bin"})
+    proc = run("doctor", "--json", env={"PATH": ""})
     data = json.loads(proc.stdout)
     assert data["capabilities"]["syntax"]["availability"] == "available"
     assert data["capabilities"]["decode"]["availability"] != "available"

@@ -165,3 +165,27 @@ def decode_range(
         pix_fmt=pix_fmt,
         cancel=cancel,
     )
+
+
+def create_pixel_decoder(es_path):
+    """Session-owned decoder, retaining the subprocess fallback."""
+    if select_backend() is Backend.PYAV:
+        from video_analyzer.adapters.pyav.decode import SequentialDecoder
+        return SequentialDecoder(es_path)
+
+    class SubprocessDecoder:
+        def decode_range(self, **kwargs):
+            return decode_range(es_path, backend=Backend.SUBPROCESS, **kwargs)
+
+        def close(self):
+            pass
+
+    return SubprocessDecoder()
+
+
+def pixel_frame_bytes(pix_fmt, width, height):
+    from video_analyzer.adapters.ffmpeg.decode import plane_shapes, _bytes_per_sample
+    shapes = plane_shapes(pix_fmt, width, height)
+    if shapes is None:
+        return width * height * 6
+    return sum(h * w for h, w in shapes) * _bytes_per_sample(pix_fmt)

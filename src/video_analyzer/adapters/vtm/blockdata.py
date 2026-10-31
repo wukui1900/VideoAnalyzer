@@ -20,15 +20,16 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from video_analyzer.adapters.ffmpeg.runner import Cancelled, run as run_process
+
 from video_analyzer.adapters.vtm.vtmbms import (
     BlockRecord,
     VtmbmsError,
     VtmbmsHeader,
-    complete_pocs,
     group_by_block,
-    parse_file,
 )
 from video_analyzer.models.cache import LruCache, block_set_sizeof
+from video_analyzer.adapters.vtm.trace_store import TraceStore, TraceCacheError, read_uncached_frame
 from video_analyzer.models.blocks import (
     AffineMotion,
     BlockInfo,
@@ -127,6 +128,7 @@ def _run_decoder(
     poc: int | None,
     tmpdir: Path,
     channel: str = CHANNEL,
+    *, cancel=None,
 ) -> _DecodeRun:
     """跑 VTM 取统计输出。
 
@@ -138,13 +140,11 @@ def _run_decoder(
     stats = tmpdir / "stats.txt"
     rule = f"{channel}:poc>=0" if poc is None else f"{channel}:poc=={poc}"
 
-    proc = subprocess.run(
-        [
-            str(decoder), "-b", str(es_path), "-o", os.devnull,
-            f"--TraceFile={stats}", f"--TraceRule={rule}",
-        ],
-        capture_output=True, text=True, timeout=DECODE_TIMEOUT, check=False,
-    )
+    argv = [str(decoder), "-b", str(es_path), "-o", os.devnull,
+            f"--TraceFile={stats}", f"--TraceRule={rule}"]
+    proc = (run_process(argv, timeout=DECODE_TIMEOUT, cancel=cancel, check=False)
+            if cancel is not None else subprocess.run(
+                argv, capture_output=True, text=True, timeout=DECODE_TIMEOUT, check=False))
     return _DecodeRun(
         stats_path=stats,
         output=(proc.stdout or "") + (proc.stderr or ""),
@@ -197,6 +197,7 @@ class VtmBlockDataProvider:
     def __init__(self, es_path: Path, decoder: Path | None = None) -> None:
         self.es_path = Path(es_path)
         self._decoder_override = decoder
+        self._stores = {}
         # **有界 LRU 而非无界 dict**（v0.5）：此前一次全流解码会把
         # 全部帧的 BlockInfoSet 永久留住，内存随**流长度**增长
         # （与分辨率无关，长流必爆）。字节上限按 session 的一半给 ——
@@ -211,12 +212,18 @@ class VtmBlockDataProvider:
         混用会让「默认浏览」也背上 ALL 的 3.5 倍体积。
         """
 
-    def get_blocks(self, es, frame_number: int) -> BlockInfoSet:
+    def get_blocks_cancellable(self, es, frame_number: int, *, cancel=None):
+        return self.get_blocks(es, frame_number, cancel=cancel)
+
+    def get_blocks(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
         hit = self._cache.get(frame_number)
         if hit is not None:
             return hit
         try:
-            result = self._extract(frame_number)
+            result = (self._extract(frame_number, cancel=cancel) if cancel is not None
+                      else self._extract(frame_number))
+        except Cancelled:
+            raise
         except VtmUnavailable as exc:
             return BlockInfoSet.unavailable(
                 frame_number,
@@ -238,7 +245,10 @@ class VtmBlockDataProvider:
         self._cache.put(frame_number, result)
         return result
 
-    def get_chroma_blocks(self, es, frame_number: int) -> BlockInfoSet:
+    def get_chroma_blocks_cancellable(self, es, frame_number: int, *, cancel=None):
+        return self.get_chroma_blocks(es, frame_number, cancel=cancel)
+
+    def get_chroma_blocks(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
         """取色度树的块（VVC 双树特有）。
 
         **不在 BlockDataProvider 协议里** —— 那是 VVC 独有的概念，
@@ -250,7 +260,9 @@ class VtmBlockDataProvider:
         """
         hit = self._chroma_cache.get(frame_number)
         if hit is None:
-            self.get_blocks(es, frame_number)  # 一次提取填两个缓存
+            # Luma may still be in memory after chroma was evicted. Load the
+            # indexed frame again rather than returning an empty chroma result.
+            self._extract(frame_number, cancel=cancel)
             hit = self._chroma_cache.get(frame_number)
         return hit or BlockInfoSet.unavailable(
             frame_number,
@@ -258,7 +270,10 @@ class VtmBlockDataProvider:
             "该帧无色度树数据（未启用双树，或提取失败）",
         )
 
-    def get_geometry(self, es, frame_number: int) -> BlockInfoSet:
+    def get_geometry_cancellable(self, es, frame_number: int, *, cancel=None):
+        return self.get_geometry(es, frame_number, cancel=cancel)
+
+    def get_geometry(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
         """取含 GPM 与 Affine 图元的块（P7）。
 
         **不在 BlockDataProvider 协议里**，理由同 `get_chroma_blocks`。
@@ -276,7 +291,10 @@ class VtmBlockDataProvider:
         if hit is not None:
             return hit
         try:
-            result = self._extract(frame_number, channel=CHANNEL_ALL)
+            result = (self._extract(frame_number, channel=CHANNEL_ALL, cancel=cancel)
+                      if cancel is not None else self._extract(frame_number, channel=CHANNEL_ALL))
+        except Cancelled:
+            raise
         except VtmUnavailable as exc:
             return BlockInfoSet.unavailable(
                 frame_number,
@@ -298,104 +316,88 @@ class VtmBlockDataProvider:
         self._geo_cache.put(frame_number, result)
         return result
 
-    def _extract(self, frame_number: int, *, channel: str = CHANNEL) -> BlockInfoSet:
-        """提取该帧，并把同一次解码里的其余帧一并填进缓存。
+    def _trace_store(self, decoder, channel, cancel=None):
+        signature = tuple((str(p.resolve()), p.stat().st_size, p.stat().st_mtime_ns)
+                          for p in (self.es_path, decoder))
+        previous = self._stores.get(channel)
+        if previous is None or previous[0] != signature:
+            self._stores[channel] = (signature, TraceStore.for_stream(
+                self.es_path, decoder, channel, cancel=cancel))
+        return self._stores[channel][1]
 
-        VTM 是全流解码 —— 一次跑就产出全部帧的统计。故按帧丢弃其余
-        结果会让「浏览 10 帧」跑 10 次解码。缓存全部帧后只跑一次。
+    def _from_store(self, data, frame_number, channel):
+        metadata, poc, stats = data
+        reason = metadata['reason']
+        if stats is None:
+            detail = (f"{reason} {TRUNCATION_NOTE}" if frame_number < metadata['frames']
+                      else reason or f"该帧无统计数据（流中只有 {metadata['frames']} 帧的输出）")
+            return BlockInfoSet.unavailable(frame_number,
+                AvailabilityState.UNAVAILABLE_DECODE_FAILED if frame_number < metadata['frames']
+                else AvailabilityState.UNAVAILABLE_NOT_LOADED, detail)
+        from video_analyzer.adapters.vtm.vtmbms import parse_header
+        header = parse_header(metadata['header'])
+        records = group_by_block(stats)
+        if channel != CHANNEL_ALL:
+            self._chroma_cache.put(frame_number,
+                _to_block_info_set(frame_number, poc, header, records, chroma=True))
+        result = _to_block_info_set(frame_number, poc, header, records, chroma=False)
+        if reason:
+            result = result.model_copy(update={'unavailable_reason_zh':
+                f'{reason}（本帧在中断点之前，数据完整）'})
+        return result
 
-        代价是内存：全部帧的 BlockInfoSet 常驻。320x240/10 帧实测
-        2874 条记录尚可；UHD 长流需要按帧调用（`--TraceRule` 的
-        `poc==N` 支持，research §8.2）—— 那是后续按需优化的接口，
-        当前流规模下先取一次解码的收益。
-        """
+    def _extract(self, frame_number: int, *, channel: str = CHANNEL, cancel=None) -> BlockInfoSet:
+        if cancel is not None:
+            cancel.raise_if_cancelled()
         decoder = find_decoder(self._decoder_override)
-        tmpdir = Path(tempfile.mkdtemp(prefix="va_vtm_"))
+        store = None
         try:
-            return self._extract_in(decoder, frame_number, tmpdir, channel)
+            store = self._trace_store(decoder, channel, cancel)
+            data = store.load(frame_number, cancel=cancel)
+        except (TraceCacheError, OSError):
+            try:
+                if store is not None:
+                    store.discard()
+            except OSError:
+                pass
+            data = None
+        if data is not None:
+            return self._from_store(data, frame_number, channel)
+        tmpdir = Path(tempfile.mkdtemp(prefix='va_vtm_'))
+        try:
+            return self._extract_in(decoder, frame_number, tmpdir, channel, cancel=cancel)
         finally:
-            # 单帧 UHD 约 25MB，全流可达 GB 级 —— 必须清理
             shutil.rmtree(tmpdir, ignore_errors=True)
 
-    def _extract_in(
-        self, decoder: Path, frame_number: int, tmpdir: Path, channel: str = CHANNEL
-    ) -> BlockInfoSet:
-        run = _run_decoder(decoder, self.es_path, None, tmpdir, channel)
+    def _extract_in(self, decoder, frame_number, tmpdir, channel=CHANNEL, *, cancel=None):
+        run = (_run_decoder(decoder, self.es_path, None, tmpdir, channel, cancel=cancel)
+               if cancel is not None else _run_decoder(decoder, self.es_path, None, tmpdir, channel))
         reason = _diagnose(run.output)
-
         if not run.stats_path.exists():
-            return BlockInfoSet.unavailable(
-                frame_number,
+            return BlockInfoSet.unavailable(frame_number,
                 AvailabilityState.UNAVAILABLE_DECODE_FAILED,
-                reason or f"VTM 未产出统计输出（退出码 {run.returncode}）",
-            )
-
+                reason or f'VTM 未产出统计输出（退出码 {run.returncode}）')
         try:
-            header, by_poc = parse_file(run.stats_path)
+            store = self._trace_store(decoder, channel, cancel)
+            store.build(run.stats_path, clean=run.clean, reason=reason or '', cancel=cancel)
+            data = store.load(frame_number, cancel=cancel)
         except VtmbmsError as exc:
-            return BlockInfoSet.unavailable(
-                frame_number,
-                AvailabilityState.UNAVAILABLE_DECODE_FAILED,
-                reason or exc.message_zh,
-            )
+            return BlockInfoSet.unavailable(frame_number,
+                AvailabilityState.UNAVAILABLE_DECODE_FAILED, reason or exc.message_zh)
+        except (TraceCacheError, OSError):
+            data = read_uncached_frame(run.stats_path, frame_number, clean=run.clean,
+                                      reason=reason or '', cancel=cancel)
+        if data is None:
+            return BlockInfoSet.unavailable(frame_number,
+                AvailabilityState.UNAVAILABLE_DECODE_FAILED, '磁盘帧索引未完成')
+        return self._from_store(data, frame_number, channel)
 
-        # VTMBMS 按 POC 索引。POC 的出现顺序即解码顺序 ——
-        # trace 是解码期写出的，故第 n 个出现的 POC 就是第 n 个解码帧。
-        pocs = list(by_poc)
-        if frame_number >= len(pocs):
-            detail = reason or (
-                f"该帧无统计数据（流中只有 {len(pocs)} 帧的输出）"
-            )
-            return BlockInfoSet.unavailable(
-                frame_number, AvailabilityState.UNAVAILABLE_NOT_LOADED, detail
-            )
+    def clear_caches(self):
+        self._cache.clear()
+        self._chroma_cache.clear()
+        self._geo_cache.clear()
+        self._stores.clear()
 
-        # **解码器异常退出时最后一帧是截断的**（research §8.1）——
-        # 前面的帧完整，最后一帧不得当有效数据用（章程 I.1）。
-        # 原实现把截断帧标成「本帧数据完整」，那是在伪装数据完整性。
-        intact = set(pocs) if run.clean else complete_pocs(by_poc)
-        if pocs[frame_number] not in intact:
-            return BlockInfoSet.unavailable(
-                frame_number,
-                AvailabilityState.UNAVAILABLE_DECODE_FAILED,
-                f"{reason + ' ' if reason else ''}{TRUNCATION_NOTE}",
-            )
-
-        # 一次解码填全部帧的缓存（截断的最后一帧除外，理由同上）。
-        # 两条通道各填各的缓存 —— 混用会让默认路径背上 ALL 的体积。
-        luma_cache = self._geo_cache if channel == CHANNEL_ALL else self._cache
-        result: BlockInfoSet | None = None
-        for idx, poc in enumerate(pocs):
-            if poc not in intact:
-                continue
-            records = group_by_block(by_poc[poc])
-            # 默认给亮度树 —— 协议的 get_blocks 没有分量参数（SC-206：
-            # 协议不得为某个标准改动）。色度树经 get_chroma_blocks 取，
-            # 供 P7 的双树分量切换用。
-            if channel != CHANNEL_ALL:
-                self._chroma_cache.put(
-                    idx, _to_block_info_set(idx, poc, header, records, chroma=True)
-                )
-            luma = _to_block_info_set(idx, poc, header, records, chroma=False)
-            if idx == frame_number:
-                result = luma
-            else:
-                luma_cache.put(idx, luma)
-
-        if result is None:  # 不该发生（前面已查过范围与截断）
-            return BlockInfoSet.unavailable(
-                frame_number,
-                AvailabilityState.UNAVAILABLE_NOT_LOADED,
-                reason or "该帧无统计数据",
-            )
-
-        if reason:
-            # 本帧在中断点之前，数据完整；同时说明流的限制，
-            # 让用户知道后续帧为何不可用。
-            return result.model_copy(
-                update={"unavailable_reason_zh": f"{reason}（本帧在中断点之前，数据完整）"}
-            )
-        return result
 
 
 # ---------------------------------------------------------------- 转换

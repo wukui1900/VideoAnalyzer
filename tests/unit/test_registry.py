@@ -52,7 +52,10 @@ def test_unavailable_lists_only_broken(monkeypatch):
     monkeypatch.setenv("PATH", "")
     reg = probe()
     missing = reg.unavailable()
-    assert len(missing) == 4  # 四项外部能力
+    assert {s.capability for s in missing} == {
+        cap for cap, status in reg.capabilities.items() if not status.ok
+    }
+    assert {Capability.DEMUX, Capability.DECODE, Capability.BLOCK_MV, Capability.BLOCK_QP} <= {s.capability for s in missing}
     assert Capability.SYNTAX not in {s.capability for s in missing}
 
 
@@ -85,8 +88,17 @@ def test_probe_failure_when_tool_is_not_executable(monkeypatch, tmp_path):
     assert not reg.has(Capability.DECODE)
 
 
-@pytest.mark.needs_ffmpeg
-def test_healthy_environment_reports_all_available():
+def test_healthy_environment_reports_all_available(monkeypatch):
+    # Exercise the mapping deterministically; native tool installation is covered
+    # by the real pixel/block integration profiles, not assumed on every host.
+    from video_analyzer.adapters.libde265 import bindings
+    def healthy(name):
+        return reg_mod.ToolInfo(name, '/test/tool', '8.0', Availability.AVAILABLE)
+    monkeypatch.setattr(reg_mod, '_probe_ffmpeg_tool', healthy)
+    for helper, name in [('_probe_pyav', 'pyav'), ('_probe_libde265', 'libde265'),
+                         ('_probe_libaom_inspect', 'libaom-inspect'), ('_probe_vtm', 'vtm-decoder')]:
+        monkeypatch.setattr(reg_mod, helper, lambda name=name: healthy(name))
+    monkeypatch.setattr(bindings, 'qp_export_available', lambda: True)
     reg = probe()
     assert reg.tools["ffmpeg"].ok
     assert reg.tools["ffmpeg"].version is not None

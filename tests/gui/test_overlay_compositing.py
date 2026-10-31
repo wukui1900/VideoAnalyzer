@@ -1,0 +1,37 @@
+import pytest
+pytest.importorskip('PySide6')
+from video_analyzer.gui.views.overlay_layer import render_overlays
+from video_analyzer.models.blocks import BlockOverlay, FilledRect, OverlayLegend
+from video_analyzer.models.enums import OverlayKind
+
+
+def layer(color):
+    return BlockOverlay(kind=OverlayKind.QP_HEATMAP, frame_decode_order=0,
+        opacity=1, legend=OverlayLegend(title_zh='test'), primitives=(
+            FilledRect(x=0, y=0, width=2, height=2, rgba=color),))
+
+
+def test_source_over_matches_analytic_reference(qapp):
+    image = render_overlays([layer((255, 0, 0, 128)), layer((0, 0, 255, 128))], 3, 3)
+    color = image.pixelColor(0, 0)
+    # Straight RGBA: red=85, blue=170, alpha=192 (8-bit rounding).
+    assert abs(color.red() - 85) <= 1
+    assert abs(color.blue() - 170) <= 1
+    assert abs(color.alpha() - 192) <= 1
+    assert image.pixelColor(2, 2).alpha() == 0
+
+
+def test_order_is_observable_and_single_layer_keeps_straight_color(qapp):
+    red, blue = layer((255, 0, 0, 128)), layer((0, 0, 255, 128))
+    assert render_overlays([red], 2, 2).pixelColor(0, 0).red() == 255
+    assert render_overlays([blue, red], 2, 2).pixelColor(0, 0).red() > 160
+
+
+def test_missing_backend_gives_explanation_instead_of_render_exception():
+    from types import SimpleNamespace
+    from video_analyzer.gui.rendering import build_overlay_image
+    blocks = SimpleNamespace(ok=False, unavailable_reason_zh='missing backend')
+    session = SimpleNamespace(blocks=lambda *a, **kw: blocks)
+    _, image, reason = build_overlay_image(session, 0, [OverlayKind.QP_HEATMAP], False, 0.6)
+    assert image is None
+    assert 'missing backend' in reason

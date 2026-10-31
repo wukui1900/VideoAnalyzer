@@ -2,14 +2,15 @@
 
 替代 ``ffmpeg -vf select -f rawvideo`` 子进程。
 
-与子进程实现的关键差异：PyAV 是**顺序解码**，没有 `-vf select` 那样的
-帧筛选。故按 GOP 粒度批量解码时，需先 seek 到关键帧再顺序解到目标 ——
-这与 frame_locator 的策略天然吻合（章程 VI.2）。
+会话持有 SequentialDecoder 以继续前向解码，缓存未命中的后退请求从头预滚。
+裸流时间戳不能作为可靠访问点，因此此处尚未实现快速随机 seek。
+独立 decode_range 兼容接口仍为一次性解码并在结束时关闭容器。
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 import numpy as np
 
@@ -25,6 +26,10 @@ _SUPPORTED_FORMATS = {
     "yuv422p10le": 3,
 }
 
+for _base in ('gray', 'yuv420p', 'yuv422p', 'yuv444p'):
+    for _depth in (9, 10, 12, 14, 16):
+        _SUPPORTED_FORMATS[f'{_base}{_depth}le'] = 1 if _base == 'gray' else 3
+
 
 def supported_pixel_formats() -> frozenset[str]:
     return frozenset(_SUPPORTED_FORMATS)
@@ -37,7 +42,7 @@ def _planes_from_frame(frame, pix_fmt: str) -> tuple[np.ndarray, ...]:
     直接读 frame.planes 更可靠 —— 但要处理 line stride 对齐。
     """
     arrays = []
-    depth = 2 if pix_fmt.endswith(("10le", "12le", "16le")) else 1
+    depth = 2 if pix_fmt.endswith("le") else 1
     dtype = np.uint16 if depth == 2 else np.uint8
 
     for i, plane in enumerate(frame.planes):
@@ -57,90 +62,84 @@ def _planes_from_frame(frame, pix_fmt: str) -> tuple[np.ndarray, ...]:
     return tuple(arrays)
 
 
-def decode_range(
-    es_path: Path,
-    *,
-    start_frame: int,
-    count: int,
-    width: int,
-    height: int,
-    pix_fmt: str = "yuv420p",
-    cancel=None,
-) -> list[DecodedFrame]:
-    """解码从 start_frame 起的 count 帧（解码顺序）。
+class SequentialDecoder:
+    """One native decoder per session, forward continuation and safe rewind.
 
-    失败时返回带 error 的 DecodedFrame 而非抛异常（FR-025、章程 II.2）。
+    Ordinals retain the existing backend's decoded-output ordering. Backward
+    misses reopen and pre-roll from the beginning: ES timestamps are not a
+    reliable random-access index. The session serializes calls and owns close().
     """
-    if pix_fmt not in _SUPPORTED_FORMATS:
-        return [
-            DecodedFrame.failed(
-                start_frame + i,
-                f"暂不支持的像素格式：{pix_fmt}",
-                state=AvailabilityState.UNAVAILABLE_UNSUPPORTED,
-            )
-            for i in range(count)
-        ]
+    def __init__(self, es_path: Path):
+        self.path = Path(es_path)
+        self._container = None
+        self._frames = None
+        self.position = 0
 
-    try:
-        import av
-    except ImportError as exc:  # pragma: no cover
-        return [
-            DecodedFrame.failed(
-                start_frame + i,
-                f"PyAV 不可用：{exc}",
-                state=AvailabilityState.UNAVAILABLE_TOOL_MISSING,
-            )
-            for i in range(count)
-        ]
+    @property
+    def closed(self):
+        return self._container is None
 
-    try:
-        container = av.open(str(es_path))
-    except Exception as exc:  # noqa: BLE001
-        return [
-            DecodedFrame.failed(start_frame + i, f"无法打开 ES：{exc}")
-            for i in range(count)
-        ]
+    def close(self):
+        if self._container is not None:
+            self._container.close()
+        self._container = None
+        self._frames = None
+        self.position = 0
 
-    frames: list[DecodedFrame] = []
-    try:
-        stream = container.streams.video[0]
-        stream.thread_type = "AUTO"  # 多线程解码，提升长流吞吐
-        end = start_frame + count
-
-        for i, frame in enumerate(container.decode(stream)):
-            if cancel is not None and i % 32 == 0:
-                cancel.raise_if_cancelled()
-            if i < start_frame:
-                continue
-            if i >= end:
-                break
-            frames.append(
-                _to_decoded(frame, i, width, height, pix_fmt)
-            )
-    except Exception as exc:  # noqa: BLE001
+    def decode_range(self, *, start_frame, count, width, height,
+                     pix_fmt='yuv420p', cancel=None):
         from video_analyzer.adapters.ffmpeg.runner import Cancelled
-
-        if isinstance(exc, Cancelled):
+        if start_frame < 0 or count < 0:
+            raise ValueError('start_frame and count must be nonnegative')
+        if cancel is not None:
+            cancel.raise_if_cancelled()
+        if pix_fmt not in _SUPPORTED_FORMATS:
+            return [DecodedFrame.failed(start_frame + i, f'暂不支持的像素格式：{pix_fmt}',
+                    state=AvailabilityState.UNAVAILABLE_UNSUPPORTED) for i in range(count)]
+        if not count:
+            return []
+        result = []
+        error = '解码输出不完整（可能是流尾或损坏帧）'
+        try:
+            if start_frame < self.position:
+                self.close()
+            if self._container is None:
+                import av
+                self._container = av.open(str(self.path))
+                stream = self._container.streams.video[0]
+                stream.thread_type = 'AUTO'
+                self._frames = iter(self._container.decode(stream))
+            end = start_frame + count
+            while self.position < end:
+                if cancel is not None:
+                    cancel.raise_if_cancelled()
+                native = next(self._frames)
+                number = self.position
+                self.position += 1
+                if number >= start_frame:
+                    result.append(_to_decoded(native, number, width, height, pix_fmt))
+        except StopIteration:
+            pass
+        except Cancelled:
+            self.close()
             raise
-        # 已解出的帧保留，其余标错误 —— 部分成功优于全盘失败（章程 II.2）
-        while len(frames) < count:
-            frames.append(
-                DecodedFrame.failed(
-                    start_frame + len(frames), f"解码失败：{exc}"
-                )
-            )
-    finally:
-        container.close()
+        except Exception as exc:
+            self.close()
+            error = f'解码失败：{exc}'
+        while len(result) < count:
+            result.append(DecodedFrame.failed(start_frame + len(result), error))
+        return result
 
-    # 流尾不足 count 帧 —— 补足为「输出不完整」而非静默少给
-    while len(frames) < count:
-        frames.append(
-            DecodedFrame.failed(
-                start_frame + len(frames),
-                "解码输出不完整（可能是流尾或损坏帧）",
-            )
-        )
-    return frames
+
+def decode_range(es_path: Path, *, start_frame: int, count: int,
+                 width: int, height: int, pix_fmt: str = 'yuv420p', cancel=None):
+    """Stateless compatibility API; sessions use SequentialDecoder directly."""
+    decoder = SequentialDecoder(es_path)
+    try:
+        return decoder.decode_range(start_frame=start_frame, count=count,
+            width=width, height=height, pix_fmt=pix_fmt, cancel=cancel)
+    finally:
+        decoder.close()
 
 
 def _to_decoded(
@@ -162,7 +161,7 @@ def _to_decoded(
             )
 
     planes = _planes_from_frame(frame, actual_fmt)
-    depth = 10 if actual_fmt.endswith("10le") else 8
+    depth = int(re.search(r"(\d+)le$", actual_fmt).group(1)) if actual_fmt.endswith("le") else 8
     return DecodedFrame(
         decode_order=decode_order,
         availability=AvailabilityState.AVAILABLE,

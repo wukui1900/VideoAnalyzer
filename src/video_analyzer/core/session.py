@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
+from threading import RLock
+from functools import wraps
 
 from video_analyzer.adapters.ffmpeg.runner import CancelToken
 from video_analyzer.models.cache import (
@@ -33,6 +35,26 @@ from video_analyzer.models.syntax import NalUnit
 from video_analyzer.models.tools import CodingToolSet
 
 
+def _serialized(lock_name):
+    """Serialize mutable decoder/provider state, with cancellable lock waiting."""
+    def decorate(fn):
+        @wraps(fn)
+        def call(self, *args, **kwargs):
+            cancel = kwargs.get('cancel')
+            lock = getattr(self, lock_name)
+            while not lock.acquire(timeout=0.05):
+                if cancel:
+                    cancel.raise_if_cancelled()
+            try:
+                if cancel:
+                    cancel.raise_if_cancelled()
+                return fn(self, *args, **kwargs)
+            finally:
+                lock.release()
+        return call
+    return decorate
+
+
 @dataclass
 class AnalysisSession:
     """一次分析会话。构造后需调用 build_index 或 iter_build_index。"""
@@ -45,8 +67,12 @@ class AnalysisSession:
     index: StreamIndex | None = None
     _tools: CodingToolSet | None = field(default=None, repr=False)
     _blocks_provider: object | None = field(default=None, repr=False)
+    _pixel_decoder: object | None = field(default=None, init=False, repr=False)
     _frame_cache: LruCache[int, DecodedFrame] = field(init=False, repr=False)
     _block_cache: LruCache[int, BlockInfoSet] = field(init=False, repr=False)
+
+    _pixel_lock: object = field(default_factory=RLock, init=False, repr=False)
+    _provider_lock: object = field(default_factory=RLock, init=False, repr=False)
 
     def __post_init__(self) -> None:
         # 上限按分辨率缩放 —— 固定上限对 UHD 不成立（见 scale_for_resolution）
@@ -150,6 +176,7 @@ class AnalysisSession:
     def entry(self, decode_order: int) -> FrameIndexEntry | None:
         return self.require_index().entry(decode_order)
 
+    @_serialized("_pixel_lock")
     def frame(
         self, decode_order: int, *, cancel: CancelToken | None = None
     ) -> DecodedFrame:
@@ -173,12 +200,19 @@ class AnalysisSession:
                 decode_order, "无法确定图像尺寸（参数集缺失）"
             )
 
+        from video_analyzer.adapters.backend import pixel_frame_bytes
+        from video_analyzer.core.frame_locator import MAX_BATCH_BYTES
+        pix_fmt = self._pix_fmt(entry)
+        estimated_bytes = pixel_frame_bytes(pix_fmt, width, height)
+        budget = min(MAX_BATCH_BYTES, self._frame_cache.max_bytes or MAX_BATCH_BYTES)
+        batch = max(1, min(self.config.decode.batch_frames,
+                           self._frame_cache.max_items, budget // max(1, estimated_bytes)))
         plan = plan_decode(
             idx,
             decode_order,
             cached_frames=set(self._frame_cache.keys()),
-            batch=self.config.decode.batch_frames,
-            frame_bytes=width * height * 3 // 2,
+            batch=batch,
+            frame_bytes=estimated_bytes,
         )
         if plan is None:
             cached = self._frame_cache.get(decode_order)
@@ -186,15 +220,16 @@ class AnalysisSession:
                 return cached
             return DecodedFrame.failed(decode_order, "无法制定解码计划")
 
-        from video_analyzer.adapters.backend import decode_range
+        from video_analyzer.adapters.backend import create_pixel_decoder
 
-        frames = decode_range(
-            self.es.data_path,
-            start_frame=plan.start_frame,
-            count=plan.count,
+        if self._pixel_decoder is None:
+            self._pixel_decoder = create_pixel_decoder(self.es.data_path)
+        frames = self._pixel_decoder.decode_range(
+            start_frame=decode_order,
+            count=min(batch, plan.start_frame + plan.count - decode_order),
             width=width,
             height=height,
-            pix_fmt=self._pix_fmt(entry),
+            pix_fmt=pix_fmt,
             cancel=cancel,
         )
         for f in frames:
@@ -220,12 +255,11 @@ class AnalysisSession:
         if idx.parse_result and entry.sps_ref:
             sps = idx.parse_result.store.sps_versions.get(entry.sps_ref)
             if sps is not None:
-                base = {0: "gray", 1: "yuv420p", 2: "yuv422p", 3: "yuv444p"}.get(
-                    sps.chroma_format_idc, "yuv420p"
-                )
-                if sps.bit_depth_luma > 8:
-                    return f"{base}10le"
-                return base
+                from video_analyzer.core.video_format import VideoFormatDescriptor
+
+                return VideoFormatDescriptor.from_parameter_set(
+                    self.track.codec, sps
+                ).pixel_format
         return self.track.pixel_format or "yuv420p"
 
     def gop_range(self, decode_order: int) -> tuple[int, int]:
@@ -233,6 +267,7 @@ class AnalysisSession:
 
     # ------------------------------------------------------------ 逐块
 
+    @_serialized("_provider_lock")
     def blocks(
         self, decode_order: int, *, cancel: CancelToken | None = None
     ) -> BlockInfoSet:
@@ -253,14 +288,18 @@ class AnalysisSession:
                 "逐块分析不可用（缺少 PyAV 或 FFmpeg）",
             )
         else:
-            result = provider.get_blocks(self.es, decode_order)
+            cancellable = getattr(provider, 'get_blocks_cancellable', None)
+            result = (cancellable(self.es, decode_order, cancel=cancel)
+                      if cancellable is not None and cancel is not None
+                      else provider.get_blocks(self.es, decode_order))
             result = self._enrich_blocks(result, decode_order)
 
         self._block_cache.put(decode_order, result)
         return result
 
+    @_serialized("_provider_lock")
     def blocks_for_overlay(
-        self, decode_order: int, kind: OverlayKind
+        self, decode_order: int, kind: OverlayKind, *, cancel=None
     ) -> BlockInfoSet:
         """取适合该叠加层的逐块数据。
 
@@ -283,10 +322,14 @@ class AnalysisSession:
                     AvailabilityState.UNAVAILABLE_TOOL_MISSING,
                     "该编码标准无几何划分/仿射数据",
                 )
-            return getter(self.es, decode_order)
-        return self.blocks(decode_order)
+            cancellable = getattr(provider, 'get_geometry_cancellable', None)
+            return (cancellable(self.es, decode_order, cancel=cancel)
+                    if cancellable is not None and cancel is not None
+                    else getter(self.es, decode_order))
+        return self.blocks(decode_order, cancel=cancel)
 
-    def chroma_blocks(self, decode_order: int) -> BlockInfoSet:
+    @_serialized("_provider_lock")
+    def chroma_blocks(self, decode_order: int, *, cancel=None) -> BlockInfoSet:
         """取色度树的逐块数据（VVC 双树特有，P7 的分量切换用）。
 
         与 `blocks()` 并列而非加参数：其余三个标准没有独立的色度树，
@@ -301,7 +344,10 @@ class AnalysisSession:
                 AvailabilityState.UNAVAILABLE_TOOL_MISSING,
                 "该编码标准无独立的色度划分树",
             )
-        return getter(self.es, decode_order)
+        cancellable = getattr(provider, 'get_chroma_blocks_cancellable', None)
+        return (cancellable(self.es, decode_order, cancel=cancel)
+                if cancellable is not None and cancel is not None
+                else getter(self.es, decode_order))
 
     def _block_provider(self):
         """按 codec 选逐块数据来源。
@@ -426,6 +472,14 @@ class AnalysisSession:
 
     # ------------------------------------------------------------ 诊断
 
+    def cached_frame(self, frame_no: int):
+        """Non-blocking presentation lookup; never starts decoding."""
+        return self._frame_cache.get(frame_no)
+
+    def cached_blocks(self, frame_no: int):
+        """Non-blocking luma lookup; chroma snapshots are held by the presenter."""
+        return self._block_cache.get(frame_no)
+
     def cache_summary_zh(self) -> str:
         return (
             f"帧缓存 {len(self._frame_cache)} 项 / "
@@ -433,7 +487,12 @@ class AnalysisSession:
             f"{self._frame_cache.stats.summary_zh()}"
         )
 
+    @_serialized("_pixel_lock")
+    @_serialized("_provider_lock")
     def clear_caches(self) -> None:
+        if self._pixel_decoder is not None:
+            self._pixel_decoder.close()
+            self._pixel_decoder = None
         self._frame_cache.clear()
         self._block_cache.clear()
         # provider 的二级缓存与常驻解码器也要放 —— 否则 session 清了

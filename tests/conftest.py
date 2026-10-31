@@ -84,3 +84,9 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip_ffmpeg)
         if "serial" in item.keywords and not run_serial:
             item.add_marker(skip_serial)
+
+
+@pytest.fixture(autouse=True)
+def isolated_trace_cache(tmp_path, monkeypatch):
+    """Native decode-count checks must not inherit another test's disk cache."""
+    monkeypatch.setenv('VIDEO_ANALYZER_TRACE_CACHE_DIR', str(tmp_path / 'trace-cache'))

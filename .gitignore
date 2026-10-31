@@ -17,3 +17,6 @@ config.toml
 
 # 外部库构建产物（由 scripts/build_libde265.sh 生成）
 vendor/
+
+# Test reports
+/artifacts/

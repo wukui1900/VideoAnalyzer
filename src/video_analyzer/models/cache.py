@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from threading import RLock
+from functools import wraps
 from dataclasses import dataclass, field
 from typing import Callable, Generic, TypeVar
 
@@ -33,6 +35,14 @@ class CacheStats:
         )
 
 
+def _locked(fn):
+    @wraps(fn)
+    def call(self, *args, **kwargs):
+        with self._lock:
+            return fn(self, *args, **kwargs)
+    return call
+
+
 class LruCache(Generic[K, V]):
     """带容量上限的 LRU 缓存。
 
@@ -50,6 +60,7 @@ class LruCache(Generic[K, V]):
     ) -> None:
         if max_items < 1:
             raise ValueError("max_items 至少为 1")
+        self._lock = RLock()
         self._data: OrderedDict[K, V] = OrderedDict()
         self._max_items = max_items
         self._max_bytes = max_bytes
@@ -57,16 +68,28 @@ class LruCache(Generic[K, V]):
         self._bytes = 0
         self.stats = CacheStats()
 
+    @_locked
     def __len__(self) -> int:
         return len(self._data)
 
+    @_locked
     def __contains__(self, key: K) -> bool:
         return key in self._data
 
     @property
+    def max_items(self) -> int:
+        return self._max_items
+
+    @property
+    def max_bytes(self) -> int | None:
+        return self._max_bytes
+
+    @property
+    @_locked
     def current_bytes(self) -> int:
         return self._bytes
 
+    @_locked
     def get(self, key: K) -> V | None:
         if key in self._data:
             self._data.move_to_end(key)
@@ -75,6 +98,7 @@ class LruCache(Generic[K, V]):
         self.stats.misses += 1
         return None
 
+    @_locked
     def put(self, key: K, value: V) -> None:
         if key in self._data:
             self._bytes -= self._sizeof(self._data[key])
@@ -83,6 +107,7 @@ class LruCache(Generic[K, V]):
         self._bytes += self._sizeof(value)
         self._evict_as_needed()
 
+    @_locked
     def get_or_compute(self, key: K, factory: Callable[[], V]) -> V:
         """取值，未命中则计算并存入。"""
         found = self.get(key)
@@ -105,10 +130,12 @@ class LruCache(Generic[K, V]):
         self._bytes -= self._sizeof(value)
         self.stats.evictions += 1
 
+    @_locked
     def clear(self) -> None:
         self._data.clear()
         self._bytes = 0
 
+    @_locked
     def keys(self) -> list[K]:
         """按 LRU 顺序（最旧在前）返回键。"""
         return list(self._data)

@@ -267,7 +267,7 @@ def parse_data_line(line: str) -> BlockStat | None:
     return stat
 
 
-def parse_file(path) -> tuple[VtmbmsHeader, dict[int, list[BlockStat]]]:
+def parse_file(path, *, cancel=None) -> tuple[VtmbmsHeader, dict[int, list[BlockStat]]]:
     """解析整个文件，数据行按 POC 分组（**保持文件内的原始行序**）。
 
     :returns: (头部, {poc: [数据行]})
@@ -287,7 +287,9 @@ def parse_file(path) -> tuple[VtmbmsHeader, dict[int, list[BlockStat]]]:
     by_poc: dict[int, list[BlockStat]] = {}
 
     with Path(path).open(errors="replace") as fh:
-        for line in fh:
+        for number, line in enumerate(fh):
+            if cancel is not None and number % 1024 == 0:
+                cancel.raise_if_cancelled()
             line = line.rstrip("\n")
             if header is None:
                 if line.startswith("#"):

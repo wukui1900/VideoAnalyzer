@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import subprocess
+import re
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +34,10 @@ _PIX_FMT_PLANES = {
 }
 """像素格式 → 各平面的 (水平, 垂直) 下采样因子。"""
 
+for _base in ('gray', 'yuv420p', 'yuv422p', 'yuv444p'):
+    for _depth in (9, 10, 12, 14, 16):
+        _PIX_FMT_PLANES[f'{_base}{_depth}le'] = _PIX_FMT_PLANES[_base]
+
 
 def plane_shapes(
     pix_fmt: str, width: int, height: int
@@ -46,7 +51,7 @@ def plane_shapes(
 
 
 def _bytes_per_sample(pix_fmt: str) -> int:
-    return 2 if pix_fmt.endswith(("10le", "12le", "16le")) else 1
+    return 2 if pix_fmt.endswith("le") else 1
 
 
 def decode_range(
@@ -153,7 +158,7 @@ def _frame_from_bytes(
         availability=AvailabilityState.AVAILABLE,
         width=width,
         height=height,
-        bit_depth=10 if bps == 2 else 8,
+        bit_depth=(int(re.search(r"(\d+)le$", pix_fmt).group(1)) if bps == 2 else 8),
         pixel_format=pix_fmt,
         planes=tuple(planes),
         source=SourceKind.FFMPEG_DECODE,

@@ -7,13 +7,13 @@
 [ViCueSoft VQ Analyzer](https://medium.com/vicuesoft-techblog/vq-analyzer-guided-tour-in-loop-filtering-da04c311e60d)。
 
 **形态**: PySide6 桌面应用 + Python 分析库 + CLI
-**状态**: 规格设计完成，尚未开始实现
+**状态**: 已实现四标准分析、CLI 与 Widgets GUI；Windows Qt Quick 界面处于验证阶段。
 
 ---
 
 ## 当前进展
 
-本仓库目前只有 spec-kit 规格文档，无实现代码。
+实现位于 `src/video_analyzer/`，测试位于 `tests/`。以下规格文档记录设计依据。
 
 | 文档 | 内容 |
 |---|---|
@@ -27,7 +27,7 @@
 v0.2–v0.4 的 plan 已包含架构增量、Constitution Check、Phase 0 待验证项与风险表；
 其 `research.md` 与 `tasks.md` 按 spec-kit 流程在各自阶段启动时产出。
 
-从 [`specs/001-avc-core-mvp/tasks.md`](specs/001-avc-core-mvp/tasks.md) 的 T001 开始实施。
+Windows 重构进展见 [实施状态](docs/windows-gui-status.md)，执行顺序见 [实施计划](docs/windows-gui-implementation-plan.md)，测试与基准命令见 [测试指南](docs/testing.md)。
 
 ---
 
@@ -105,3 +105,10 @@ PyAV 是逐块分析的额外依赖：MV 与块级 QP 存在 libavcodec 的 side
 
 搭建与验收步骤见
 [`specs/001-avc-core-mvp/quickstart.md`](specs/001-avc-core-mvp/quickstart.md)。
+
+## Windows GUI 验证版
+
+默认界面仍为 Widgets：`python analyze.py path/to/stream.mp4`。
+Qt Quick 原型：`python -m video_analyzer.gui.quick.app path/to/stream.mp4`。
+原型支持画布缩放/平移、帧导航、多图层、分量切换及选块详情，
+尚未迁移完整语法树、统计和导出界面；Windows GPU 和安装包验收前不替换默认入口。

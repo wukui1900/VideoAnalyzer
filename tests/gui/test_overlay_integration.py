@@ -141,12 +141,11 @@ def test_unknown_overlay_in_state_ignored():
 # ---------------------------------------- 悬停提示（宏块信息）
 
 
-def test_hover_shows_macroblock_coordinates(loaded, qtbot):
-    """悬停必须显示所在宏块的坐标与地址 —— 纯几何量，任何时候都可得。"""
+def test_hover_without_blocks_reports_pixels_and_loading_state(loaded, qtbot):
     loaded.picture.pixel_hovered.emit(100, 100)
     text = loaded.lbl_pixel.text()
-    assert "宏块 (6, 6)" in text, text
-    assert "地址 246" in text, text  # 6*40 + 6
+    assert "(100, 100)" in text
+    assert "块信息尚未加载" in text
 
 
 def test_hover_shows_pixel_values(loaded, qtbot):
@@ -170,23 +169,22 @@ def test_hover_degrades_without_cached_blocks(loaded, qtbot):
     loaded.session._block_cache.clear()
     loaded.picture.pixel_hovered.emit(100, 100)
     text = loaded.lbl_pixel.text()
-    assert "宏块" in text
+    assert "块信息尚未加载" in text
     # 缓存空时不应有 QP（说明没触发提取）
     assert loaded.state.current_frame not in loaded.session._block_cache
 
 
 def test_hover_at_frame_edges(loaded, qtbot):
-    """边界坐标不应算错宏块。"""
+    loaded.session.blocks(loaded.state.current_frame)
     loaded.picture.pixel_hovered.emit(0, 0)
-    assert "宏块 (0, 0)" in loaded.lbl_pixel.text()
+    assert "块 (0, 0)" in loaded.lbl_pixel.text()
     loaded.picture.pixel_hovered.emit(639, 479)
-    text = loaded.lbl_pixel.text()
-    assert "宏块 (39, 29)" in text
-    assert "地址 1199" in text  # 29*40 + 39
+    assert "块 (624, 464)" in loaded.lbl_pixel.text()
 
 
 def test_hover_box_aligns_to_block_grid(loaded):
     """高亮框须对齐到 16 像素网格，而非跟随光标像素。"""
+    loaded.picture.set_blocks(loaded.session.blocks(loaded.state.current_frame))
     loaded.picture._update_hover_box(100, 100)
     r = loaded.picture._hover_box.rect()
     assert (r.x(), r.y()) == (96, 96)
@@ -195,17 +193,23 @@ def test_hover_box_aligns_to_block_grid(loaded):
 
 
 def test_hover_box_hidden_on_leave(loaded):
+    loaded.picture.set_blocks(loaded.session.blocks(loaded.state.current_frame))
     loaded.picture._update_hover_box(100, 100)
     assert loaded.picture._hover_box.isVisible()
     loaded.picture.clear()
     assert not loaded.picture._hover_box.isVisible()
 
 
-def test_block_size_configurable_for_future_codecs(loaded):
-    """后续标准的 CTU/superblock 尺寸不同（HEVC 可达 64，AV1 可达 128）。"""
-    loaded.picture.set_block_size(64)
+def test_hover_uses_real_non_square_geometry(loaded):
+    from types import SimpleNamespace
+    block = SimpleNamespace(x=64, y=96, width=64, height=16)
+    loaded.picture.set_blocks(SimpleNamespace(block_at=lambda x, y: block))
     loaded.picture._update_hover_box(100, 100)
     r = loaded.picture._hover_box.rect()
-    assert (r.x(), r.y()) == (64, 64)
-    assert r.width() == 64
-    loaded.picture.set_block_size(16)
+    assert (r.x(), r.y(), r.width(), r.height()) == (64, 96, 64, 16)
+
+
+def test_hover_has_no_invented_grid_when_blocks_not_loaded(loaded):
+    loaded.picture.set_blocks(None)
+    loaded.picture._update_hover_box(100, 100)
+    assert not loaded.picture._hover_box.isVisible()

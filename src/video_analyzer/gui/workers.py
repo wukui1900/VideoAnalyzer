@@ -43,16 +43,29 @@ class Worker(QRunnable):
     @Slot()
     def run(self) -> None:
         try:
+            self.cancel_token.raise_if_cancelled()
             result = self._fn(*self._args, cancel=self.cancel_token, **self._kwargs)
         except Cancelled:
             _emit(self.signals.cancelled)
         except Exception as exc:  # noqa: BLE001 — worker 异常必须变成信号
             _emit(self.signals.failed, _message_of(exc))
         else:
-            _emit(self.signals.finished, result)
+            if self.cancel_token.cancelled:
+                _emit(self.signals.cancelled)
+            else:
+                _emit(self.signals.finished, result)
 
     def cancel(self) -> None:
         self.cancel_token.cancel()
+
+
+class CleanupWorker(Worker):
+    """Resource retirement must run even if a later user action is cancelled."""
+    def __init__(self, cleanup):
+        super().__init__(lambda cancel=None: cleanup())
+
+    def cancel(self):
+        pass
 
 
 class IterWorker(QRunnable):
@@ -79,6 +92,7 @@ class IterWorker(QRunnable):
     @Slot()
     def run(self) -> None:
         try:
+            self.cancel_token.raise_if_cancelled()
             for item in self._fn(*self._args, cancel=self.cancel_token, **self._kwargs):
                 _emit(self.signals.progress, item)
         except Cancelled:
@@ -86,8 +100,11 @@ class IterWorker(QRunnable):
         except Exception as exc:  # noqa: BLE001
             _emit(self.signals.failed, _message_of(exc))
         else:
-            result = self._result_getter() if self._result_getter else None
-            _emit(self.signals.finished, result)
+            if self.cancel_token.cancelled:
+                _emit(self.signals.cancelled)
+            else:
+                result = self._result_getter() if self._result_getter else None
+                _emit(self.signals.finished, result)
 
     def cancel(self) -> None:
         self.cancel_token.cancel()
@@ -130,11 +147,19 @@ class TaskRunner:
     def __init__(self, max_threads: int = 2) -> None:
         self._pool = QThreadPool()
         self._pool.setMaxThreadCount(max_threads)
+        self._background_pool = QThreadPool()
+        self._background_pool.setMaxThreadCount(1)
         self._pending: set[Worker | IterWorker] = set()
         self._lock = Lock()
+        self._channels: dict[str, Worker | IterWorker] = {}
 
-    def submit(self, worker: Worker | IterWorker) -> None:
+    def submit(self, worker: Worker | IterWorker, *, key: str | None = None) -> None:
         with self._lock:
+            if key is not None:
+                previous = self._channels.get(key)
+                if previous is not None:
+                    previous.cancel()
+                self._channels[key] = worker
             self._pending.add(worker)
 
         # 销账必须晚于主线程处理完 finished/failed/cancelled ——
@@ -149,11 +174,15 @@ class TaskRunner:
         ):
             sig.connect(lambda *_, w=worker: self._retire(w))
 
-        self._pool.start(worker)
+        pool = self._background_pool if key in ("overlay", "detail", "blocks") else self._pool
+        pool.start(worker)
 
     def _retire(self, worker: Worker | IterWorker) -> None:
         with self._lock:
             self._pending.discard(worker)
+            for key in list(self._channels):
+                if self._channels[key] is worker:
+                    del self._channels[key]
 
     def clear(self) -> None:
         """丢弃全部记账。
@@ -164,6 +193,7 @@ class TaskRunner:
         """
         with self._lock:
             self._pending.clear()
+            self._channels.clear()
 
     def cancel_current(self) -> None:
         """取消所有未完成任务。
@@ -175,10 +205,20 @@ class TaskRunner:
         for worker in pending:
             worker.cancel()
 
+    def cancel_key(self, key: str) -> None:
+        with self._lock:
+            worker = self._channels.get(key)
+        if worker is not None:
+            worker.cancel()
+
     @property
     def busy(self) -> bool:
         with self._lock:
             return bool(self._pending)
 
     def wait(self, timeout_ms: int = 5000) -> bool:
-        return self._pool.waitForDone(timeout_ms)
+        from time import monotonic
+        start = monotonic()
+        foreground = self._pool.waitForDone(timeout_ms)
+        remaining = max(0, timeout_ms - int((monotonic() - start) * 1000))
+        return self._background_pool.waitForDone(remaining) and foreground

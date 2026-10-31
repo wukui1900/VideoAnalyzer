@@ -1,0 +1,40 @@
+"""Shared rendering pipeline for Widgets and Quick."""
+from video_analyzer.gui.i18n import labels
+from video_analyzer.gui.views.overlay_layer import render_overlays
+
+
+def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, cancel=None):
+    """All worker inputs are snapshots; never read mutable window state."""
+    if cancel is not None:
+        cancel.raise_if_cancelled()
+
+    # 分量切换：选了色度就整幅按色度树画（双树时两棵树几何不同，
+    # 同屏叠会互相遮盖 —— plan 的风险表倾向分量切换而非同屏）
+    if chroma:
+        base = session.chroma_blocks(frame_no, cancel=cancel)
+    else:
+        base = session.blocks(frame_no, cancel=cancel)
+    if not base.ok:
+        return (
+            frame_no,
+            None,
+            f"{labels.MSG['blocks_unavailable']}：{base.unavailable_reason_zh}",
+        )
+    from video_analyzer.core.overlay_builder import build_overlay
+
+    overlays = []
+    for k in kinds:
+        blocks = base
+        if not chroma:
+            got = session.blocks_for_overlay(frame_no, k, cancel=cancel)
+            # 取不到就退回主数据 —— 该 kind 自然产不出图元，
+            # 不该因此让整幅叠加层失败
+            if got.ok:
+                blocks = got
+        overlays.append(
+            build_overlay(k, blocks, opacity=opacity)
+        )
+    entry = session.require_index().entry(frame_no)
+    width, height = session._dimensions(entry) if entry else (0, 0)
+    image = render_overlays(overlays, width or 0, height or 0)
+    return (frame_no, image, "", base)

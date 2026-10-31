@@ -1,0 +1,24 @@
+"""Shared Widgets/Quick preparation pipeline, with no Qt dependency."""
+from dataclasses import dataclass
+from pathlib import Path
+from video_analyzer.core.session import AnalysisSession
+from video_analyzer.core.statistics import compute_statistics
+
+
+@dataclass(frozen=True)
+class PreparedSession:
+    session: AnalysisSession
+    statistics: object
+    tools: object
+
+
+def prepare_session(path: Path, *, cancel):
+    cancel.raise_if_cancelled()
+    session = AnalysisSession.open(path, cancel=cancel)
+    yield from session.iter_build_index(cancel=cancel)
+    cancel.raise_if_cancelled()
+    index = session.require_index()
+    stats = compute_statistics(index, frame_rate=session.track.frame_rate)
+    tools = None if index.is_light else session.tools()
+    cancel.raise_if_cancelled()
+    return PreparedSession(session, stats, tools)

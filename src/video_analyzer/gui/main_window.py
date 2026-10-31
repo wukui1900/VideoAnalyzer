@@ -30,18 +30,20 @@ from PySide6.QtWidgets import (
 )
 
 from video_analyzer.core.session import AnalysisSession
+from video_analyzer.core.presentation import PresentationController
 from video_analyzer.gui.i18n import labels
+from video_analyzer.gui.rendering import build_overlay_image
 from video_analyzer.gui.playback import PlaybackController
 from video_analyzer.gui.state import ViewState
 from video_analyzer.gui.views.block_detail import BlockDetailPanel
 from video_analyzer.gui.views.issues_panel import IssuesPanel
 from video_analyzer.gui.views.overlay_layer import render_overlays
-from video_analyzer.gui.views.picture_view import PictureView
+from video_analyzer.gui.views.picture_view import PictureView, yuv420_to_rgb, numpy_to_qimage
 from video_analyzer.gui.views.stats_view import StatsView
 from video_analyzer.gui.views.syntax_tree import SyntaxTreePanel
 from video_analyzer.gui.views.thumbnail_bar import ThumbnailBar
 from video_analyzer.gui.views.tools_panel import ToolsPanel
-from video_analyzer.gui.workers import IterWorker, TaskRunner, Worker
+from video_analyzer.gui.workers import IterWorker, TaskRunner, Worker, CleanupWorker
 from video_analyzer.models import palette
 from video_analyzer.models.enums import OverlayKind
 
@@ -57,6 +59,9 @@ class MainWindow(QMainWindow):
         self.session: AnalysisSession | None = None
         self.state = ViewState()
         self.runner = TaskRunner()
+        self.requests = PresentationController()
+        self._displayed_frame = None
+        self._visible_blocks = None
         self._registry = registry
         self._syncing_seek = False
         import weakref
@@ -317,51 +322,84 @@ class MainWindow(QMainWindow):
         if path:
             self.open_file(Path(path))
 
+    def _invalidate(self, channel):
+        self.requests.issue(channel)
+        cancel = getattr(self.runner, 'cancel_key', None)
+        if cancel is not None:
+            cancel(channel)
+
+    def _submit(self, worker, channel, finished, *, progress=None):
+        request = self.requests.issue(channel)
+
+        def deliver(value):
+            if self.requests.accepts(request):
+                finished(value)
+
+        worker.signals.finished.connect(deliver)
+        worker.signals.failed.connect(
+            lambda message: self._on_task_failed(message)
+            if self.requests.accepts(request) else None
+        )
+        worker.signals.cancelled.connect(
+            lambda: self._on_task_cancelled()
+            if self.requests.accepts(request) else None
+        )
+        if progress is not None:
+            worker.signals.progress.connect(
+                lambda value: progress(value) if self.requests.accepts(request) else None
+            )
+        self.runner.submit(worker, key=channel)
+
     def open_file(self, path: Path) -> None:
-        """打开文件：抽 ES（快）→ 后台建索引（慢，带进度）。"""
-        self._set_busy(True, labels.STATUS["indexing"])
-        try:
-            session = AnalysisSession.open(path)
-        except Exception as exc:  # noqa: BLE001 — 打开失败要提示而非崩溃
-            self._set_busy(False)
-            msg = getattr(exc, "message_zh", None) or str(exc)
-            QMessageBox.warning(self, labels.MSG["open_failed"], msg)
-            return
-
-        self.session = session
-        self.state = ViewState(
-            source_path=str(path), track_index=session.track.index
-        )
+        """Prepare a candidate off-thread; a failed open keeps the active session."""
         self.playback.stop()
-        self.playback.set_fps_from_track(session.track)
-        self._on_playback_state_changed()
-        self.setWindowTitle(f"{labels.APP_TITLE} — {path.name}")
-        for act in self.export_actions:
-            act.setEnabled(True)
+        self.runner.cancel_current()
+        self._set_busy(True, labels.STATUS["indexing"])
+        prepared = {}
 
-        worker = IterWorker(
-            session.iter_build_index,
-            result_getter=lambda: session.require_index(),
-        )
-        worker.signals.progress.connect(self._on_index_progress)
-        worker.signals.finished.connect(self._on_index_finished)
-        worker.signals.failed.connect(self._on_task_failed)
-        worker.signals.cancelled.connect(self._on_task_cancelled)
-        self.runner.submit(worker)
+        def prepare(*, cancel=None):
+            from video_analyzer.core.preparation import prepare_session
+            prepared['value'] = yield from prepare_session(path, cancel=cancel)
+
+        def commit(value):
+            session, stats, tools = value.session, value.statistics, value.tools
+            self.runner.cancel_current()
+            self.requests.reset()
+            old_session = self.session
+            self.session = session
+            if old_session is not None and callable(getattr(old_session, 'clear_caches', None)):
+                self.runner.submit(CleanupWorker(old_session.clear_caches))
+            self.state = ViewState(source_path=str(path), track_index=session.track.index)
+            self._displayed_frame = None
+            self._visible_blocks = None
+            self.picture.clear()
+            self.blocks_panel.clear_block()
+            self.playback.set_fps_from_track(session.track)
+            self._on_playback_state_changed()
+            self.setWindowTitle(f"{labels.APP_TITLE} — {path.name}")
+            for act in self.export_actions:
+                act.setEnabled(True)
+            self._on_index_finished(session.require_index(), stats=stats, tools=tools)
+
+        worker = IterWorker(prepare, result_getter=lambda: prepared['value'])
+        self._submit(worker, 'open', commit, progress=self._on_index_progress)
 
     def _on_index_progress(self, progress) -> None:
         self.progress.setMaximum(max(1, progress.total))
         self.progress.setValue(progress.done)
         self.lbl_mode.setText(f"{progress.stage_zh} {progress.done}/{progress.total}")
 
-    def _on_index_finished(self, index) -> None:
+    def _on_index_finished(self, index, *, stats=None, tools=None) -> None:
         self._set_busy(False)
         if index is None or self.session is None:
             return
 
         self.thumbnails.set_entries(list(index.entries))
         self.syntax.set_nals(self.session.nals)
-        self._update_stats(index)
+        if stats is None:
+            self._update_stats(index)
+        else:
+            self.stats.set_data(list(index.entries), stats)
         self.issues.set_issues(list(index.issues))
 
         # 轻量索引下工具识别不可用 —— 明确告知而非静默空白（章程 I.1）
@@ -370,7 +408,7 @@ class MainWindow(QMainWindow):
             self.lbl_mode.setText(labels.STATUS["light_mode"])
             self.lbl_mode.setToolTip(labels.MSG["tools_unavailable_light"])
         else:
-            self.tools.set_tools(self.session.tools())
+            self.tools.set_tools(tools if tools is not None else self.session.tools())
             self.lbl_mode.setText(labels.STATUS["ready"])
 
         self.act_display_order.setEnabled(
@@ -394,8 +432,8 @@ class MainWindow(QMainWindow):
 
     def _on_task_failed(self, message: str) -> None:
         self._set_busy(False)
-        self.lbl_mode.setText("失败")
-        QMessageBox.warning(self, "任务失败", message)
+        self.lbl_mode.setText(f"失败：{message}")
+        self.lbl_mode.setToolTip(message)
 
     def _on_task_cancelled(self) -> None:
         self._set_busy(False)
@@ -475,6 +513,12 @@ class MainWindow(QMainWindow):
         if not (0 <= decode_order < total):
             return
 
+        self._invalidate("overlay")
+        self._invalidate("blocks")
+        self._invalidate("detail")
+        self._displayed_frame = None
+        self._visible_blocks = None
+        self.picture.set_blocks(None)
         self.state.current_frame = decode_order
         self._syncing_seek = True
         try:
@@ -489,10 +533,15 @@ class MainWindow(QMainWindow):
         self.picture.set_overlay(None)
         self.blocks_panel.clear_block()
 
-        worker = Worker(self.session.frame, decode_order)
-        worker.signals.finished.connect(self._on_frame_decoded)
-        worker.signals.failed.connect(self._on_task_failed)
-        self.runner.submit(worker)
+        session = self.session
+
+        def decode(*, cancel=None):
+            frame = session.frame(decode_order, cancel=cancel)
+            cancel.raise_if_cancelled()
+            image = numpy_to_qimage(yuv420_to_rgb(frame)) if frame.ok else None
+            return frame, image
+
+        self._submit(Worker(decode), 'frame', self._on_frame_decoded)
 
     def step_frame(self, delta: int) -> None:
         if self.session is None or self.session.index is None:
@@ -510,7 +559,10 @@ class MainWindow(QMainWindow):
                     return
         self.goto_frame(self.state.current_frame + delta)
 
-    def _on_frame_decoded(self, frame) -> None:
+    def _on_frame_decoded(self, result) -> None:
+        if result is None:
+            return
+        frame, image = result
         if frame is None:
             return
         if not frame.ok:
@@ -520,38 +572,12 @@ class MainWindow(QMainWindow):
                 f"⚠ {labels.MSG['decode_failed']}：{frame.error_zh}"
             )
             return
-        self.picture.set_frame(frame)
+        self._displayed_frame = frame.decode_order
+        self.picture.set_frame(frame, image=image)
         self.lbl_pixel.setText("")
         self._refresh_overlays()
-        self._prefetch_blocks(frame.decode_order)
+        # Blocks are requested on user intent, never a full-stream cold prefetch.
         self.playback.report_frame_shown()
-
-    def _prefetch_blocks(self, frame_no: int) -> None:
-        """后台预取逐块数据，供悬停提示使用。
-
-        悬停是高频事件，不能在事件里触发提取（会卡死拖动）。
-        故切帧后主动预取一次填进缓存。若叠加层已开启则跳过 ——
-        叠加层构造本身就会填缓存，不必重复提取。
-        """
-        if self.session is None:
-            return
-        if any(a.isChecked() for a in self.overlay_actions.values()):
-            return
-        if frame_no in self.session._block_cache:
-            return
-
-        worker = Worker(self.session.blocks, frame_no)
-        # 预取失败无需提示 —— 悬停会退化为只显示宏块坐标
-        worker.signals.finished.connect(lambda _: self._on_blocks_prefetched())
-        self.runner.submit(worker)
-
-    def _on_blocks_prefetched(self) -> None:
-        """预取完成后刷新一次悬停提示（若鼠标仍在画面上）。"""
-        pos = self.picture.mapFromGlobal(self.cursor().pos())
-        if self.picture.rect().contains(pos):
-            image_pos = self.picture._image_pos(pos)
-            if image_pos:
-                self._on_pixel_hovered(*image_pos)
 
     def _update_frame_label(self, decode_order: int) -> None:
         """状态栏帧信息（FR-020）。不可得字段显示「-」而非 0。"""
@@ -590,7 +616,7 @@ class MainWindow(QMainWindow):
             return
         parts: list[str] = [f"({x}, {y})"]
 
-        frame = self.session._frame_cache.get(self.state.current_frame)
+        frame = self.session.cached_frame(self.state.current_frame)
         if frame is not None and frame.ok:
             yuv = frame.pixel_yuv(x, y)
             if yuv is not None:
@@ -605,21 +631,11 @@ class MainWindow(QMainWindow):
         宏块坐标与地址是纯几何量，任何时候都能算；
         类型/QP/MV 需要逐块数据，仅在已缓存时显示（避免悬停触发提取）。
         """
-        entry = self.session.require_index().entry(self.state.current_frame)
-        if entry is None:
-            return ""
+        base = "块信息尚未加载"
 
-        width, height = self.session._dimensions(entry)
-        if not width:
-            return ""
-
-        size = 16  # H.264 宏块；后续标准为 CTU/superblock，尺寸从 SPS 取
-        mb_x, mb_y = x // size, y // size
-        mb_w = (width + size - 1) // size
-        addr = mb_y * mb_w + mb_x
-        base = f"宏块 ({mb_x}, {mb_y}) 地址 {addr}"
-
-        cached = self.session._block_cache.get(self.state.current_frame)
+        cached = self._visible_blocks
+        if cached is None and not self.state.show_chroma_tree:
+            cached = self.session.cached_blocks(self.state.current_frame)
         if cached is None or not cached.ok:
             return base
 
@@ -627,6 +643,7 @@ class MainWindow(QMainWindow):
         if block is None:
             return base
 
+        base = f"块 ({block.x}, {block.y}) {block.width}×{block.height}"
         extra = [labels.mb_type_label(block.mb_type)]
         if block.qp is not None:
             extra.append(f"QP {block.qp}")
@@ -649,16 +666,31 @@ class MainWindow(QMainWindow):
         self._on_pixel_hovered(x, y)
         if self.session is None or self.session.index is None:
             return
-        blocks = self.session.blocks(self.state.current_frame)
-        if not blocks.ok:
-            self.blocks_panel.show_block(
-                None,
-                reason_zh=f"{labels.MSG['blocks_unavailable']}："
-                f"{blocks.unavailable_reason_zh}",
-            )
+        if self._displayed_frame != self.state.current_frame:
             return
-        self.blocks_panel.show_block(blocks.block_at(x, y))
+        session = self.session
+        frame_no = self.state.current_frame
+        chroma = self.state.show_chroma_tree
+        self.blocks_panel.show_block(None, reason_zh="正在加载块信息…")
+        self.blocks_dock.show()
         self.blocks_dock.raise_()
+
+        def fetch(*, cancel=None):
+            cancel.raise_if_cancelled()
+            blocks = (session.chroma_blocks(frame_no, cancel=cancel) if chroma
+                      else session.blocks(frame_no, cancel=cancel))
+            cancel.raise_if_cancelled()
+            return blocks
+
+        def show(blocks):
+            self._visible_blocks = blocks
+            self.picture.set_blocks(blocks)
+            block = blocks.block_at(x, y) if blocks.ok else None
+            self.picture.select_block(block)
+            self.blocks_panel.show_block(block, reason_zh=(
+                blocks.unavailable_reason_zh if not blocks.ok else "当前位置无块数据"))
+
+        self._submit(Worker(fetch), 'detail', show)
 
     # ------------------------------------------------------------ 叠加层
 
@@ -672,6 +704,10 @@ class MainWindow(QMainWindow):
 
     def _on_chroma_tree_toggled(self, checked: bool) -> None:
         self.state.show_chroma_tree = checked
+        self._invalidate("detail")
+        self._visible_blocks = None
+        self.picture.set_blocks(None)
+        self.blocks_panel.clear_block()
         self._refresh_overlays()
 
     def _clear_overlays(self) -> None:
@@ -687,65 +723,30 @@ class MainWindow(QMainWindow):
             kind for kind, act in self.overlay_actions.items() if act.isChecked()
         ]
         if not kinds:
+            self._invalidate("overlay")
             self.picture.set_overlay(None)
             return
 
+        if self._displayed_frame != self.state.current_frame:
+            return
         frame_no = self.state.current_frame
-        worker = Worker(self._build_overlay_image, frame_no, kinds)
-        worker.signals.finished.connect(self._on_overlay_ready)
-        worker.signals.failed.connect(self._on_task_failed)
-        self.runner.submit(worker)
-
-    def _build_overlay_image(self, frame_no: int, kinds, *, cancel=None):
-        """在 worker 线程构造叠加图。返回 (帧号, QImage|None, 提示文本)。
-
-        **不同叠加层的数据来源可能不同**（GPM 要另一条 trace 通道、
-        色度树是独立的划分），故按 kind 逐个取而非统一取一份。
-        session 负责按能力分发，此处不判断 codec（章程 V）。
-        """
-        session = self.session
-        if session is None:
-            return (frame_no, None, "")
-
-        # 分量切换：选了色度就整幅按色度树画（双树时两棵树几何不同，
-        # 同屏叠会互相遮盖 —— plan 的风险表倾向分量切换而非同屏）
-        if self.state.show_chroma_tree:
-            base = session.chroma_blocks(frame_no)
-        else:
-            base = session.blocks(frame_no, cancel=cancel)
-        if not base.ok:
-            return (
-                frame_no,
-                None,
-                f"{labels.MSG['blocks_unavailable']}：{base.unavailable_reason_zh}",
-            )
-        from video_analyzer.core.overlay_builder import build_overlay
-
-        overlays = []
-        for k in kinds:
-            blocks = base
-            if not self.state.show_chroma_tree:
-                got = session.blocks_for_overlay(frame_no, k)
-                # 取不到就退回主数据 —— 该 kind 自然产不出图元，
-                # 不该因此让整幅叠加层失败
-                if got.ok:
-                    blocks = got
-            overlays.append(
-                build_overlay(k, blocks, opacity=self.state.overlay_opacity)
-            )
-        entry = session.require_index().entry(frame_no)
-        width, height = session._dimensions(entry) if entry else (0, 0)
-        image = render_overlays(overlays, width or 0, height or 0)
-        return (frame_no, image, "")
+        worker = Worker(
+            build_overlay_image, self.session, frame_no, tuple(kinds),
+            self.state.show_chroma_tree, self.state.overlay_opacity,
+        )
+        self._submit(worker, 'overlay', self._on_overlay_ready)
 
     def _on_overlay_ready(self, result) -> None:
         if result is None:
             return
-        frame_no, image, note = result
+        frame_no, image, note, *blocks = result
         # 用户可能已切帧 —— 丢弃过期结果
         if frame_no != self.state.current_frame:
             return
         self.picture.set_overlay(image)
+        if blocks:
+            self._visible_blocks = blocks[0]
+            self.picture.set_blocks(blocks[0])
         if note:
             self.lbl_mode.setText(note)
 
@@ -876,7 +877,10 @@ class MainWindow(QMainWindow):
         )
 
     def closeEvent(self, event) -> None:
+        self.requests.reset()
         self.runner.cancel_current()
+        if self.session is not None and callable(getattr(self.session, 'clear_caches', None)):
+            self.runner.submit(CleanupWorker(self.session.clear_caches))
         self.runner.wait(2000)
         # 窗口关闭后 worker 的信号已无人接收，runner 的记账不会再被销账。
         # 在此明确清账，避免残余使 busy 恒真。
