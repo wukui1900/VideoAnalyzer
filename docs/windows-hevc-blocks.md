@@ -51,3 +51,22 @@ python scripts/run_checks.py --profile hevc
 HEVC 门禁要求 native internal+QP 后端；缺失或跳过不能算通过。包含真实鼠标点击、默认 GUI 多层叠加、块级 QP 与 native 数据核对、重排帧像素位置验证。
 
 本轮 Linux 已实际构建后端并运行 HEVC 验收；新增 Windows CI 原生构建/测试任务，但尚未在此环境执行 Windows 构建、GPU 或安装包验收。示例截图：当前工作区 `artifacts/hevc-overlay-and-detail.png`，不代表用户原始码流或 Windows 截图。
+
+## QP patch does not apply 错误
+
+源码与补丁的 LF/CRLF 不一致会让正向及反向检查同时失败，不能仅凭该提示断定源码版本错误。脚本现会在临时副本中按 LF 检查并应用真实补丁，成功后保留每个源文件原有换行格式写回；已完整安装时不重复修改。新克隆显式使用命令级 `core.autocrlf=false`，仓库补丁也固定为 LF，均不改变用户全局 Git 配置。
+
+更新修复后的脚本后，直接重跑原命令，不必删除已有源码：
+
+```powershell
+python scripts/build_libde265.py --jobs 2
+```
+
+如果仍是真实冲突，脚本会显示正向/反向检查的具体 Git 错误，并保留源码不动。不要用 reset/删除目录丢弃本地改动；可备份核对，或选新的安装目录：
+
+```powershell
+python scripts/build_libde265.py --dest vendor/libde265-clean --jobs 2
+$env:VIDEO_ANALYZER_LIBDE265 = (Resolve-Path "vendor/libde265-clean/de265.dll").Path
+```
+
+本次已用固定版本完整源码验证四种源码/补丁换行组合和重复应用，并验证已有 Linux 构建可重复运行、QP 导出仍可用；这不替代 Windows 编译验收。

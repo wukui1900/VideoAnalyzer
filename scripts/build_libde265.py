@@ -17,6 +17,11 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = 'https://github.com/ChristianFeldmann/libde265.git'
 COMMIT = '26b3b253aa74e8057f8ac3e6697cb7ef41e2e21c'
+PATCH_TARGETS = (
+    'libde265/de265_internals.cc',
+    'libde265/de265_internals.h',
+    'libde265/image.h',
+)
 
 
 def run(argv, cwd=None, capture=False, check=True):
@@ -28,6 +33,56 @@ def build_command(build, jobs, system=None):
     # The pinned CMake project names the target differently on non-UNIX hosts.
     target = 'libde265' if (system or platform.system()) == 'Windows' else 'de265'
     return ['cmake', '--build', build, '--config', 'Release', '--target', target, '--parallel', jobs]
+
+
+def apply_qp_patch(source, patch):
+    """Check/apply canonical LF copies; preserve source EOLs and local edits."""
+    source, patch = Path(source), Path(patch)
+    originals = {name: (source / name).read_bytes() for name in PATCH_TARGETS}
+    with tempfile.TemporaryDirectory(prefix='va-qp-patch-') as directory:
+        staging = Path(directory)
+        normalized_patch = staging / 'qp.patch'
+        normalized_patch.write_bytes(patch.read_bytes().replace(b'\r\n', b'\n'))
+        for name, data in originals.items():
+            path = staging / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data.replace(b'\r\n', b'\n'))
+        applicable = run(['git', 'apply', '--check', normalized_patch], staging, True, False)
+        if applicable.returncode:
+            reverse = run(['git', 'apply', '--reverse', '--check', normalized_patch],
+                          staging, True, False)
+            if reverse.returncode == 0:
+                return 'already installed'
+            raise RuntimeError(
+                'QP patch conflicts with the dependency source; no source files were changed. '
+                'Preserve local edits or use a fresh --dest.\n'
+                f'Forward check:\n{applicable.stderr.strip()}\n'
+                f'Reverse check:\n{reverse.stderr.strip()}'
+            )
+        run(['git', 'apply', normalized_patch], staging)
+        updated = {}
+        for name, original in originals.items():
+            data = (staging / name).read_bytes()
+            # Preserve consistently CRLF files; refuse mixed EOLs rather than
+            # silently rewriting unrelated lines in a user-edited dependency.
+            if b'\r\n' in original and b'\n' not in original.replace(b'\r\n', b''):
+                data = data.replace(b'\n', b'\r\n')
+            elif b'\r\n' in original:
+                raise RuntimeError(f'Mixed line endings in {name}; no source files were changed')
+            updated[name] = data
+        # Do not overwrite a concurrent edit made while checks were running.
+        if any((source / name).read_bytes() != original for name, original in originals.items()):
+            raise RuntimeError('Dependency source changed during patch checks; no files were written')
+        written = []
+        try:
+            for name, data in updated.items():
+                written.append(name)
+                (source / name).write_bytes(data)
+        except OSError:
+            for name in written:
+                (source / name).write_bytes(originals[name])
+            raise
+        return 'applied'
 
 
 def main():
@@ -44,18 +99,17 @@ def main():
     dest.mkdir(parents=True, exist_ok=True)
     source = dest / 'src'
     if not source.exists():
-        run(['git', 'clone', '--depth', '1', '--branch', 'internal', REPOSITORY, source])
+        run(['git', '-c', 'core.autocrlf=false', 'clone', '--depth', '1', '--branch', 'internal', REPOSITORY, source])
         if run(['git', 'rev-parse', 'HEAD'], source, True).stdout.strip() != COMMIT:
             run(['git', 'fetch', '--depth', '1', 'origin', COMMIT], source)
             run(['git', 'checkout', '--detach', COMMIT], source)
     if run(['git', 'rev-parse', 'HEAD'], source, True).stdout.strip() != COMMIT:
         parser.error('Existing dependency checkout has a different HEAD; use a fresh --dest to preserve local work')
     patch = ROOT / 'packaging' / 'patches' / 'libde265-export-qp.patch'
-    applicable = run(['git', 'apply', '--check', patch], source, True, False)
-    if applicable.returncode == 0:
-        run(['git', 'apply', patch], source)
-    elif run(['git', 'apply', '--reverse', '--check', patch], source, True, False).returncode != 0:
-        parser.error('QP patch does not apply and is not already installed')
+    try:
+        print(f'QP patch: {apply_qp_patch(source, patch)}', flush=True)
+    except (RuntimeError, OSError, subprocess.CalledProcessError) as exc:
+        parser.error(str(exc))
     build = dest / 'build'
     run(['cmake', '-S', source, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
          '-DBUILD_SHARED_LIBS=ON', '-DCMAKE_POLICY_VERSION_MINIMUM=3.5'])
