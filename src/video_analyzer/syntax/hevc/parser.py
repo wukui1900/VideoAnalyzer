@@ -14,6 +14,7 @@ from video_analyzer.models.issues import AnalysisIssue
 from video_analyzer.models.syntax import NalUnit
 from video_analyzer.syntax import errors as err
 from video_analyzer.syntax.bitreader import BitstreamError
+from video_analyzer.syntax.cancellation import Cancellation
 from video_analyzer.syntax.hevc.activation import HevcParameterSetStore
 from video_analyzer.syntax.hevc.pps import parse_pps
 from video_analyzer.syntax.hevc.slice_header import SliceHeader, parse_slice_header
@@ -97,21 +98,28 @@ class ParseResult:
 
 
 def parse_stream(
-    data: bytes, *, parse_slices: bool = True, slice_headers: bool = True
+    data: bytes, *, parse_slices: bool = True, slice_headers: bool = True,
+    raw_nals: list[RawNal] | None = None, cancel: Cancellation | None = None,
 ) -> ParseResult:
     """解析整条 HEVC ES 的语法层。"""
+    if cancel is not None:
+        cancel.raise_if_cancelled()
     result = ParseResult()
-    raw = scan(data, codec="hevc")
+    raw = scan(data, codec="hevc", cancel=cancel) if raw_nals is None else raw_nals
     first_slice_flags: dict[int, bool] = {}
 
-    for rn in raw:
+    for i, rn in enumerate(raw):
+        if cancel is not None and i % 32 == 0:
+            cancel.raise_if_cancelled()
         nal = _parse_one(
             data, rn, result, first_slice_flags,
             parse_slices=parse_slices, slice_headers=slice_headers,
         )
         result.nals.append(nal)
 
-    result.raw_nals = assign_access_units(raw, first_slice_flags, codec="hevc")
+    result.raw_nals = assign_access_units(
+        raw, first_slice_flags, codec="hevc", cancel=cancel
+    )
     au_by_index = {r.index: r.au_index for r in result.raw_nals}
     for nal in result.nals:
         nal.au_index = au_by_index.get(nal.index, -1)
@@ -150,7 +158,9 @@ def _parse_one(
         nal.issues.append(issue)
         result.issues.append(issue)
 
-    body = rn.rbsp_body(data)
+    # The light pre-read needs only first_slice, no_output and pps_id. Do not
+    # copy/EPB-process megabytes of coded slice data to read those few bits.
+    body = rn.rbsp_body(data, max_bytes=64 if rn.is_vcl and not slice_headers else None)
     base_bit = rn.rbsp_bit_base
 
     try:
@@ -219,7 +229,7 @@ def _parse_slice_nal(
     from video_analyzer.syntax.hevc.slice_header import IRAP_TYPES
 
     # 预读：first_slice_segment_in_pic_flag(1) [+ no_output(1)] + pps_id(ue)
-    peek = BitReader(extract_rbsp(body).data)
+    peek = BitReader(extract_rbsp(body[:64]).data)
     first_slice = peek.u(1)
     if rn.nal_type in IRAP_TYPES:
         peek.u(1)  # no_output_of_prior_pics_flag

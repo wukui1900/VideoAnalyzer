@@ -11,14 +11,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Callable, Protocol
+from video_analyzer.syntax.cancellation import Cancellation
 
 
 class SyntaxBackend(Protocol):
     """一个标准的语法层实现需提供的接口。"""
 
     def parse_stream(
-        self, data: bytes, *, parse_slices: bool = True, slice_headers: bool = True
+        self, data: bytes, *, parse_slices: bool = True, slice_headers: bool = True,
+        raw_nals: list[Any] | None = None, cancel: Cancellation | None = None,
     ) -> Any: ...
 
     def analyze_tools(self, result: Any) -> Any: ...
@@ -44,9 +47,13 @@ class CodecSyntax:
     判定依据因标准而异（NAL 类型 / OBU 帧类型），属语法层知识，
     故收进本协议。core/ 只调用，不再认识具体标准。
     """
+    scan_stream: Callable[..., list[Any]]
+    supports_light_index: bool = True
+    """Whether skipping complete slice headers actually saves parsing work."""
 
 
 def _h264() -> CodecSyntax:
+    from video_analyzer.syntax.nal_scanner import scan
     from video_analyzer.syntax.h264.parser import parse_stream
     from video_analyzer.syntax.h264.poc import PocState, compute_poc
     from video_analyzer.syntax.h264.tools import analyze_tools
@@ -67,10 +74,12 @@ def _h264() -> CodecSyntax:
         compute_poc=_poc,
         poc_state_factory=PocState,
         is_irap=_irap,
+        scan_stream=scan,
     )
 
 
 def _hevc() -> CodecSyntax:
+    from video_analyzer.syntax.nal_scanner import scan
     from video_analyzer.syntax.hevc.parser import parse_stream
     from video_analyzer.syntax.hevc.poc import HevcPocState, compute_poc
     from video_analyzer.syntax.hevc.tools import analyze_tools
@@ -89,10 +98,12 @@ def _hevc() -> CodecSyntax:
         compute_poc=_poc,
         poc_state_factory=HevcPocState,
         is_irap=_irap,
+        scan_stream=partial(scan, codec="hevc"),
     )
 
 
 def _av1() -> CodecSyntax:
+    from video_analyzer.syntax.av1.obu_scanner import scan_obus
     from video_analyzer.syntax.av1.parser import KEY_FRAME, parse_stream
     from video_analyzer.syntax.av1.tools import analyze_tools
 
@@ -144,10 +155,13 @@ def _av1() -> CodecSyntax:
         compute_poc=_poc,
         poc_state_factory=_Av1DisplayOrderState,
         is_irap=_irap,
+        scan_stream=scan_obus,
+        supports_light_index=False,
     )
 
 
 def _vvc() -> CodecSyntax:
+    from video_analyzer.syntax.nal_scanner import scan
     from video_analyzer.syntax.vvc.parser import parse_stream
     from video_analyzer.syntax.vvc.tools import analyze_tools
 
@@ -190,6 +204,8 @@ def _vvc() -> CodecSyntax:
         compute_poc=_poc,
         poc_state_factory=_VvcPocState,
         is_irap=_irap,
+        scan_stream=partial(scan, codec="vvc"),
+        supports_light_index=False,
     )
 
 

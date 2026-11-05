@@ -32,9 +32,10 @@ def test_missing_backend_gives_explanation_instead_of_render_exception():
     from video_analyzer.gui.rendering import build_overlay_image
     blocks = SimpleNamespace(ok=False, unavailable_reason_zh='missing backend')
     session = SimpleNamespace(blocks=lambda *a, **kw: blocks)
-    _, image, reason = build_overlay_image(session, 0, [OverlayKind.QP_HEATMAP], False, 0.6)
+    _, image, reason, observed = build_overlay_image(session, 0, [OverlayKind.QP_HEATMAP], False, 0.6)
     assert image is None
     assert 'missing backend' in reason
+    assert observed is blocks
 
 
 def test_unsupported_layer_explains_failure_and_keeps_valid_layers(qapp):

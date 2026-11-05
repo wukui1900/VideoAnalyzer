@@ -19,6 +19,8 @@ import subprocess
 from dataclasses import dataclass, field
 from enum import Enum
 
+from video_analyzer.adapters.ffmpeg.runner import ExternalToolError, run as run_process
+
 MIN_FFMPEG_MAJOR = 6
 """低于此主版本的 ffmpeg 视为不满足要求。
 
@@ -168,17 +170,23 @@ class Registry:
 _VERSION_RE = re.compile(r"version\s+n?(\d+)\.(\d+)(?:\.(\d+))?")
 
 
-def _run_version(path: str) -> tuple[str | None, str]:
+def _check_cancel(cancel):
+    if cancel is not None:
+        cancel.raise_if_cancelled()
+
+
+def _run_probe(argv, *, timeout, cancel=None):
+    _check_cancel(cancel)
+    if cancel is not None:
+        return run_process(argv, timeout=timeout, cancel=cancel, check=False)
+    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def _run_version(path: str, *, cancel=None) -> tuple[str | None, str]:
     """取 ``<tool> -version`` 首行的版本号。返回 (版本串, 诊断信息)。"""
     try:
-        proc = subprocess.run(
-            [path, "-version"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
+        proc = _run_probe([path, "-version"], timeout=10, cancel=cancel)
+    except (OSError, subprocess.SubprocessError, ExternalToolError) as exc:
         return None, f"执行失败：{exc}"
     if proc.returncode != 0:
         return None, f"退出码 {proc.returncode}"
@@ -191,13 +199,14 @@ def _run_version(path: str) -> tuple[str | None, str]:
     return ".".join(p for p in m.groups() if p), ""
 
 
-def _probe_pyav() -> ToolInfo:
+def _probe_pyav(*, cancel=None) -> ToolInfo:
     """探测 PyAV。
 
     逐块 side data（MV / venc_params）只能经 libavcodec 的 C 结构取得 ——
     ffprobe 不导出其内容（实测 8.0.1）。故逐块能力额外依赖 PyAV，
     这一点必须在能力清单里如实反映（章程 IV.2）。
     """
+    _check_cancel(cancel)
     try:
         import av
     except ImportError as exc:
@@ -208,6 +217,7 @@ def _probe_pyav() -> ToolInfo:
             availability=Availability.TOOL_MISSING,
             detail_zh=f"未安装 PyAV（pip install av）：{exc}",
         )
+    _check_cancel(cancel)
     version = getattr(av, "__version__", None)
     return ToolInfo(
         name="pyav",
@@ -217,13 +227,14 @@ def _probe_pyav() -> ToolInfo:
     )
 
 
-def _probe_libde265() -> ToolInfo:
+def _probe_libde265(*, cancel=None) -> ToolInfo:
     """探测 libde265（HEVC 逐块分析用）。
 
     区分三态：库缺失 / 库存在但无 QP 补丁 / 完全可用。
     中间那态很重要 —— 未打补丁的系统 libde265 能给 CB/PB/TU，
     只是拿不到 QP，此时应部分降级而非全盘不可用。
     """
+    _check_cancel(cancel)
     from video_analyzer.adapters.libde265 import bindings
 
     try:
@@ -237,6 +248,7 @@ def _probe_libde265() -> ToolInfo:
             detail_zh=f"{exc.message_zh}（运行 python scripts/build_libde265.py 构建）",
         )
 
+    _check_cancel(cancel)
     detail = ""
     if not lib.has_qp_export:
         detail = (
@@ -252,7 +264,7 @@ def _probe_libde265() -> ToolInfo:
     )
 
 
-def _probe_libaom_inspect() -> ToolInfo:
+def _probe_libaom_inspect(*, cancel=None) -> ToolInfo:
     """探测 libaom 的 inspect（AV1 逐块分析用）。
 
     与 libde265 不同，这是**子进程**形态，故只验可执行性而非加载库。
@@ -261,6 +273,7 @@ def _probe_libaom_inspect() -> ToolInfo:
     `configString` 字段里 —— 那要真解一个流才拿得到，探测阶段不该做。
     如实留 None 而非猜（章程 I.1）。
     """
+    _check_cancel(cancel)
     from video_analyzer.adapters.libaom import blockdata
 
     try:
@@ -276,10 +289,8 @@ def _probe_libaom_inspect() -> ToolInfo:
 
     # 确认能真正启动 —— 文件存在且有执行位仍可能因架构不符而跑不起来
     try:
-        proc = subprocess.run(
-            [str(path)], capture_output=True, text=True, timeout=10, check=False
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
+        proc = _run_probe([str(path)], timeout=10, cancel=cancel)
+    except (OSError, subprocess.SubprocessError, ExternalToolError) as exc:
         return ToolInfo(
             name="libaom-inspect",
             path=str(path),
@@ -310,7 +321,7 @@ def _probe_libaom_inspect() -> ToolInfo:
 _VTM_VERSION_RE = re.compile(r"VTM\s+Decoder\s+Version\s+(\S+)")
 
 
-def _probe_vtm() -> ToolInfo:
+def _probe_vtm(*, cancel=None) -> ToolInfo:
     """探测 VTM 的 DecoderApp（VVC 逐块分析用）。
 
     子进程形态（同 libaom inspect）。与它不同的是**必须验证
@@ -319,6 +330,7 @@ def _probe_vtm() -> ToolInfo:
     `--help` 的版本横幅同时给出版本号与 `[ENABLE_TRACING]` 标记，
     一次调用即可两项都验。
     """
+    _check_cancel(cancel)
     from video_analyzer.adapters.vtm import blockdata
 
     try:
@@ -333,11 +345,8 @@ def _probe_vtm() -> ToolInfo:
         )
 
     try:
-        proc = subprocess.run(
-            [str(path), "--help"],
-            capture_output=True, text=True, timeout=20, check=False,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
+        proc = _run_probe([str(path), "--help"], timeout=20, cancel=cancel)
+    except (OSError, subprocess.SubprocessError, ExternalToolError) as exc:
         return ToolInfo(
             name="vtm-decoder",
             path=str(path),
@@ -379,7 +388,8 @@ def _probe_vtm() -> ToolInfo:
     )
 
 
-def _probe_ffmpeg_tool(name: str) -> ToolInfo:
+def _probe_ffmpeg_tool(name: str, *, cancel=None) -> ToolInfo:
+    _check_cancel(cancel)
     path = shutil.which(name)
     if path is None:
         return ToolInfo(
@@ -389,7 +399,7 @@ def _probe_ffmpeg_tool(name: str) -> ToolInfo:
             availability=Availability.TOOL_MISSING,
             detail_zh=f"PATH 中未找到 {name}",
         )
-    version, err = _run_version(path)
+    version, err = (_run_version(path, cancel=cancel) if cancel is not None else _run_version(path))
     if version is None:
         return ToolInfo(
             name=name,
@@ -410,13 +420,16 @@ def _probe_ffmpeg_tool(name: str) -> ToolInfo:
     return ToolInfo(name=name, path=path, version=version, availability=Availability.AVAILABLE)
 
 
-def probe() -> Registry:
-    """探测外部工具并推导能力可用性。**本函数不抛异常。**"""
-    tools = {name: _probe_ffmpeg_tool(name) for name in ("ffmpeg", "ffprobe")}
-    tools["pyav"] = _probe_pyav()
-    tools["libde265"] = _probe_libde265()
-    tools["libaom-inspect"] = _probe_libaom_inspect()
-    tools["vtm-decoder"] = _probe_vtm()
+def probe(*, cancel=None) -> Registry:
+    """Probe optional tools; failures degrade capabilities, explicit cancellation propagates."""
+    _check_cancel(cancel)
+    kwargs = {'cancel': cancel} if cancel is not None else {}
+    tools = {name: _probe_ffmpeg_tool(name, **kwargs) for name in ("ffmpeg", "ffprobe")}
+    tools["pyav"] = _probe_pyav(**kwargs)
+    tools["libde265"] = _probe_libde265(**kwargs)
+    tools["libaom-inspect"] = _probe_libaom_inspect(**kwargs)
+    tools["vtm-decoder"] = _probe_vtm(**kwargs)
+    _check_cancel(cancel)
 
     caps: dict[Capability, CapabilityStatus] = {
         # 语法层是自研实现，恒可用 —— 这正是章程 II 分层的收益
@@ -551,4 +564,5 @@ def probe() -> Registry:
         )
     )
 
+    _check_cancel(cancel)
     return Registry(tools=tools, capabilities=caps)

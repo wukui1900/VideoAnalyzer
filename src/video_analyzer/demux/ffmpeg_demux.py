@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 from pathlib import Path
 
@@ -37,6 +38,32 @@ class UnsupportedInput(Exception):
         self.message_zh = message_zh
 
 
+def _copy_raw_stream(source: Path, target: Path, cancel: CancelToken | None) -> None:
+    """Keep raw offsets intact without allocating the entire compressed stream.
+
+    A separate file remains important: session cleanup owns the extracted path,
+    and a source edited while analysis is running must not mutate that snapshot.
+    """
+    if source.resolve() == target.resolve() or (target.exists() and source.samefile(target)):
+        raise ValueError("抽取目标不能覆盖输入码流")
+    if cancel is not None:
+        cancel.raise_if_cancelled()
+    try:
+        with source.open("rb") as reader, target.open("wb") as writer:
+            while True:
+                if cancel is not None:
+                    cancel.raise_if_cancelled()
+                chunk = reader.read(1024 * 1024)
+                if not chunk:
+                    break
+                writer.write(chunk)
+        if cancel is not None:
+            cancel.raise_if_cancelled()
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+
+
 def extract_es(
     source: MediaSource,
     track: TrackInfo,
@@ -53,6 +80,7 @@ def extract_es(
 
     if out_path is None:
         fd, name = tempfile.mkstemp(suffix=f".{track.codec}", prefix="va_es_")
+        os.close(fd)
         Path(name).unlink(missing_ok=True)
         out_path = Path(name)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -62,7 +90,7 @@ def extract_es(
     if source.container is ContainerKind.RAW_ANNEXB:
         # 裸流直接复制，不经 ffmpeg —— 保证字节完全一致，
         # 使所有偏移量与原文件对齐（章程 I.3）
-        out_path.write_bytes(source.path.read_bytes())
+        _copy_raw_stream(source.path, out_path, cancel)
         timestamps = StreamTimestamps.unavailable("裸流无容器时间戳")
     elif source.container is ContainerKind.IVF:
         # IVF 自己解 —— 格式极简（32B 文件头 + 每帧 12B 头），
@@ -143,7 +171,11 @@ def _collect_timestamps(
 ) -> StreamTimestamps:
     """取逐帧时间戳。缺失时如实标记，不填 0（FR-005、章程 I.1）。"""
     try:
-        pts, dts = probe_frame_timestamps(source.path, cancel=cancel)
+        # Probe APIs select a video ordinal, whereas TrackInfo.index is the
+        # absolute stream index (audio streams can occur before video).
+        video_index = next(i for i, candidate in enumerate(source.video_tracks)
+                           if candidate.index == track.index)
+        pts, dts = probe_frame_timestamps(source.path, track_index=video_index, cancel=cancel)
     except ExternalToolError as exc:
         issues.append(
             AnalysisIssue(

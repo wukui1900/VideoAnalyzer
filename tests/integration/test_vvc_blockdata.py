@@ -260,8 +260,10 @@ def test_frame_beyond_stream_length(fixture_path):
 
 
 @requires_vtm
-def test_single_decode_serves_all_frames(fixture_path, monkeypatch):
-    """一次解码填全部帧的缓存 —— 否则浏览 N 帧要跑 N 次 VTM。"""
+def test_legacy_backend_single_decode_serves_all_frames(fixture_path, monkeypatch):
+    """不支持目标帧停止的旧后端仍保留一次全流解码与完整缓存。"""
+    from video_analyzer.adapters.vtm import readiness
+    monkeypatch.setattr(readiness, 'supports_stage_stop', lambda *a, **kw: False)
     calls = []
     real = bd._run_decoder
 

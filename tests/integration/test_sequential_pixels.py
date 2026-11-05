@@ -66,6 +66,19 @@ def test_cancelled_request_does_not_corrupt_next_request(fixture_path):
         decoder.close()
 
 
+def test_first_picture_does_not_wait_for_forward_prefetch(fixture_path):
+    from video_analyzer.core.session import AnalysisSession
+    session = AnalysisSession.open(fixture_path('basic.mp4'))
+    session.build_index()
+    try:
+        for output_order in range(3):
+            entry = session.index.by_display_order(output_order)
+            assert session.frame(entry.decode_order).ok
+            assert session._pixel_decoder.position == output_order + 1
+    finally:
+        session.clear_caches()
+
+
 def test_session_reuses_decoder_and_tiny_cache_still_returns_requested_frame(fixture_path, monkeypatch):
     import av
     from video_analyzer.core.session import AnalysisSession

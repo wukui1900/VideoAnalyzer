@@ -17,7 +17,8 @@ from video_analyzer.models.issues import AnalysisIssue
 from video_analyzer.models.syntax import NalUnit
 from video_analyzer.syntax import errors as err
 from video_analyzer.syntax.bitreader import BitstreamError
-from video_analyzer.syntax.nal_scanner import assign_access_units, scan
+from video_analyzer.syntax.cancellation import Cancellation
+from video_analyzer.syntax.nal_scanner import RawNal, assign_access_units, scan
 from video_analyzer.syntax.vvc.aps import Aps, parse_aps
 from video_analyzer.syntax.vvc.pps import Pps, parse_pps
 from video_analyzer.syntax.vvc.slice_header import SliceHeader, parse_slice_header
@@ -95,14 +96,20 @@ class ParseResult:
 
 
 def parse_stream(
-    data: bytes, *, parse_slices: bool = True, slice_headers: bool = True
+    data: bytes, *, parse_slices: bool = True, slice_headers: bool = True,
+    raw_nals: list[RawNal] | None = None, cancel: Cancellation | None = None,
 ) -> ParseResult:
     """解析整条 VVC 流的语法层。"""
+    if cancel is not None:
+        cancel.raise_if_cancelled()
     result = ParseResult()
-    nals = assign_access_units(scan(data, codec="vvc"), {}, codec="vvc")
+    raw = scan(data, codec="vvc", cancel=cancel) if raw_nals is None else raw_nals
+    nals = assign_access_units(raw, {}, codec="vvc", cancel=cancel)
     result.raw_nals = nals
 
-    for raw in nals:
+    for i, raw in enumerate(nals):
+        if cancel is not None and i % 32 == 0:
+            cancel.raise_if_cancelled()
         nal = NalUnit(
             index=raw.index,
             au_index=raw.au_index,

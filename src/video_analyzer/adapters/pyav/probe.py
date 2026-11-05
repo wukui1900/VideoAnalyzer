@@ -10,9 +10,11 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack, contextmanager
 from fractions import Fraction
 from pathlib import Path
 
+from video_analyzer.adapters.ffmpeg.runner import Cancelled, CancelToken
 from video_analyzer.models.enums import ContainerKind, SourceKind
 from video_analyzer.models.stream import MediaSource, TrackInfo
 
@@ -38,6 +40,44 @@ class ProbeError(Exception):
     def __init__(self, message_zh: str) -> None:
         super().__init__(message_zh)
         self.message_zh = message_zh
+
+
+class _CancellableInput:
+    """Let native libavformat probing observe cancellation at its I/O boundary."""
+
+    def __init__(self, source, cancel: CancelToken):
+        self._source = source
+        self._cancel = cancel
+        self.name = source.name
+
+    def read(self, size=-1):
+        self._cancel.raise_if_cancelled()
+        data = self._source.read(size)
+        self._cancel.raise_if_cancelled()
+        return data
+
+    def seek(self, offset, whence=0):
+        self._cancel.raise_if_cancelled()
+        return self._source.seek(offset, whence)
+
+    def tell(self):
+        return self._source.tell()
+
+
+@contextmanager
+def _open_container(path: Path, cancel: CancelToken | None):
+    import av
+
+    with ExitStack() as resources:
+        source = str(path)
+        if cancel is not None:
+            cancel.raise_if_cancelled()
+            source = _CancellableInput(resources.enter_context(path.open("rb")), cancel)
+        container = av.open(source)
+        resources.callback(container.close)
+        if cancel is not None:
+            cancel.raise_if_cancelled()
+        yield container
 
 
 def _container_kind(format_name: str) -> ContainerKind:
@@ -154,7 +194,7 @@ def _track_from_stream(stream) -> TrackInfo:
     )
 
 
-def probe_media(path: Path) -> MediaSource:
+def probe_media(path: Path, *, cancel: CancelToken | None = None) -> MediaSource:
     """探测输入文件（FR-002）。
 
     :raises ProbeError: 无法打开或识别
@@ -165,58 +205,57 @@ def probe_media(path: Path) -> MediaSource:
         raise ProbeError(f"PyAV 不可用：{exc}") from exc
 
     try:
-        container = av.open(str(path))
+        with _open_container(path, cancel) as container:
+            return _media_from_container(path, container, av.time_base)
+    except (Cancelled, ProbeError):
+        raise
     except Exception as exc:  # noqa: BLE001 — PyAV 抛多种异常
         raise ProbeError(f"无法打开输入：{exc}") from exc
 
-    try:
-        duration = (
-            float(container.duration) / av.time_base if container.duration else None
-        )
-        tracks = tuple(_track_from_stream(s) for s in container.streams)
 
-        # PyAV 对某些容器/编码组合拿不到 codec_context（实测
-        # Matroska 里的 VVC：codec_context 为 None，stream.codec 也是）。
-        # 此时 codec 名为空串，轨道会被误判为「不支持」——
-        # 抛 ProbeError 让 backend 回退到 ffprobe（它认得），
-        # 而不是报一个错误的「暂不支持」（章程 I.1）。
-        video = [t for t in tracks if t.codec_type == "video"]
-        if video and all(not t.codec for t in video):
-            raise ProbeError(
-                f"PyAV 无法识别 {container.format.name} 容器中的视频编码"
-            )
+def _media_from_container(path, container, time_base):
+    duration = (
+        float(container.duration) / time_base if container.duration else None
+    )
+    tracks = tuple(_track_from_stream(s) for s in container.streams)
 
-        return MediaSource(
-            path=path,
-            container=_container_kind(container.format.name),
-            size_bytes=path.stat().st_size,
-            duration_sec=duration,
-            tracks=tracks,
-            source=SourceKind.FFMPEG_PROBE,
+    # PyAV 对某些容器/编码组合拿不到 codec_context（实测
+    # Matroska 里的 VVC：codec_context 为 None，stream.codec 也是）。
+    # 此时 codec 名为空串，轨道会被误判为「不支持」——
+    # 抛 ProbeError 让 backend 回退到 ffprobe（它认得），
+    # 而不是报一个错误的「暂不支持」（章程 I.1）。
+    video = [t for t in tracks if t.codec_type == "video"]
+    if video and all(not t.codec for t in video):
+        raise ProbeError(
+            f"PyAV 无法识别 {container.format.name} 容器中的视频编码"
         )
-    finally:
-        container.close()
+
+    return MediaSource(
+        path=path,
+        container=_container_kind(container.format.name),
+        size_bytes=path.stat().st_size,
+        duration_sec=duration,
+        tracks=tracks,
+        source=SourceKind.FFMPEG_PROBE,
+    )
 
 
 def probe_frame_timestamps(
-    path: Path, *, track_index: int = 0
+    path: Path, *, track_index: int = 0, cancel: CancelToken | None = None
 ) -> tuple[list[int | None], list[int | None]]:
     """取逐帧 PTS/DTS（FR-005）。缺失填 None，不填 0。"""
-    import av
-
-    container = av.open(str(path))
-    try:
+    with _open_container(path, cancel) as container:
         streams = [s for s in container.streams if s.type == "video"]
-        if not streams:
+        if not 0 <= track_index < len(streams):
             return [], []
-        stream = streams[min(track_index, len(streams) - 1)]
+        stream = streams[track_index]
         pts: list[int | None] = []
         dts: list[int | None] = []
         for packet in container.demux(stream):
+            if cancel is not None:
+                cancel.raise_if_cancelled()
             if packet.pts is None and packet.dts is None:
                 continue  # flush 包
             pts.append(packet.pts)
             dts.append(packet.dts)
         return pts, dts
-    finally:
-        container.close()

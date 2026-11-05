@@ -55,7 +55,7 @@ def probe_media(path, *, backend: Backend | None = None, cancel=None):
         from video_analyzer.adapters.pyav.probe import ProbeError, probe_media as fn
 
         try:
-            return fn(path)
+            return fn(path, cancel=cancel)
         except ProbeError as exc:
             # **真回退到 ffprobe**，而非把错误直接抛给调用方。
             # PyAV 对某些容器/编码组合拿不到 codec（实测 Matroska
@@ -81,7 +81,7 @@ def probe_frame_timestamps(
     if select_backend(backend) is Backend.PYAV:
         from video_analyzer.adapters.pyav.probe import probe_frame_timestamps as fn
 
-        return fn(path, track_index=track_index)
+        return fn(path, track_index=track_index, cancel=cancel)
 
     from video_analyzer.adapters.ffmpeg.probe import probe_frame_timestamps as fn
 

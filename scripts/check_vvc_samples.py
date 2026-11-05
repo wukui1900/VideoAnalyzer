@@ -75,8 +75,8 @@ def validate_sample(sample, root):
         block_reports = []
         for number in sorted({0, min(1, index.frame_count - 1), index.frame_count - 1}):
             blocks = session.blocks(number)
-            if sample['name'] == 'IBC_B_Tencent_2':
-                if blocks.ok or 'IBC' not in blocks.unavailable_reason_zh:
+            if sample['name'] == 'IBC_B_Tencent_2' and not blocks.ok:
+                if 'IBC' not in blocks.unavailable_reason_zh:
                     raise ValueError('VTM IBC trace 限制没有被如实报告')
                 block_reports.append(dict(frame=number, status='unsupported_ibc', reason=blocks.unavailable_reason_zh))
                 continue

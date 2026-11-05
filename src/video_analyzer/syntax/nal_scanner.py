@@ -18,6 +18,7 @@ import dataclasses
 from dataclasses import dataclass, field
 
 from video_analyzer.models.enums import NalType
+from video_analyzer.syntax.cancellation import Cancellation
 
 # 参数集与 AUD 之类的非 VCL NAL 出现时意味着新 AU 可能开始
 VCL_TYPES = frozenset({1, 2, 3, 4, 5, 19, 20, 21})
@@ -144,13 +145,16 @@ class RawNal:
     def payload(self, data: bytes) -> bytes:
         return data[self.payload_offset : self.payload_offset + self.payload_length]
 
-    def rbsp_body(self, data: bytes) -> bytes:
+    def rbsp_body(self, data: bytes, *, max_bytes: int | None = None) -> bytes:
         """跳过 NAL 头后的载荷（待 EPB 去除）。
 
         头长度按 codec 不同：H.264 一字节，HEVC 两字节。
         """
         start = self.payload_offset + self.header_bytes
-        return data[start : self.payload_offset + self.payload_length]
+        end = self.payload_offset + self.payload_length
+        if max_bytes is not None:
+            end = min(end, start + max_bytes)
+        return data[start:end]
 
     @property
     def rbsp_bit_base(self) -> int:
@@ -183,12 +187,16 @@ def _strip_trailing_zeros(data: bytes, start: int, end: int) -> int:
     return end
 
 
-def scan(data: bytes, *, codec: str = "h264") -> list[RawNal]:
+def scan(
+    data: bytes, *, codec: str = "h264", cancel: Cancellation | None = None
+) -> list[RawNal]:
     """扫描全部 NAL 单元。**不抛异常** —— 损坏处标记 truncated 后继续。
 
     :param codec: "h264"（1 字节 NAL 头）或 "hevc"（2 字节）。
         起始码扫描逻辑二者相同 —— 差异只在头字段的解析。
     """
+    if cancel is not None:
+        cancel.raise_if_cancelled()
     header_bytes = _HEADER_BYTES.get(codec, 1)
     nals: list[RawNal] = []
     first = _find_start_code(data, 0)
@@ -200,6 +208,8 @@ def scan(data: bytes, *, codec: str = "h264") -> list[RawNal]:
     n = len(data)
 
     while True:
+        if cancel is not None and index % 256 == 0:
+            cancel.raise_if_cancelled()
         payload_offset = sc_offset + sc_len
         nxt = _find_start_code(data, payload_offset)
         raw_end = nxt[0] if nxt else n
@@ -307,6 +317,7 @@ def assign_access_units(
     first_mb_zero: dict[int, bool],
     *,
     codec: str = "h264",
+    cancel: Cancellation | None = None,
 ) -> list[RawNal]:
     """切分访问单元，返回填好 au_index 的新列表。
 
@@ -327,7 +338,9 @@ def assign_access_units(
     # 出现在帧首时最常见的排布。
     au_opened_by_prefix = False
 
-    for nal in nals:
+    for i, nal in enumerate(nals):
+        if cancel is not None and i % 256 == 0:
+            cancel.raise_if_cancelled()
         starts_new = False
         if nal.is_vcl:
             if first_mb_zero.get(nal.index, True) and not au_opened_by_prefix:

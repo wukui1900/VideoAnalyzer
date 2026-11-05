@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from video_analyzer.syntax.cancellation import Cancellation
 
 from video_analyzer.models.enums import FrameType, ParseState
 from video_analyzer.models.issues import AnalysisIssue
@@ -219,7 +220,8 @@ class _SequenceStore:
 
 
 def parse_stream(
-    data: bytes, *, parse_slices: bool = True, slice_headers: bool = True
+    data: bytes, *, parse_slices: bool = True, slice_headers: bool = True,
+    raw_nals: list[RawObu] | None = None, cancel: Cancellation | None = None,
 ) -> ParseResult:
     """解析整条 AV1 流的语法层。
 
@@ -227,6 +229,8 @@ def parse_stream(
     但 `slice_headers` 对 AV1 无意义 —— frame header 很短，
     没有「轻量模式」的必要（对比 HEVC 的 slice header 占索引 90% 耗时）。
     """
+    if cancel is not None:
+        cancel.raise_if_cancelled()
     result = ParseResult()
 
     # IVF 是容器，不是 ES。不拦的话会把 32 字节文件头当 OBU 头解，
@@ -251,14 +255,16 @@ def parse_stream(
         )
         return result
 
-    obus = scan_obus(data)
+    obus = scan_obus(data, cancel=cancel) if raw_nals is None else raw_nals
     result.raw_obus = obus
 
     frame_start = 0
     frame_bytes = 0
     pending_frame: ParsedFrame | None = None
 
-    for obu in obus:
+    for i, obu in enumerate(obus):
+        if cancel is not None and i % 32 == 0:
+            cancel.raise_if_cancelled()
         nal = _make_nal_unit(obu)
         result.nals.append(nal)
 
@@ -327,7 +333,7 @@ def parse_stream(
         pending_frame.size_bytes = frame_bytes
         result.frames.append(pending_frame)
 
-    result.raw_obus = _assign_obu_au(obus)
+    result.raw_obus = _assign_obu_au(obus, cancel=cancel)
     return result
 
 
@@ -340,7 +346,9 @@ def _looks_like_ivf(data: bytes) -> bool:
     return data[:4] == b"DKIF"
 
 
-def _assign_obu_au(obus: list[RawObu]) -> list[RawObu]:
+def _assign_obu_au(
+    obus: list[RawObu], *, cancel: Cancellation | None = None
+) -> list[RawObu]:
     """按时间单元给 OBU 编 AU 号（对应 nal_scanner.assign_access_units）。
 
     边界有两种：时间分隔符，以及**新的 Frame/Frame Header OBU**。
@@ -355,7 +363,9 @@ def _assign_obu_au(obus: list[RawObu]) -> list[RawObu]:
     out: list[RawObu] = []
     au = -1
     seen_frame_in_au = False
-    for obu in obus:
+    for i, obu in enumerate(obus):
+        if cancel is not None and i % 256 == 0:
+            cancel.raise_if_cancelled()
         if obu.obu_type == OBU_TEMPORAL_DELIMITER or au < 0:
             au += 1
             seen_frame_in_au = False

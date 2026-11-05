@@ -43,7 +43,7 @@ if [ "$(git -C "$WORK" rev-parse HEAD)" != "$VTM_COMMIT" ]; then
 fi
 
 # Apply reviewed analysis hooks in order; never reset local source edits.
-for PATCH in "$ROOT/packaging/patches/vtm-analysis-stages.patch" "$ROOT/packaging/patches/vtm-analysis-stop.patch"; do
+for PATCH in "$ROOT/packaging/patches/vtm-analysis-stages.patch" "$ROOT/packaging/patches/vtm-analysis-stop.patch" "$ROOT/packaging/patches/vtm-block-frame.patch"; do
 if git -C "$WORK" apply --reverse --check "$PATCH" 2>/dev/null; then
     echo "==> 分析阶段补丁已存在"
 elif git -C "$WORK" apply --check "$PATCH"; then

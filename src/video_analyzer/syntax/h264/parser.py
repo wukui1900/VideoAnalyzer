@@ -13,6 +13,7 @@ from video_analyzer.models.issues import AnalysisIssue
 from video_analyzer.models.syntax import NalUnit
 from video_analyzer.syntax import errors as err
 from video_analyzer.syntax.bitreader import BitstreamError
+from video_analyzer.syntax.cancellation import Cancellation
 from video_analyzer.syntax.h264.activation import ParameterSetStore
 from video_analyzer.syntax.h264.pps import parse_pps
 from video_analyzer.syntax.h264.sei import parse_sei
@@ -100,6 +101,8 @@ def parse_stream(
     *,
     parse_slices: bool = True,
     slice_headers: bool = True,
+    raw_nals: list[RawNal] | None = None,
+    cancel: Cancellation | None = None,
 ) -> ParseResult:
     """解析整条 ES 的语法层。
 
@@ -113,11 +116,15 @@ def parse_stream(
         索引耗时从 21s 降到 1s 量级，因为完整 slice header 解析
         （参考列表重排、MMCO、加权预测表）占了绝大部分成本。
     """
+    if cancel is not None:
+        cancel.raise_if_cancelled()
     result = ParseResult()
-    raw = scan(data)
+    raw = scan(data, cancel=cancel) if raw_nals is None else raw_nals
     first_mb_zero: dict[int, bool] = {}
 
-    for rn in raw:
+    for i, rn in enumerate(raw):
+        if cancel is not None and i % 32 == 0:
+            cancel.raise_if_cancelled()
         nal = _parse_one(
             data,
             rn,
@@ -129,7 +136,7 @@ def parse_stream(
         result.nals.append(nal)
 
     # 有了 first_mb_in_slice 才能正确切 AU
-    result.raw_nals = assign_access_units(raw, first_mb_zero)
+    result.raw_nals = assign_access_units(raw, first_mb_zero, cancel=cancel)
     au_by_index = {r.index: r.au_index for r in result.raw_nals}
     for nal in result.nals:
         nal.au_index = au_by_index.get(nal.index, -1)
@@ -169,7 +176,11 @@ def _parse_one(
         nal.issues.append(issue)
         result.issues.append(issue)
 
-    body = rn.rbsp_body(data)
+    # Three ue(v) values consume at most 195 bits under MAX_UE_BITS=32;
+    # 64 source bytes also cover every possible EPB in that prefix. Parameter
+    # sets and complete headers always retain their full, original payload.
+    prefix_only = rn.nal_type in (1, 5) and not slice_headers
+    body = rn.rbsp_body(data, max_bytes=64 if prefix_only else None)
     base_bit = (rn.payload_offset + 1) * 8
 
     try:
@@ -245,7 +256,7 @@ def _parse_slice_nal(
     from video_analyzer.syntax.bitreader import BitReader, extract_rbsp
 
     # 预读 first_mb_in_slice / slice_type / pps_id（都是 ue(v)，无需上下文）
-    peek = BitReader(extract_rbsp(body).data)
+    peek = BitReader(extract_rbsp(body[:64]).data)
     first_mb = peek.ue()
     slice_type_raw = peek.ue()
     pps_id = peek.ue()

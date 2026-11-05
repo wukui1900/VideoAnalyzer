@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import cached_property
+import mmap
 from typing import Any, Iterator
 
 from video_analyzer.adapters.ffmpeg.runner import CancelToken, Cancelled
@@ -125,18 +126,31 @@ def build_index_iter(
         不可得就标 None，不猜。
     :raises Cancelled: cancel 被触发
     """
-    data = es.read_bytes()
-
     yield IndexProgress(done=0, total=1, stage_zh="扫描 NAL 边界")
     if cancel:
         cancel.raise_if_cancelled()
 
-    if light is None:
-        # 先只扫 NAL 决定规模 —— 扫描本身很快（UHD/3000 帧仅 0.2s）
-        from video_analyzer.syntax.nal_scanner import scan
+    # Parsing only retains offsets and parsed fields. A read-only mapping keeps
+    # opening large streams from allocating another ES-sized Python bytes copy.
+    # Keep it alive until parsing/index construction completes, including early
+    # generator cancellation. Empty files cannot be memory-mapped.
+    with es.data_path.open("rb") as source:
+        if source.seek(0, 2) == 0:
+            yield from _build_index_data(es, b"", cancel=cancel, light=light)
+        else:
+            with mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data:
+                yield from _build_index_data(es, data, cancel=cancel, light=light)
 
-        vcl_count = sum(1 for n in scan(data, codec=es.codec) if n.is_vcl)
-        light = vcl_count > LIGHT_MODE_FRAME_THRESHOLD
+
+def _build_index_data(es, data, *, cancel, light):
+    backend = syntax_registry.get(es.codec)
+    raw_nals = backend.scan_stream(data, cancel=cancel)
+    if light is None:
+        # VVC/AV1 currently parse the same header in both modes. Retain their
+        # real mapping instead of throwing it away then parsing again on click.
+        light = backend.supports_light_index and (
+            sum(1 for n in raw_nals if n.is_vcl) > LIGHT_MODE_FRAME_THRESHOLD
+        )
 
     yield IndexProgress(
         done=0, total=1, stage_zh="轻量解析语法层" if light else "解析语法层"
@@ -144,8 +158,9 @@ def build_index_iter(
     if cancel:
         cancel.raise_if_cancelled()
 
-    backend = syntax_registry.get(es.codec)
-    parse_result = backend.parse_stream(data, slice_headers=not light)
+    parse_result = backend.parse_stream(
+        data, slice_headers=not light, raw_nals=raw_nals, cancel=cancel
+    )
 
     if light:
         yield from _build_light(es, parse_result, backend, cancel=cancel)
@@ -154,6 +169,7 @@ def build_index_iter(
     slices_by_au = parse_result.slices_by_au()
     au_indices = sorted(k for k in slices_by_au if k >= 0)
     total = len(au_indices)
+    nals_by_index, au_sizes = _index_metadata(parse_result, cancel=cancel)
 
     entries: list[FrameIndexEntry] = []
     issues: list[AnalysisIssue] = list(parse_result.issues)
@@ -180,9 +196,7 @@ def build_index_iter(
 
         poc: int | None = None
         if sps is not None:
-            nal = next(
-                (n for n in parse_result.nals if n.index == first.nal_index), None
-            )
+            nal = nals_by_index.get(first.nal_index)
             nal_ref_idc = nal.nal_ref_idc if nal else 1
             try:
                 poc = backend.compute_poc(
@@ -204,7 +218,8 @@ def build_index_iter(
         slice_qp = sum(qps) / len(qps) if qps else None
 
         byte_offset = min(s.byte_offset for s in au_slices)
-        size_bytes = _au_size(parse_result, au, len(data))
+        size_bytes = au_sizes.get(au, 0)
+        nal = nals_by_index.get(first.nal_index)
 
         entries.append(
             FrameIndexEntry(
@@ -212,7 +227,7 @@ def build_index_iter(
                 poc=poc,
                 frame_type=header.frame_type,
                 is_idr=is_idr,
-                is_reference=_is_reference(parse_result, first.nal_index),
+                is_reference=None if nal is None else nal.nal_ref_idc != 0,
                 byte_offset=byte_offset,
                 size_bytes=size_bytes,
                 nal_indices=tuple(s.nal_index for s in au_slices),
@@ -253,11 +268,12 @@ def _build_light(
 
     产出的 entry 中 ``poc`` / ``slice_qp`` 为 None —— 这两项需要完整
     slice header。章程 I.1：不可得标 None，不填 0。
-    显示顺序退化为解码顺序（无 POC 无法重排）。
+    显示顺序保留为 None（无 POC 无法可靠重排）。
     """
     by_au = parse_result.light_slices_by_au()
     au_indices = sorted(k for k in by_au if k >= 0)
     total = len(au_indices)
+    nals_by_index, au_sizes = _index_metadata(parse_result, cancel=cancel)
 
     entries: list[FrameIndexEntry] = []
     for i, au in enumerate(au_indices):
@@ -266,6 +282,7 @@ def _build_light(
 
         au_slices = by_au[au]
         first = au_slices[0]
+        nal = nals_by_index.get(first.nal_index)
         # IRAP 判定走 registry（同 _build_full）。
         # LightSlice 无 header 属性 —— 轻量模式本就拿不到帧类型，
         # 传 None 让各标准自行处理（H.264/HEVC 只看 nal_type，不用 header）
@@ -280,9 +297,9 @@ def _build_light(
                 poc=None,
                 frame_type=first.frame_type,
                 is_idr=is_idr,
-                is_reference=_is_reference(parse_result, first.nal_index),
+                is_reference=None if nal is None else nal.nal_ref_idc != 0,
                 byte_offset=min(s.byte_offset for s in au_slices),
-                size_bytes=_au_size(parse_result, au, 0),
+                size_bytes=au_sizes.get(au, 0),
                 nal_indices=tuple(s.nal_index for s in au_slices),
                 slice_count=len(au_slices),
                 slice_qp=None,
@@ -304,13 +321,16 @@ def _build_light(
     )
 
 
-def _au_size(result: Any, au_index: int, data_len: int) -> int:
-    """AU 的字节大小 = 其全部 NAL 的 total_length 之和。"""
-    return sum(
-        n.total_length for n in result.raw_nals if n.au_index == au_index
-    )
-
-
-def _is_reference(result: Any, nal_index: int) -> bool | None:
-    nal = next((n for n in result.nals if n.index == nal_index), None)
-    return None if nal is None else nal.nal_ref_idc != 0
+def _index_metadata(result: Any, *, cancel=None) -> tuple[dict, dict[int, int]]:
+    """Aggregate once: per-frame full-table searches make long indexes quadratic."""
+    nals_by_index = {}
+    au_sizes: dict[int, int] = {}
+    for i, nal in enumerate(result.nals):
+        if cancel is not None and i % 256 == 0:
+            cancel.raise_if_cancelled()
+        nals_by_index[nal.index] = nal
+    for i, raw in enumerate(result.raw_nals):
+        if cancel is not None and i % 256 == 0:
+            cancel.raise_if_cancelled()
+        au_sizes[raw.au_index] = au_sizes.get(raw.au_index, 0) + raw.total_length
+    return nals_by_index, au_sizes

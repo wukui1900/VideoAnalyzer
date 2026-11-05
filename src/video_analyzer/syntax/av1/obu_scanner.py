@@ -20,6 +20,7 @@ rbsp_bit_base），使上层能以统一方式处理，但**不强行共用一�
 from __future__ import annotations
 
 from dataclasses import dataclass
+from video_analyzer.syntax.cancellation import Cancellation
 
 # obu_type（AV1 §6.2.2）
 OBU_SEQUENCE_HEADER = 1
@@ -156,19 +157,23 @@ def read_leb128(data: bytes, pos: int) -> tuple[int, int]:
     raise ValueError(f"LEB128 超过 {MAX_LEB128_BYTES} 字节上限（偏移 {pos}）")
 
 
-def scan_obus(data: bytes) -> list[RawObu]:
+def scan_obus(data: bytes, *, cancel: Cancellation | None = None) -> list[RawObu]:
     """扫描全部 OBU。**不抛异常** —— 损坏处标记 truncated 后停止。
 
     与 nal_scanner 的关键差异：靠 size 字段前进而非搜起始码，
     故一处损坏会导致后续全部无法定位（不像 NAL 能重新同步到起始码）。
     这是 AV1 的结构特性，不是实现缺陷。
     """
+    if cancel is not None:
+        cancel.raise_if_cancelled()
     obus: list[RawObu] = []
     pos = 0
     index = 0
     n = len(data)
 
     while pos < n:
+        if cancel is not None and index % 256 == 0:
+            cancel.raise_if_cancelled()
         if pos + 1 > n:
             break
         header = data[pos]

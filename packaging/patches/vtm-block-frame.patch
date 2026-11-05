@@ -1,0 +1,14 @@
+diff --git a/source/Lib/DecoderLib/DecLib.cpp b/source/Lib/DecoderLib/DecLib.cpp
+--- a/source/Lib/DecoderLib/DecLib.cpp
++++ b/source/Lib/DecoderLib/DecLib.cpp
+@@ -3107,6 +3107,10 @@
+   m_apcSlicePilot->setIndependentSliceIdx(uiIndependentSliceIdx);
+ 
+ #if K0149_BLOCK_STATISTICS
++  // Select the native decoding ordinal before the statistics header hook.
++  // A first slice has not allocated its Picture yet; later slices reuse it.
++  DTRACE_UPDATE(g_trace_ctx, std::make_pair("va_frame",
++    m_bFirstSliceInPicture ? m_decodingOrderCounter : m_pcPic->getDecodingOrderNumber()));
+   writeBlockStatisticsHeader(sps);
+ #endif
+ 

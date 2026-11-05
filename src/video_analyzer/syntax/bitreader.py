@@ -74,17 +74,26 @@ def extract_rbsp(payload: bytes) -> Rbsp:
     实现上按「连续两个零字节后遇到 03」判定，且移除后零计数归零 ——
     这使 ``00 00 03 00 00 03`` 两个 EPB 都被正确识别。
     """
-    out = bytearray()
+    # Most coded bytes are slice data, not EPBs. Search in C rather than walking
+    # (and copying) every byte in Python for each slice-header pre-read.
+    first = payload.find(b"\x00\x00\x03")
+    if first < 0:
+        return Rbsp(data=payload, epb_positions=())
+
+    chunks: list[bytes] = []
     removed: list[int] = []
-    zeros = 0
-    for i, b in enumerate(payload):
-        if zeros >= 2 and b == 0x03:
-            removed.append(i)
-            zeros = 0
-            continue
-        out.append(b)
-        zeros = zeros + 1 if b == 0x00 else 0
-    return Rbsp(data=bytes(out), epb_positions=tuple(removed))
+    start = 0
+    match = first
+    while match >= 0:
+        epb = match + 2
+        chunks.append(payload[start:epb])
+        removed.append(epb)
+        start = epb + 1
+        # Start after the removed byte: its preceding zeros must not be reused
+        # to recognize another EPB (00 00 03 00 03 keeps the final 03).
+        match = payload.find(b"\x00\x00\x03", start)
+    chunks.append(payload[start:])
+    return Rbsp(data=b"".join(chunks), epb_positions=tuple(removed))
 
 
 class BitReader:

@@ -357,7 +357,10 @@ class AnalysisSession:
             # Light browsing exposes output ordinals until full analysis is requested.
             output_order = decode_order
         start = max(0, output_order - batch // 2)
-        count = min(batch, idx.frame_count - start)
+        # Return as soon as the requested output exists. Decoding the forward
+        # half of a batch delayed the first picture (and every cold seek) by up
+        # to 15 unrelated pictures. The persistent decoder continues next time.
+        count = output_order - start + 1
         from video_analyzer.adapters.backend import create_pixel_decoder
         if self._pixel_decoder is None:
             self._pixel_decoder = create_pixel_decoder(self.es.data_path)
@@ -366,7 +369,7 @@ class AnalysisSession:
             # Earlier outputs already passed through this decoder. Do not rewind
             # merely to refill the backward half of the prefetch window.
             start = position
-            count = min(batch, idx.frame_count - start)
+            count = output_order - start + 1
         frames = self._pixel_decoder.decode_range(
             start_frame=start, count=count, width=width, height=height,
             pix_fmt=pix_fmt, cancel=cancel,

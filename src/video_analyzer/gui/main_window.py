@@ -55,6 +55,7 @@ from video_analyzer.gui.capabilities import CapabilitiesMixin
 from video_analyzer.gui.canvas_controls import CanvasControlsMixin
 from video_analyzer.gui.stage_comparison import StageComparisonMixin
 from video_analyzer.gui.syntax_search import SyntaxSearchMixin
+from video_analyzer.gui.block_requests import BlockRequestsMixin
 from video_analyzer.models.features import FeatureState, FeatureStatus
 from video_analyzer.gui.views.frame_table import FrameTablePanel
 from video_analyzer.gui.views.decode_flow import DecodeFlowPanel
@@ -68,7 +69,7 @@ from video_analyzer.models import palette
 from video_analyzer.models.enums import OverlayKind, SourceKind
 
 
-class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, WorkbenchMixin, WorkspaceMixin, RegionMixin, FilmstripMixin, LayoutMixin, NavigationMixin, CapabilitiesMixin, CanvasControlsMixin, QMainWindow):
+class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, WorkbenchMixin, WorkspaceMixin, RegionMixin, FilmstripMixin, LayoutMixin, NavigationMixin, CapabilitiesMixin, CanvasControlsMixin, QMainWindow):
     """主窗口。"""
 
     def __init__(self, registry=None) -> None:
@@ -86,6 +87,8 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
         self._analysis_cancelled = False
         self._pending_click = None
         self._registry = registry
+        self._registry_pending = False
+        self._reset_block_requests()
         self._syncing_seek = False
         self._reference_samples = None
         self._reference_format = None
@@ -407,6 +410,25 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
             "\n".join(f"{s.label_zh}：{s.reason_zh}" for s in missing)
         )
 
+    def capability_probe_started(self):
+        self._registry_pending = True
+        if self.session is None and not self.runner.busy:
+            self.lbl_mode.setText('正在后台检查解码与分析能力，可直接打开码流…')
+
+    def capability_probe_finished(self, registry):
+        self._registry, self._registry_pending = registry, False
+        self._sync_workbench()
+        if self.session is None and not self.runner.busy:
+            self.lbl_mode.clear()
+            self.lbl_mode.setToolTip('')
+            self._report_capabilities()
+
+    def capability_probe_failed(self, message):
+        self._registry_pending = False
+        if self.session is None and not self.runner.busy:
+            self.lbl_mode.setText('能力检查失败，可继续打开码流')
+            self.lbl_mode.setToolTip(message)
+
     # ------------------------------------------------------------ 打开
 
     def open_file_dialog(self) -> None:
@@ -420,6 +442,17 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
             self.open_file(Path(path))
 
     def _invalidate(self, channel):
+        if channel == 'blocks':
+            if self._block_load_target is not None:
+                self._set_busy(False)
+            self._reset_block_requests()
+        elif channel in ('overlay', 'detail'):
+            self._block_waiters.pop(channel, None)
+            if channel == 'overlay' and getattr(self, '_overlay_loading', False):
+                self._overlay_loading = False
+                self._set_busy(False)
+                if self._block_load_target is not None:
+                    self._set_busy(True, '正在提取当前帧块数据，可取消…')
         self.requests.issue(channel)
         cancel = getattr(self.runner, 'cancel_key', None)
         if cancel is not None:
@@ -455,6 +488,7 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
         self._analysis_cancelled = False
         self._upgrading = False
         self._pending_click = None
+        self._invalidate('blocks')
         self.runner.cancel_current()
         self._set_busy(True, labels.STATUS["indexing"])
         prepared = {}
@@ -681,7 +715,8 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
             self.samples_panel.set_position(0, 0)
         self._stop_previews()
         self._invalidate("overlay")
-        self._invalidate("blocks")
+        if decode_order != self.state.current_frame:
+            self._invalidate("blocks")
         self._invalidate("detail")
         syntax_changed=self.syntax.scope_token!=(id(self.session.index),decode_order)
         if syntax_changed:
@@ -939,19 +974,9 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
             if not self._request_full_analysis():
                 self.goto_frame(self.state.current_frame)
             return
-        session = self.session
-        frame_no = self.state.current_frame
-        chroma = self.state.show_chroma_tree
         self.blocks_panel.show_block(None, reason_zh="正在加载块信息…")
         self.blocks_dock.show()
         self.blocks_dock.raise_()
-
-        def fetch(*, cancel=None):
-            cancel.raise_if_cancelled()
-            blocks = (session.chroma_blocks(frame_no, cancel=cancel) if chroma
-                      else session.blocks(frame_no, cancel=cancel))
-            cancel.raise_if_cancelled()
-            return blocks
 
         def show(blocks):
             self.blocks_dock.show()
@@ -967,10 +992,7 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
                 blocks.unavailable_reason_zh if not blocks.ok else "当前位置无块数据"))
             self._on_pixel_hovered(x, y)
 
-        def failed(message):
-            self.blocks_panel.show_block(None, reason_zh=message)
-            self._on_task_failed(message)
-        self._submit(Worker(fetch), 'detail', show, failed=failed)
+        self._load_current_blocks('detail', show)
 
     # ------------------------------------------------------------ 叠加层
 
@@ -992,6 +1014,7 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
         self._update_selection_summary()
         self._pending_click = None
         self._invalidate("detail")
+        self._invalidate('blocks')
         self._visible_blocks = None
         self.picture.set_blocks(None)
         self.blocks_panel.clear_block()
@@ -1010,7 +1033,7 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
         self._upgrading = True
         self.playback.pause()
         self._displayed_frame = None
-        for channel in ('frame', 'overlay', 'detail', 'reference', 'reference_scan'):
+        for channel in ('frame', 'overlay', 'detail', 'blocks', 'reference', 'reference_scan'):
             self._invalidate(channel)
         self._reference_scanning = False
         self._reference_samples = None
@@ -1059,12 +1082,17 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
         if self._displayed_frame != self.state.current_frame:
             return
         frame_no = self.state.current_frame
-        worker = Worker(
-            build_overlay_image, self.session, frame_no, tuple(kinds),
-            self.state.show_chroma_tree, self.state.overlay_opacity, include_legends=True,
-        )
-        self.lbl_mode.setText("正在提取块数据并生成叠加层…")
-        self._submit(worker, 'overlay', self._on_overlay_ready)
+        session, chroma, opacity = self.session, self.state.show_chroma_tree, self.state.overlay_opacity
+        self._invalidate('overlay')
+
+        def render(base):
+            worker = Worker(build_overlay_image, session, frame_no, tuple(kinds),
+                            chroma, opacity, include_legends=True, base=base)
+            self._set_busy(True, '正在生成当前帧叠加层，可取消…')
+            self._overlay_loading = True
+            self._submit(worker, 'overlay', self._on_overlay_ready)
+
+        self._load_current_blocks('overlay', render)
 
     def _on_overlay_ready(self, result) -> None:
         if result is None:
@@ -1073,6 +1101,8 @@ class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, Workbe
         # 用户可能已切帧 —— 丢弃过期结果
         if frame_no != self.state.current_frame:
             return
+        self._overlay_loading = False
+        self._set_busy(False)
         self.picture.set_overlay(image)
         self._analysis_observation = (frame_no, frozenset(self.state.overlays),
             FeatureStatus(FeatureState.DECODED if image is not None else FeatureState.UNAVAILABLE,

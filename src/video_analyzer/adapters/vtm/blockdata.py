@@ -132,7 +132,7 @@ def _run_decoder(
     poc: int | None,
     tmpdir: Path,
     channel: str = CHANNEL,
-    *, cancel=None,
+    *, cancel=None, native_frame: int | None = None,
 ) -> _DecodeRun:
     """跑 VTM 取统计输出。
 
@@ -142,10 +142,13 @@ def _run_decoder(
     :param channel: `CHANNEL`（默认）或 `CHANNEL_ALL`（GPM 需要）
     """
     stats = tmpdir / "stats.txt"
-    rule = f"{channel}:poc>=0" if poc is None else f"{channel}:poc=={poc}"
+    rule = (f"{channel},D_VA_COMPLETE:va_frame=={native_frame}" if native_frame is not None
+            else f"{channel}:poc>=0" if poc is None else f"{channel}:poc=={poc}")
 
     argv = [str(decoder), "-b", str(es_path), "-o", os.devnull,
             f"--TraceFile={stats}", f"--TraceRule={rule}"]
+    if native_frame is not None:
+        argv.append(f'--VAStopAfterFrame={native_frame}')
     proc = (run_process(argv, timeout=DECODE_TIMEOUT, cancel=cancel, check=False)
             if cancel is not None else subprocess.run(
                 argv, capture_output=True, text=True, timeout=DECODE_TIMEOUT, check=False))
@@ -321,8 +324,8 @@ class VtmBlockDataProvider:
         return result
 
     def _trace_store(self, decoder, channel, cancel=None):
-        signature = tuple((str(p.resolve()), p.stat().st_size, p.stat().st_mtime_ns)
-                          for p in (self.es_path, decoder))
+        signature = tuple((str(p.resolve()), st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                          for p in (self.es_path, decoder) for st in (p.stat(),))
         previous = self._stores.get(channel)
         if previous is None or previous[0] != signature:
             self._stores[channel] = (signature, TraceStore.for_stream(
@@ -367,13 +370,34 @@ class VtmBlockDataProvider:
             data = None
         if data is not None:
             return self._from_store(data, frame_number, channel)
+        # Keep existing full-stream caches usable. New backends only capture the
+        # requested native ordinal and stop after its normal finishPicture path.
+        from video_analyzer.adapters.vtm.readiness import supports_stage_stop
+        bounded = supports_stage_stop(decoder, cancel=cancel)
+        frame_store = store.for_frame(frame_number) if bounded and store is not None else None
+        if frame_store is not None:
+            try:
+                data = frame_store.load(0, cancel=cancel)
+                if data is not None and data[2] is not None:
+                    return self._from_store(data, frame_number, channel)
+                if data is not None:
+                    frame_store.discard()
+            except (TraceCacheError, OSError):
+                try:
+                    frame_store.discard()
+                except OSError:
+                    pass
         tmpdir = Path(tempfile.mkdtemp(prefix='va_vtm_'))
         try:
-            return self._extract_in(decoder, frame_number, tmpdir, channel, cancel=cancel)
+            return self._extract_in(decoder, frame_number, tmpdir, channel, cancel=cancel,
+                                    native_frame=frame_number if bounded else None)
         finally:
             shutil.rmtree(tmpdir, ignore_errors=True)
 
-    def _extract_in(self, decoder, frame_number, tmpdir, channel=CHANNEL, *, cancel=None):
+    def _extract_in(self, decoder, frame_number, tmpdir, channel=CHANNEL, *, cancel=None,
+                    native_frame=None):
+        if native_frame is not None:
+            return self._extract_completed(decoder, frame_number, tmpdir, channel, cancel=cancel)
         run = (_run_decoder(decoder, self.es_path, None, tmpdir, channel, cancel=cancel)
                if cancel is not None else _run_decoder(decoder, self.es_path, None, tmpdir, channel))
         reason = _diagnose(run.output)
@@ -394,6 +418,35 @@ class VtmBlockDataProvider:
         if data is None:
             return BlockInfoSet.unavailable(frame_number,
                 AvailabilityState.UNAVAILABLE_DECODE_FAILED, '磁盘帧索引未完成')
+        return self._from_store(data, frame_number, channel)
+
+    def _extract_completed(self, decoder, frame_number, tmpdir, channel, *, cancel=None):
+        from video_analyzer.adapters.vtm.completed_trace import MissingTraceHeader, read_completed_frame
+        run = _run_decoder(decoder, self.es_path, None, tmpdir, channel,
+                           cancel=cancel, native_frame=frame_number)
+        reason = _diagnose(run.output)
+        try:
+            if reason or not run.stats_path.exists():
+                raise VtmbmsError(reason or f'VTM 未产出统计输出（退出码 {run.returncode}）')
+            if run.clean and run.stats_path.stat().st_size == 0:
+                return BlockInfoSet.unavailable(frame_number,
+                    AvailabilityState.UNAVAILABLE_NOT_LOADED, '目标帧超出码流的可解码帧范围')
+            data = read_completed_frame(run.stats_path, frame_number, clean=run.clean,
+                                        output=run.output, cancel=cancel)
+        except MissingTraceHeader:
+            # Backward compatibility with the first stop-capable binary. Its
+            # per-frame filtering omitted headers after frame zero; a full trace
+            # remains safe until scripts/build_vtm.sh installs the updated hook.
+            return self._extract_in(decoder, frame_number, tmpdir, channel, cancel=cancel)
+        except (VtmbmsError, TraceCacheError) as exc:
+            return BlockInfoSet.unavailable(frame_number,
+                AvailabilityState.UNAVAILABLE_DECODE_FAILED, reason or str(exc))
+        try:
+            self._trace_store(decoder, channel, cancel).for_frame(frame_number).build(
+                run.stats_path, clean=True, cancel=cancel)
+        except (TraceCacheError, OSError):
+            # Persistence is optional; the already verified frame is still usable.
+            pass
         return self._from_store(data, frame_number, channel)
 
     def clear_caches(self):

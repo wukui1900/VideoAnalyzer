@@ -14,26 +14,23 @@ from typing import Sequence
 def main(argv: Sequence[str] | None = None) -> int:
     from PySide6.QtWidgets import QApplication
 
-    from video_analyzer.adapters.registry import probe
+    from PySide6.QtCore import QTimer
     from video_analyzer.gui.main_window import MainWindow
+    from video_analyzer.gui.startup import start_capability_probe
 
     args = list(argv if argv is not None else sys.argv[1:])
 
     app = QApplication.instance() or QApplication(["video-analyzer"])
 
-    # 探测在建窗口前做 —— 窗口需要它来决定提示内容。
-    # probe() 保证不抛异常（章程 IV.2）。
-    registry = probe()
-
-    window = MainWindow(registry=registry)
+    window = MainWindow()
     window.restore_preferences()
     window.show()
+    start_capability_probe(window)
 
     if args:
+        # File validation/demux already run in the window's preparation worker.
+        # Avoid even a synchronous exists() on a slow network-mounted path here.
         path = Path(args[0])
-        if path.exists():
-            window.open_file(path)
-        else:
-            print(f"文件不存在：{path}", file=sys.stderr)
+        QTimer.singleShot(0, lambda: window.open_file(path))
 
     return app.exec()

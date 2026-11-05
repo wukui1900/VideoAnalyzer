@@ -112,9 +112,12 @@ def test_playback_waits_for_matching_overlay_before_advancing(indexed, monkeypat
     shown = Mock()
     monkeypatch.setattr(indexed.playback, 'report_frame_shown', shown)
     indexed.overlay_actions[OverlayKind.MB_PARTITION].setChecked(True)
+    extraction = indexed.runner.tasks[-1]
     indexed.goto_frame(0)
     indexed.runner.tasks[-1].run()
     shown.assert_not_called()
+    extraction.run()
+    shown.assert_not_called()  # extraction hands its snapshot to the renderer
     indexed.runner.tasks[-1].run()
     shown.assert_called_once()
 

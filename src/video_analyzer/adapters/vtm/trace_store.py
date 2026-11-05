@@ -102,6 +102,17 @@ class TraceStore:
         key = json.dumps([SCHEMA, fingerprint(source, cancel), fingerprint(decoder, cancel), channel])
         return cls(cache_root(), key, max_bytes=cache_budget())
 
+    def for_frame(self, number):
+        """A completed native frame has its own identity and local ordinal zero.
+
+        Never publish a filtered trace as the stream index: its only row would
+        otherwise impersonate frame zero and assert that later frames lack data.
+        """
+        if number < 0:
+            raise ValueError('Native frame number must be nonnegative')
+        key = json.dumps(['completed-native-frame-v1', self.key, number])
+        return TraceStore(self.root, key, max_bytes=self.max_bytes)
+
     def load(self, number, *, cancel=None):
         if not self.path.is_file():
             return None
