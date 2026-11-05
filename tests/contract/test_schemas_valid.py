@@ -190,3 +190,19 @@ def test_coding_tools_requires_at_least_one_evidence(contract_dir: Path):
         ],
     }
     assert list(validator.iter_errors(instance))
+
+
+def test_stream_v11_requires_gop_reliability_metadata(contract_dir, schemas):
+    registry = Registry().with_resources([(name, Resource.from_contents(s)) for name, s in schemas.items()])
+    validator = Draft202012Validator(schemas['stream-analysis.v1.schema.json'], registry=registry)
+    instance = _minimal_stream_analysis()
+    instance['schema_version'] = '1.1'
+    gop = instance['statistics']['gop_summary']
+    gop.update(is_closed_gop=None, closed_gop_estimate=True,
+               closed_gop_assessment='estimated', closed_gop_basis='display_order_within_idr_intervals')
+    assert not list(validator.iter_errors(instance))
+    gop['is_closed_gop'] = True
+    assert list(validator.iter_errors(instance))
+    gop['is_closed_gop'] = None
+    del gop['closed_gop_assessment']
+    assert list(validator.iter_errors(instance))

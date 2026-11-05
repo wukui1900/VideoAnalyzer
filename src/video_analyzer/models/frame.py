@@ -67,6 +67,7 @@ class DecodedFrame(BaseModel):
     height: int = 0
     bit_depth: int = 8
     pixel_format: str = ""
+    sample_domain: str = "reconstruction"
     planes: tuple[np.ndarray, ...] = ()
     error_zh: str = ""
     source: SourceKind = SourceKind.FFMPEG_DECODE

@@ -71,10 +71,23 @@ class AnalysisSession:
     _frame_cache: LruCache[int, DecodedFrame] = field(init=False, repr=False)
     _block_cache: LruCache[int, BlockInfoSet] = field(init=False, repr=False)
 
+    _stage_cache: LruCache = field(default_factory=lambda: LruCache(
+        max_items=4, max_bytes=192 * 1024**2,
+        sizeof=lambda stages: sum(numpy_frame_sizeof(frame) for frame in stages.values())),
+        init=False, repr=False)
+    _stage_metrics: dict = field(default_factory=lambda: dict(disk_hits=0, writes=0, captures=0), init=False, repr=False)
+    _stage_last: dict = field(default_factory=dict, init=False, repr=False)
+    _stage_source_stamp: tuple | None = field(default=None, init=False, repr=False)
+    _stage_lock: object = field(default_factory=RLock, init=False, repr=False)
     _pixel_lock: object = field(default_factory=RLock, init=False, repr=False)
     _provider_lock: object = field(default_factory=RLock, init=False, repr=False)
 
     def __post_init__(self) -> None:
+        from video_analyzer.adapters.vtm.stage_store import file_stamp
+        try:
+            self._stage_source_stamp = file_stamp(self.es.data_path)
+        except OSError:
+            pass
         # 上限按分辨率缩放 —— 固定上限对 UHD 不成立（见 scale_for_resolution）
         frame_bytes, block_bytes = scale_for_resolution(
             self.config.cache.max_frame_bytes,
@@ -137,6 +150,7 @@ class AnalysisSession:
         assert self.index is not None
         return self.index
 
+    @_serialized("_stage_lock")
     @_serialized("_pixel_lock")
     @_serialized("_provider_lock")
     def ensure_full_index(self, *, cancel=None, progress=None):
@@ -157,6 +171,114 @@ class AnalysisSession:
         self._tools = None
         self.index = completed
         return completed
+
+    @_serialized("_stage_lock")
+    def stage_frame(self, decode_order, stage='final', *, cancel=None):
+        """Return actual native samples, or an explicit unavailable result."""
+        from video_analyzer.core.stages import STAGE_LABELS
+        if stage not in STAGE_LABELS:
+            raise ValueError('未知解码阶段')
+        if stage == 'final':
+            return self.frame(decode_order, cancel=cancel)
+        if self.es.codec != 'vvc':
+            return DecodedFrame.failed(decode_order, '中间解码阶段目前仅支持带分析补丁的 VTM / VVC')
+        entry = self.require_index().entry(decode_order)
+        if entry is None or entry.poc is None:
+            return DecodedFrame.failed(decode_order, '该帧没有可靠 POC，无法核对阶段数据')
+        if (self.track.width or 0) > 4096 or (self.track.height or 0) > 2160:
+            return DecodedFrame.failed(decode_order, '中间阶段暂限 4096 × 2160 以内的画面')
+        from video_analyzer.adapters.vtm.stages import decode_stages
+        from video_analyzer.adapters.vtm.blockdata import find_decoder, VtmUnavailable
+        from video_analyzer.adapters.vtm.stage_store import StageStore, file_stamp
+        from video_analyzer.adapters.ffmpeg.runner import Cancelled, ExternalToolError
+        import numpy as np
+        published = None
+        try:
+            decoder = find_decoder()
+            stamp = (file_stamp(self.es.data_path), file_stamp(decoder))
+            if self._stage_source_stamp is not None and self._stage_source_stamp != stamp[0]:
+                raise ValueError('分析输入已变化，请重新打开码流以重建索引')
+            key = (id(self.index), decode_order, stamp)
+            stages = self._stage_cache.get(key)
+            if stages is not None and stage in stages:
+                self._stage_last = dict(frame=decode_order, origin='memory')
+                return stages[stage]
+            final = self.frame(decode_order, cancel=cancel)
+            if not final.ok:
+                return DecodedFrame.failed(decode_order, '无法取得最终像素，不能核对中间阶段')
+
+            def matches_final(snapshots):
+                native = snapshots['alf']
+                return (final.bit_depth == native.bit_depth and len(final.planes) == len(native.planes) and
+                    all(a.shape == b.shape and np.array_equal(a, b) for a, b in zip(final.planes, native.planes)))
+
+            signals = stage in ('prediction', 'residual')
+            stores = []
+            # Full captures also satisfy a loop-only request; never downgrade them.
+            for include_signals in ((True,) if signals else (True, False)):
+                try:
+                    stores.append(StageStore.for_frame(self.es.data_path, decoder, decode_order,
+                        entry.poc, final, signals=include_signals, cancel=cancel))
+                except OSError:
+                    pass  # Storage/fingerprint access is optional; decoding may still work.
+            stages = None
+            for store in stores:
+                candidate = store.load(cancel=cancel)
+                if candidate is not None:
+                    if matches_final(candidate):
+                        stages = candidate
+                        self._stage_metrics['disk_hits'] += 1
+                        self._stage_last = dict(frame=decode_order, origin='disk', final_rechecked=True)
+                        break
+                    store.discard()  # Reject stale/corrupt results, then recapture transparently.
+            if stages is None:
+                diagnostics = {}
+                self._stage_metrics['captures'] += 1
+                stages = decode_stages(self.es.data_path, decode_order, entry.poc, signals=signals,
+                                       cancel=cancel, decoder=decoder, diagnostics=diagnostics)
+                if not matches_final(stages):
+                    return DecodedFrame.failed(decode_order,
+                        'VTM 阶段输出与最终像素不一致（可能含裁剪、多层或不支持的输出映射），已拒绝显示')
+                stages = {name: value.model_copy(update={'pixel_format': final.pixel_format})
+                          for name, value in stages.items()}
+                if stamp != (file_stamp(self.es.data_path), file_stamp(decoder)):
+                    raise ValueError('采集期间码流或后端发生变化，请重新打开码流')
+                if cancel:
+                    cancel.raise_if_cancelled()
+                # Only the new native completion protocol may publish persistent results.
+                store = next((s for s in stores if s.identity['signals'] == signals), None)
+                if diagnostics.get('complete') and store is not None and store.save(stages, cancel=cancel):
+                    published = store
+                    self._stage_metrics['writes'] += 1
+                self._stage_last = dict(frame=decode_order, origin='native', **diagnostics)
+            if cancel:
+                cancel.raise_if_cancelled()
+            if stamp != (file_stamp(self.es.data_path), file_stamp(decoder)):
+                raise ValueError('码流或后端发生变化，请重新打开码流')
+            self._stage_cache.put(key, stages)
+            return stages[stage]
+        except Cancelled:
+            if published is not None:
+                published.discard()
+            raise
+        except (OSError, ValueError, RuntimeError, ExternalToolError, VtmUnavailable) as exc:
+            return DecodedFrame.failed(decode_order, f'解码阶段不可用：{exc}')
+
+    @_serialized("_stage_lock")
+    def stage_snapshot(self, decode_order, *, signals=True, cancel=None):
+        """Share one verified, immutable frame set; never recapture per comparison pane."""
+        from video_analyzer.core.stage_comparison import StageSnapshot
+        from video_analyzer.adapters.vtm.stage_store import file_stamp
+        from video_analyzer.adapters.vtm.blockdata import find_decoder
+        frame = self.stage_frame(decode_order, 'prediction' if signals else 'reconstruction', cancel=cancel)
+        if not frame.ok:
+            raise ValueError(frame.error_zh)
+        key = (id(self.index), decode_order, (file_stamp(self.es.data_path), file_stamp(find_decoder())))
+        stages = self._stage_cache.peek(key)
+        if stages is None:
+            raise ValueError('采集输入或后端发生变化，请重新获取阶段对照')
+        entry = self.require_index().entry(decode_order)
+        return StageSnapshot(decode_order, entry.poc, entry.display_order, stages)
 
     @property
     def frame_count(self) -> int:
@@ -501,19 +623,42 @@ class AnalysisSession:
 
     def cached_frame(self, frame_no: int):
         """Non-blocking presentation lookup; never starts decoding."""
-        return self._frame_cache.get(frame_no)
+        return self._frame_cache.peek(frame_no)
 
     def cached_blocks(self, frame_no: int):
         """Non-blocking luma lookup; chroma snapshots are held by the presenter."""
-        return self._block_cache.get(frame_no)
+        return self._block_cache.peek(frame_no)
+
+    def stage_cache_status_zh(self, number):
+        last = self._stage_last
+        if last.get('frame') != number:
+            return '首次采集需读取目标帧之前的参考画面，可随时取消。'
+        if last.get('origin') == 'memory':
+            return '来自内存缓存 · 复用此前核对通过的阶段平面'
+        if last.get('origin') == 'disk':
+            return '来自磁盘缓存 · 本次已重新核对 ALF 与最终像素'
+        endpoint = last.get('endpoint')
+        if endpoint:
+            return (f"原生采集在 D{endpoint['frame']} / POC {endpoint['poc']} 完成后停止 · "
+                    f"本次完成 {endpoint['completed_frames']} 帧")
+        return '旧后端已采集完整码流 · 更新阶段后端后可在目标帧停止'
 
     def cache_summary_zh(self) -> str:
         return (
             f"帧缓存 {len(self._frame_cache)} 项 / "
             f"{self._frame_cache.current_bytes / 1024 / 1024:.0f} MB，"
-            f"{self._frame_cache.stats.summary_zh()}"
+            f"{self._frame_cache.stats.summary_zh()}；"
+            f"块缓存 {len(self._block_cache)} 项 / "
+            f"{self._block_cache.current_bytes / 1024 / 1024:.0f} MB，"
+            f"{self._block_cache.stats.summary_zh()}；"
+            f"阶段缓存 {len(self._stage_cache)} 项 / "
+            f"{self._stage_cache.current_bytes / 1024 / 1024:.0f} MB，"
+            f"{self._stage_cache.stats.summary_zh()}；"
+            f"阶段磁盘命中 {self._stage_metrics['disk_hits']} / 写入 {self._stage_metrics['writes']} / "
+            f"原生采集 {self._stage_metrics['captures']}"
         )
 
+    @_serialized("_stage_lock")
     @_serialized("_pixel_lock")
     @_serialized("_provider_lock")
     def clear_caches(self) -> None:
@@ -522,6 +667,7 @@ class AnalysisSession:
             self._pixel_decoder = None
         self._frame_cache.clear()
         self._block_cache.clear()
+        self._stage_cache.clear()
         # provider 的二级缓存与常驻解码器也要放 —— 否则 session 清了
         # 缓存而 provider 仍握着文件句柄与解码器状态（v0.6）。
         # 按能力调用：只有需要常驻解码器的 provider 才有 close()。

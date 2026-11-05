@@ -98,7 +98,7 @@ def test_block_detail_shows_unavailable_not_zero(loaded, qtbot):
         for r in range(loaded.blocks_panel.rowCount())
     }
     # side data 不含 mb_type_raw 与 CBP
-    assert rows["原始 mb_type"] == "不可用"
+    assert rows["原始类型值"] == "不可用"
     assert rows["CBP"] == "不可用"
     # 但 QP 是块级真值
     assert rows["QP"] != "不可用"

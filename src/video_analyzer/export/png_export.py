@@ -19,52 +19,20 @@ from video_analyzer.models.frame import DecodedFrame
 
 
 def frame_to_rgb(frame: DecodedFrame) -> np.ndarray:
-    """YUV → RGB（BT.601 有限范围）。
-
-    与 gui/views/picture_view.yuv420_to_rgb 同一算法，
-    但不 import Qt —— export 不能依赖 gui（章程 V.1）。
-    """
+    """导出与默认画面共用 BT.601 有限范围转换，不依赖 Qt。"""
+    from video_analyzer.core.color import frame_to_rgb as convert
     if not frame.planes:
         return np.zeros((1, 1, 3), dtype=np.uint8)
-
-    y = frame.planes[0].astype(np.int32)
-    if frame.bit_depth > 8:
-        y = y >> (frame.bit_depth - 8)
-    h, w = y.shape
-
-    if len(frame.planes) < 3:
-        gray = np.clip(y, 0, 255).astype(np.uint8)
-        return np.dstack([gray, gray, gray])
-
-    def _up(plane: np.ndarray) -> np.ndarray:
-        p = plane.astype(np.int32)
-        if frame.bit_depth > 8:
-            p = p >> (frame.bit_depth - 8)
-        ph, pw = p.shape
-        return np.repeat(
-            np.repeat(p, max(1, h // ph), axis=0), max(1, w // pw), axis=1
-        )[:h, :w]
-
-    u = _up(frame.planes[1]) - 128
-    v = _up(frame.planes[2]) - 128
-    c = (y - 16) * 298
-    r = (c + 409 * v + 128) >> 8
-    g = (c - 100 * u - 208 * v + 128) >> 8
-    b = (c + 516 * u + 128) >> 8
-    return np.dstack(
-        [
-            np.clip(r, 0, 255).astype(np.uint8),
-            np.clip(g, 0, 255).astype(np.uint8),
-            np.clip(b, 0, 255).astype(np.uint8),
-        ]
-    )
+    return convert(frame)
 
 
 def compose(
-    frame: DecodedFrame, overlays: list[BlockOverlay] | None = None
+    frame: DecodedFrame, overlays: list[BlockOverlay] | None = None,
+    *, component='YUV', matrix='bt601', full_range=False,
 ) -> np.ndarray:
     """合成帧与叠加层，返回 RGB 数组。"""
-    rgb = frame_to_rgb(frame).copy()
+    from video_analyzer.core.color import frame_to_rgb as convert
+    rgb = convert(frame, component=component, matrix=matrix, full_range=full_range).copy()
     if not overlays:
         return rgb
 
@@ -157,8 +125,38 @@ def export_frame_png(
     frame: DecodedFrame,
     out_path: Path,
     overlays: list[BlockOverlay] | None = None,
+    *, component='YUV', matrix='bt601', full_range=False,
 ) -> Path:
     """导出单帧（含叠加层）为 PNG。"""
     if not frame.ok:
         raise ValueError(f"该帧不可用：{frame.error_zh}")
-    return write_png(compose(frame, overlays), out_path)
+    return write_png(compose(frame, overlays, component=component, matrix=matrix,
+                             full_range=full_range), out_path)
+
+
+def export_session_frame_png(session, frame_no, out_path, *, kinds=(),
+                             chroma=False, opacity=0.6, component='YUV',
+                             matrix='bt601', full_range=False, stage='final', cancel=None):
+    """后台导出入口：所有视图选项均为调用时快照，使用正确的几何/色度通道。"""
+    from video_analyzer.core.overlay_builder import build_overlay
+
+    if cancel is not None:
+        cancel.raise_if_cancelled()
+    frame = (session.frame(frame_no, cancel=cancel) if stage == 'final' else
+             session.stage_frame(frame_no, stage, cancel=cancel))
+    if not frame.ok:
+        raise ValueError(f"该帧不可用：{frame.error_zh}")
+    overlays = []
+    for kind in kinds:
+        if cancel is not None:
+            cancel.raise_if_cancelled()
+        blocks = (session.chroma_blocks(frame_no, cancel=cancel) if chroma else
+                  session.blocks_for_overlay(frame_no, kind, cancel=cancel))
+        overlay = build_overlay(kind, blocks, opacity=opacity)
+        if not overlay.ok:
+            raise ValueError(f"所选叠加层不可用：{overlay.unavailable_reason_zh}")
+        overlays.append(overlay)
+    if cancel is not None:
+        cancel.raise_if_cancelled()
+    return export_frame_png(frame, out_path, overlays, component=component,
+                            matrix=matrix, full_range=full_range)

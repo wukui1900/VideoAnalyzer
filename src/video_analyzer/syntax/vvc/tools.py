@@ -129,7 +129,7 @@ def _profile_tools(sps: Sps) -> list[CodingToolReport | None]:
         _flag_tool(
             sps, "gdr", "渐进解码刷新 (GDR)", "sps_gdr_enabled_flag",
             ToolCategory.REFERENCE,
-            notes_zh="GDR 帧不是随机接入点 —— 需多帧才恢复完整画面",
+            notes_zh="GDR 恢复点需结合 ph_recovery_poc_cnt 判断，不等同于 IDR",
         )
     )
     out.append(

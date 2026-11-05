@@ -174,8 +174,12 @@ def _summary_text(stats: StreamStatistics) -> str:
                 f"，长度 {g.min_gop_length}–{g.max_gop_length}"
                 f"（均 {g.avg_gop_length:.1f}）"
             )
-        if g.is_closed_gop is not None:
-            gop += "，闭合" if g.is_closed_gop else "，开放"
+        if g.closed_gop_assessment == "verified" and g.is_closed_gop is not None:
+            gop += "，闭合（已核实参考关系）" if g.is_closed_gop else "，开放（已核实参考关系）"
+        elif g.closed_gop_estimate is not None:
+            gop += ("，闭合" if g.closed_gop_estimate else "，开放") + "（估计：基于显示序，未核对参考关系）"
+        else:
+            gop += "，开闭未知（缺少参考关系）"
         if g.max_consecutive_b:
             gop += f"，最长连续 B {g.max_consecutive_b}"
         parts.append(gop)

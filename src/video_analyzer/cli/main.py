@@ -573,6 +573,93 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_compare(args: argparse.Namespace) -> int:
+    from pathlib import Path
+    from video_analyzer.core.session import AnalysisSession
+    from video_analyzer.core.reference import compare_session_frame, raw_format
+
+    _resolve_input(args)
+    if args.frame < 0 or args.offset < 0:
+        raise _CliExit('帧号与偏移不能为负数', EXIT_USAGE)
+    session = AnalysisSession.open(Path(args.input), track_index=args.track)
+    try:
+        session.build_index()
+        if args.order == 'display' and session.require_index().is_light:
+            session.ensure_full_index()
+        numbers = range(session.frame_count) if args.first_difference else [args.frame]
+        report = None
+        signature = None
+        checked = 0
+        for number in numbers:
+            actual, _, report = compare_session_frame(session, Path(args.reference), number,
+                layout=args.layout, order=args.order, offset=args.offset, expected_format=signature)
+            signature = raw_format(actual)
+            checked += 1
+            if not report['exact']:
+                break
+        if report is None:
+            raise ValueError('没有可比较的帧')
+        report['checked_frames'] = checked
+        if args.first_difference:
+            report['first_different_frame'] = None if report['exact'] else report['frame']
+    except (ValueError, OSError) as exc:
+        raise _CliExit(f'参考比较失败：{exc}', EXIT_UNSUPPORTED) from exc
+    finally:
+        session.clear_caches()
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, allow_nan=False))
+    else:
+        print(f"已比较 {checked} 帧；" + ('原始样本完全一致' if report['exact'] else f"解码帧 {report['frame']} 存在差异"))
+        for plane in report['planes']:
+            print(f"{plane['component']}: 不同样本 {plane['mismatches']}，MSE {plane['mse']:.6g}，"
+                  f"PSNR {'∞' if plane['exact'] else format(plane['psnr_db'], '.6g')} dB")
+    return EXIT_OK if report['exact'] else EXIT_ISSUES
+
+
+def cmd_picture(args: argparse.Namespace) -> int:
+    """无界面导出所选分量/色彩转换的实际解码帧。"""
+    from pathlib import Path
+    from video_analyzer.core.session import AnalysisSession
+    from video_analyzer.export.png_export import export_session_frame_png
+
+    _resolve_input(args)
+    if args.frame < 0:
+        raise _CliExit('帧号不能为负数', EXIT_USAGE)
+    session = AnalysisSession.open(Path(args.input), track_index=args.track)
+    try:
+        session.build_index()
+        output = export_session_frame_png(session, args.frame, Path(args.out),
+                                          component=args.component, matrix=args.matrix,
+                                          full_range=args.full_range, stage=args.stage)
+    except ValueError as exc:
+        raise _CliExit(str(exc), EXIT_UNSUPPORTED) from exc
+    finally:
+        session.clear_caches()
+    payload = dict(output=str(output), frame=args.frame, stage=args.stage, component=args.component,
+                   matrix=args.matrix, full_range=args.full_range)
+    print(json.dumps(payload, ensure_ascii=False) if args.json else f'已导出：{output}')
+    return EXIT_OK
+
+
+def cmd_bytes(args: argparse.Namespace) -> int:
+    """读取文件字节上下文；坐标针对传入的文件，不隐式解封装。"""
+    from pathlib import Path
+    from video_analyzer.core.byte_context import read_byte_context
+
+    try:
+        context = read_byte_context(Path(args.input), args.bit_offset, args.bit_length,
+                                    max_bytes=args.max_bytes)
+    except ValueError as exc:
+        raise _CliExit(str(exc), EXIT_USAGE) from exc
+    except OSError as exc:
+        raise _CliExit(f"无法读取输入文件：{exc}", EXIT_INPUT_MISSING) from exc
+    if args.json:
+        print(json.dumps(context.as_dict(), ensure_ascii=False))
+    else:
+        print(context.text())
+    return EXIT_OK
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="va",
@@ -596,6 +683,40 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--strict", action="store_true", help="任一能力不可用则返回非零")
     add_shared(p)
     p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser('compare', help='与固定格式原始 YUV 比较样本及 PSNR')
+    p.add_argument('input')
+    p.add_argument('--reference', required=True)
+    p.add_argument('--frame', type=int, default=0)
+    p.add_argument('--track', type=int)
+    p.add_argument('--layout', choices=['planar', 'nv12'], default='planar')
+    p.add_argument('--order', choices=['display', 'decode'], default='display')
+    p.add_argument('--offset', type=int, default=0)
+    p.add_argument('--first-difference', action='store_true')
+    add_shared(p)
+    p.set_defaults(func=cmd_compare)
+
+    from video_analyzer.core.color import COMPONENTS, MATRICES
+    from video_analyzer.core.stages import STAGE_LABELS
+    p = sub.add_parser('picture', help='导出解码图像，支持分量及色彩转换选项')
+    p.add_argument('input')
+    p.add_argument('--out', required=True)
+    p.add_argument('--frame', type=int, default=0)
+    p.add_argument('--track', type=int)
+    p.add_argument('--stage', choices=tuple(STAGE_LABELS), default='final')
+    p.add_argument('--component', choices=COMPONENTS, default='YUV')
+    p.add_argument('--matrix', choices=MATRICES, default='bt601')
+    p.add_argument('--full-range', action='store_true')
+    add_shared(p)
+    p.set_defaults(func=cmd_picture)
+
+    p = sub.add_parser("bytes", help="查看文件原始字节；ES 坐标请使用抽取后的 ES 文件")
+    p.add_argument("input")
+    p.add_argument("--bit-offset", type=int, default=0)
+    p.add_argument("--bit-length", type=int, default=0)
+    p.add_argument("--max-bytes", type=int, default=256)
+    add_shared(p)
+    p.set_defaults(func=cmd_bytes)
 
     p = sub.add_parser("probe", help="列出容器与轨道信息")
     p.add_argument("input", nargs="?", help="输入文件")

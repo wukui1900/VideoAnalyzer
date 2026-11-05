@@ -1,1 +1,2 @@
-packaging/patches/*.patch text eol=lf
+# Unified patches preserve upstream whitespace, including blank context lines.
+packaging/patches/*.patch text eol=lf -whitespace

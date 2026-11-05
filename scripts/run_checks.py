@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILES = {
     'core': ['tests/unit', 'tests/contract', 'tests/integration/test_import_boundaries.py'],
     'gui': ['tests/gui', '-m', 'not serial'],
+    'vvc-native': ['tests/native/test_vvc_samples.py', 'tests/native/test_vvc_stages.py', 'tests/native/test_vvc_stage_cache.py', 'tests/gui/test_native_stage_workflow.py', 'tests/gui/test_p0_workflow.py', 'tests/gui/test_stage_comparison.py', 'tests/gui/test_syntax_search_workflow.py', 'tests/gui/test_vvc_native_media.py'],
     'regression': ['tests/unit/test_video_format.py', 'tests/unit/test_presentation.py',
                    'tests/unit/test_high_depth_pixels.py', 'tests/unit/test_vtm_cancellation.py',
                    'tests/unit/test_trace_store.py', 'tests/integration/test_sequential_pixels.py',
@@ -44,6 +45,13 @@ def main():
     parser.add_argument('--profile', choices=PROFILES, default='regression')
     parser.add_argument('--report-dir', type=Path, default=ROOT / 'artifacts' / 'checks')
     args = parser.parse_args()
+    if args.profile == 'vvc-native':
+        from video_analyzer.adapters.vtm.blockdata import available
+        base = Path(os.environ.get('VIDEO_ANALYZER_VVC_SAMPLES', ROOT / 'vendor/vvc-samples'))
+        samples = json.loads((ROOT / 'scripts/data/vvc-samples.json').read_text())['samples']
+        missing = [s['name'] for s in samples if not (base / s['name'] / (s['name'] + '.bit')).is_file()]
+        if missing or not available():
+            parser.error(f'Native VVC gate requires downloaded samples and tracing VTM. Missing: {missing}; VTM: {available()}')
     if args.profile == 'regression':
         needed = ['basic.mp4', 'hevc_basic.mp4', 'av1_basic.ivf', 'vvc_ibc_off.266', 'basic.h264', 'hevc_basic.h265']
         missing = [name for name in needed if not (ROOT / 'tests' / 'fixtures' / name).is_file()]
@@ -87,7 +95,7 @@ def main():
                        'skipped' if case.find('skipped') is not None else 'passed')
             counts[outcome] += 1
         summary['outcomes'] = counts
-        if args.profile in ('regression', 'hevc') and (counts['skipped'] or counts['expected_failures']):
+        if args.profile in ('regression', 'hevc', 'vvc-native') and (counts['skipped'] or counts['expected_failures']):
             summary['exit_code'] = 1
         if not cases and result.returncode == 0:
             summary['exit_code'] = 5

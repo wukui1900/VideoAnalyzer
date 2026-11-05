@@ -100,7 +100,7 @@ PARTITION_LABELS: dict[int, str] = {
 }
 
 OVERLAY_LABELS: dict[OverlayKind, str] = {
-    OverlayKind.MB_TYPE: "宏块类型",
+    OverlayKind.MB_TYPE: "块类型",
     OverlayKind.MB_PARTITION: "宏块划分",
     OverlayKind.MOTION_VECTOR: "运动矢量",
     OverlayKind.QP_HEATMAP: "QP 热力图",

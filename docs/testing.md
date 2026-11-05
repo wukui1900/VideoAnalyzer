@@ -16,6 +16,7 @@ python scripts/run_checks.py --profile regression
 python scripts/run_checks.py --profile gui
 python scripts/run_checks.py --profile full
 python scripts/run_checks.py --profile performance
+python scripts/run_checks.py --profile vvc-native
 ```
 
 - core：单元、契约和导入边界，不要求原生逐块后端。
@@ -23,6 +24,7 @@ python scripts/run_checks.py --profile performance
 - gui：包括 Widgets 和 Qt Quick 的界面测试；缺素材的情况按 pytest 如实跳过，不等同于验收通过。
 - full：现有全套；large、serial 及缺后端/素材项目可能跳过，必须查看结果。
 - performance：独立运行图层预算测试及 serial 用例。运行前停止编译等负载，不通过放宽阈值掩盖性能回退。
+- vvc-native：独立的 ITU/JVET 原生素材门禁，要求已运行 `scripts/fetch_vvc_samples.py` 和 tracing VTM 构建。校验官方重建 MD5、CBS 字段、块 POC 对齐及实际界面；不接受跳过。详见 [原生 VVC 素材](vvc-native-samples.md)。
 
 每次运行生成 `artifacts/checks/<profile>.xml` 与 `.json`，记录退出码、平台、依赖版本、通过/失败/错误/跳过/预期失败数量。结果文件在开始时刷新，零用例运行不能算通过。原始 pytest 退出状态保留；严格门禁额外拒绝跳过。
 
@@ -68,3 +70,66 @@ Windows 实机还需检查：1080p/UHD、长 GOP/长流、不同显卡和驱动�
 `python scripts/run_checks.py --profile hevc` 要求 libde265 internal+QP 和生成的 HEVC 素材；任何跳过都不能算通过。跨平台后端构建命令为 `python scripts/build_libde265.py --jobs 2`，详见 [Windows HEVC 指南](windows-hevc-blocks.md)。该后端已在当前 Linux 环境实际构建与重复构建，Windows 构建计划及打包资源路径有单元覆盖，但 Windows 实际编译/运行仍需 CI 或实机结果。
 
 新增帧对齐检查会在 B 帧重排素材上比较真实显示位置，而非仅检查图层非空；VVC 还与 VTM 重建 Y 平面逐像素对比。界面用真实鼠标事件验证详情，覆盖缺后端、轻量索引升级、取消后恢复及播放等待叠加的时序。
+
+
+工作区/解码阶段新增回归：
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python -m pytest tests/gui/test_workspace_stages.py tests/unit/test_analysis_region.py tests/unit/test_stage_integrity.py -q
+python scripts/run_checks.py --profile vvc-native
+```
+
+`vvc-native` 现在也要求六份原生素材的首帧/末帧预测、残差、环路滤波阶段核对通过，
+需要用最新 `scripts/build_vtm.sh` 构建带只读分析补丁的 VTM。此门禁禁止跳过，素材与原始官方 hash 不变。
+执行性能门禁时不要同时编译或运行原生解码验证。
+
+
+Filmstrip / Intel 风格任务布局专项：
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python -m pytest tests/gui/test_filmstrip_legend.py tests/gui/test_light_analysis_upgrade.py tests/unit/test_overlay_builder.py -q
+```
+
+覆盖可见帧请求边界、显示序映射、预览双上限、高位深下采样、主画面不被预览切帧、
+图例清理及来源、任务布局、工作区恢复；性能仍使用原有门槛。
+
+
+P0 语义回归与基线：
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python -m pytest tests/unit/test_p0_navigation_features.py tests/gui/test_p0_workflow.py -q
+python scripts/benchmark_analysis.py vendor/vvc-samples/STILL_B_ERICSSON_1/STILL_B_ERICSSON_1.bit --out artifacts/benchmark.json
+```
+
+基线与性能门禁应串行运行，避免并发解码/编译影响数值。该基线隔离块/阶段缓存、不清 OS 页缓存，并分别记录主/子进程 RSS 与专属临时磁盘；不将单次短流结果视作长流或 Windows 性能承诺。
+
+阶段停止与持久缓存专项：
+
+```sh
+python scripts/build_vtm.sh
+QT_QPA_PLATFORM=offscreen python -m pytest tests/unit/test_stage_store.py tests/native/test_vvc_stage_cache.py tests/gui/test_native_stage_workflow.py -q
+python scripts/run_checks.py --profile vvc-native
+```
+
+严格原生门禁覆盖目标停止、POC 重置、内存淘汰/重新打开后的磁盘复用、ALF 最终像素不一致后重采、输入/后端变化、取消和旧后端降级；纯单元检查覆盖格式、校验和、重建关系、配额和 schema 失效。测试隔离缓存目录与阶段预算，不继承其他测试的热数据。
+
+`VIDEO_ANALYZER_STAGE_CACHE_DIR` 指定阶段缓存专用目录，默认是 VTM 缓存根目录下的 `stages`；`VIDEO_ANALYZER_STAGE_CACHE_MB` 默认 512 MiB，设 0 关闭持久化。该预算约束发布的 `.vastage` 文件，写入时淘汰旧项；临时压缩文件与块缓存另计。缓存由 JSON 和压缩原始平面组成，不含 pickle。命中缓存仍重新核对 ALF/最终像素。新版后端通过完成标记才允许写入持久缓存；旧后端完整流采集和内存缓存仍可用。
+
+基准增加 `stage_execution`、真实原生启动次数、显式内存淘汰后的磁盘返回及新会话读取；取消测量预热最终像素并清除本次测试的阶段缓存。详见 [阶段缓存实施记录](p1-stage-cache.md)。
+
+同坐标阶段对照专项：
+
+```sh
+QT_QPA_PLATFORM=offscreen python -m pytest tests/unit/test_stage_comparison_model.py tests/gui/test_stage_comparison.py -q
+python scripts/run_checks.py --profile vvc-native
+```
+
+原生门禁纳入阶段对照界面，核对实际预测/残差/重建、各分量坐标与阶段差分。新增测试验证三视图缩放/平移和 ROI、边缘色度切回亮度、5×5 阵列、复制报告、换帧立即清旧、迟到结果/换源、取消后显式重试及播放期间不额外采集。六份官方素材首末帧同时核对 `stage_snapshot()` 的各分量样本与去块差分；12 位仅有合成模型覆盖，不算作原生 12 位门禁。说明见 [阶段对照记录](p1-stage-comparison.md)。
+
+当前帧语法搜索回归：
+
+```sh
+QT_QPA_PLATFORM=offscreen python -m pytest tests/unit/test_syntax_search_model.py tests/gui/test_syntax_search_workflow.py -q
+```
+
+覆盖真实 VVC 树/ES 比特定位、同名字段路径、实际 AU 关联、范围切换、完整索引升级和请求归属；不以像素可解码代替语法可用。搜索测试不启动原生阶段采集。原生严格门禁已纳入该 GUI 工作流。

@@ -16,37 +16,57 @@
 set -euo pipefail
 
 REPO_URL="${VTM_REPO:-https://vcgit.hhi.fraunhofer.de/jvet/VVCSoftware_VTM.git}"
-MIRROR_URL="https://github.com/jvet-vvc/VVCSoftware_VTM.git"
+VTM_TAG="VTM-23.14"
+VTM_COMMIT="ba166fd31acc050329d40012cd945b52023fdf57"
+JOBS="${VTM_JOBS:-3}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="${1:-$ROOT/vendor/vtm}"
 WORK="$DEST/src"
+CMAKE_BIN="${CMAKE:-$ROOT/.venv/bin/cmake}"
+if [ ! -x "$CMAKE_BIN" ]; then CMAKE_BIN="cmake"; fi
+if ! [[ "$JOBS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "错误：VTM_JOBS 必须为正整数" >&2
+    exit 1
+fi
 
 echo "==> 目标: $DEST"
 mkdir -p "$DEST"
 
 if [ ! -d "$WORK/.git" ]; then
     echo "==> 克隆 VTM（仓库较大，需数分钟）"
-    git clone --depth 1 "$REPO_URL" "$WORK" 2>/dev/null || {
-        echo "    上游不可达，改用 GitHub 镜像"
-        git clone --depth 1 "$MIRROR_URL" "$WORK"
-    }
+    git clone --depth 1 --branch "$VTM_TAG" "$REPO_URL" "$WORK"
 fi
+if [ "$(git -C "$WORK" rev-parse HEAD)" != "$VTM_COMMIT" ]; then
+    echo "错误：现有 VTM 源码不是已验证的 $VTM_TAG；保留现有目录，请使用另一个目标目录。" >&2
+    exit 1
+fi
+
+# Apply reviewed analysis hooks in order; never reset local source edits.
+for PATCH in "$ROOT/packaging/patches/vtm-analysis-stages.patch" "$ROOT/packaging/patches/vtm-analysis-stop.patch"; do
+if git -C "$WORK" apply --reverse --check "$PATCH" 2>/dev/null; then
+    echo "==> 分析阶段补丁已存在"
+elif git -C "$WORK" apply --check "$PATCH"; then
+    git -C "$WORK" apply "$PATCH"
+else
+    echo "错误：分析阶段补丁与现有源码冲突，保留源码。" >&2
+    exit 1
+fi
+done
 
 BUILD="$WORK/_build_stats"
 echo "==> CMake 配置（ENABLE_TRACING=ON）"
-cmake -S "$WORK" -B "$BUILD" \
+"$CMAKE_BIN" -S "$WORK" -B "$BUILD" \
     -DCMAKE_BUILD_TYPE=Release \
     -DENABLE_TRACING=ON \
     >/dev/null
 
 echo "==> 编译 DecoderApp（较慢）"
-cmake --build "$BUILD" --target DecoderApp \
-    -j "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)" >/dev/null
+"$CMAKE_BIN" --build "$BUILD" --target DecoderApp --parallel "$JOBS" >/dev/null
 
 # 产物路径含编译器与架构（如 bin/umake/clang-17.0/arm64/release/），
 # 故用 find 而非拼死路径 —— 换机器换编译器时那个路径会变
-BIN="$(find "$WORK/bin" "$BUILD" -name "DecoderApp" -type f -perm -u+x 2>/dev/null | head -1)"
+BIN="$(find "$WORK/bin" "$BUILD" -name "DecoderApp" -type f -perm -u+x -print -quit 2>/dev/null)"
 
 if [ -z "$BIN" ]; then
     echo "错误：未找到 DecoderApp 可执行文件" >&2
@@ -59,8 +79,11 @@ echo "==> 已安装: $DEST/DecoderApp"
 
 # 自检：确认 tracing 真的编进去了。没有 --TraceRule 说明宏没生效，
 # 那时逐块分析会静默失败（跑得通但没有统计输出）
-if "$DEST/DecoderApp" --help 2>&1 | grep -q "TraceRule"; then
-    echo "==> 自检通过：tracing 已启用"
+HELP_STATUS=0
+HELP_TEXT="$("$DEST/DecoderApp" --help 2>&1)" || HELP_STATUS=$?
+# VTM returns 1 for successful --help; do not combine it with grep under pipefail.
+if [ "$HELP_STATUS" -le 1 ] && [[ "$HELP_TEXT" == *"--TraceRule"* ]] && [[ "$HELP_TEXT" == *"--VAStopAfterFrame"* ]]; then
+    echo "==> 自检通过：tracing 与目标帧完整停止已启用"
 else
     echo "错误：DecoderApp 无 --TraceRule 选项 —— ENABLE_TRACING 未生效" >&2
     exit 1

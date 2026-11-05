@@ -118,6 +118,19 @@ def test_contains():
     assert c.stats.hits == 0
 
 
+def test_hover_peek_does_not_promote_old_frame_or_inflate_hits():
+    c = LruCache(max_items=2)
+    c.put(0, "old")
+    c.put(1, "new")
+    for _ in range(100):
+        assert c.peek(0) == "old"
+        assert c.peek(99) is None
+    assert c.stats.hits == c.stats.misses == 0
+    c.put(2, "newest")
+    assert 0 not in c
+    assert c.keys() == [1, 2]
+
+
 # ------------------------------------------- 按分辨率缩放（v0.5）
 
 

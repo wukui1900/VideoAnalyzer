@@ -3,6 +3,7 @@
   "$id": "https://github.com/wendong/video_analyzer/contracts/stream-analysis.v1.schema.json",
   "title": "流分析报告 v1",
   "description": "FR-037：导出的流分析 JSON。含容器信息、参数集、工具清单、逐帧索引与统计。",
+  "allOf": [{"if": {"properties": {"schema_version": {"const": "1.1"}}}, "then": {"properties": {"statistics": {"properties": {"gop_summary": {"required": ["closed_gop_estimate", "closed_gop_assessment", "closed_gop_basis"], "allOf": [{"if": {"properties": {"closed_gop_assessment": {"enum": ["estimated", "unknown"]}}}, "then": {"properties": {"is_closed_gop": {"type": "null"}}}}]}}}}}}],
   "type": "object",
   "required": [
     "schema_version",
@@ -19,7 +20,7 @@
   ],
   "additionalProperties": false,
   "properties": {
-    "schema_version": { "const": "1.0" },
+    "schema_version": { "enum": ["1.0", "1.1"] },
     "generated_at": { "type": "string", "format": "date-time" },
     "analyzer_version": { "type": "string" },
     "media_source": { "$ref": "#/$defs/MediaSource" },
@@ -252,6 +253,9 @@
             "max_gop_length": { "type": ["integer", "null"] },
             "avg_gop_length": { "type": ["number", "null"] },
             "is_closed_gop": { "type": ["boolean", "null"] },
+            "closed_gop_estimate": { "type": ["boolean", "null"] },
+            "closed_gop_assessment": { "enum": ["unknown", "estimated", "verified"] },
+            "closed_gop_basis": { "type": ["string", "null"] },
             "max_consecutive_b": { "type": ["integer", "null"] }
           }
         }

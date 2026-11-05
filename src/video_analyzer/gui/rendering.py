@@ -4,7 +4,7 @@ from video_analyzer.models import palette
 from video_analyzer.gui.views.overlay_layer import render_overlays
 
 
-def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, cancel=None):
+def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, include_legends=False, cancel=None):
     """All worker inputs are snapshots; never read mutable window state."""
     if cancel is not None:
         cancel.raise_if_cancelled()
@@ -24,6 +24,7 @@ def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, cancel=Non
     from video_analyzer.core.overlay_builder import build_overlay
 
     overlays = []
+    layer_sources = []
     notes = []
     for k in kinds:
         blocks = base
@@ -32,6 +33,7 @@ def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, cancel=Non
             blocks = got
         overlay = build_overlay(k, blocks, opacity=opacity)
         overlays.append(overlay)
+        layer_sources.append(blocks.source.value)
         title = palette.OVERLAY_LABELS[k]
         if not overlay.ok:
             notes.append(f'{title}：{overlay.unavailable_reason_zh}')
@@ -42,4 +44,8 @@ def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, cancel=Non
     entry = session.require_index().entry(frame_no)
     width, height = session._dimensions(entry) if entry else (0, 0)
     image = render_overlays(overlays, width or 0, height or 0)
-    return (frame_no, image, '；'.join(notes), base)
+    result = (frame_no, image, '；'.join(notes), base)
+    if include_legends:
+        return (*result, tuple((o.kind, o.legend, o.ok, o.unavailable_reason_zh, bool(o.primitives), source)
+                              for o, source in zip(overlays, layer_sources)))
+    return result

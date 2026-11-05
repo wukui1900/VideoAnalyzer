@@ -26,6 +26,10 @@ class ViewState:
     center_y: float = 0.0
     overlays: list[str] = field(default_factory=list)
     overlay_opacity: float = 0.6
+    stage: str = 'final'
+    component: str = 'YUV'
+    color_matrix: str = 'bt601'
+    full_range: bool = False
     selected_nal: int | None = None
     show_chroma_tree: bool = False
     """按色度树而非亮度树画叠加层（VVC 双树，v0.4 P7）。

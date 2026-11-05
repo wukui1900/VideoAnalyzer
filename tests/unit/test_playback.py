@@ -122,3 +122,25 @@ def test_reset_clears_timing():
     s.reset_timing()
     assert s.actual_fps is None
     assert s.next_delay_ms(now=200.0) == MIN_INTERVAL_MS
+
+
+def test_start_and_initial_frame_completion_share_one_pending_tick():
+    from video_analyzer.gui.playback import PlaybackController
+    pending, requested = [], []
+    current = [0]
+    def request(number):
+        current[0] = number
+        requested.append(number)
+    controller = PlaybackController(request_frame=request, frame_count=lambda: 60,
+        current_frame=lambda: current[0], sleep_then=lambda delay, callback: pending.append(callback))
+    controller.play()
+    controller.report_frame_shown()  # Initial frame completed before the startup tick fired.
+    assert len(pending) == 2
+    pending[0]()
+    assert requested == []
+    pending[1]()
+    assert requested == [1]
+    controller.report_frame_shown()
+    controller.pause()
+    pending[-1]()
+    assert requested == [1]

@@ -16,7 +16,7 @@ from video_analyzer.core.session import AnalysisSession
 from video_analyzer.core.statistics import compute_statistics
 from video_analyzer.models.enums import AvailabilityState
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 
 
 def build_report(session: AnalysisSession) -> dict:
@@ -38,7 +38,7 @@ def build_report(session: AnalysisSession) -> dict:
         "coding_tools": (
             session.tools().to_contract_dict()
             if not index.is_light
-            else {"schema_version": SCHEMA_VERSION, "codec": session.track.codec, "tools": []}
+            else {"schema_version": "1.0", "codec": session.track.codec, "tools": []}
         ),
         "frame_index": [_frame_entry(e) for e in index.entries],
         "statistics": _statistics(stats),
@@ -197,6 +197,9 @@ def _statistics(stats) -> dict:
             "max_gop_length": g.max_gop_length,
             "avg_gop_length": g.avg_gop_length,
             "is_closed_gop": g.is_closed_gop,
+            "closed_gop_estimate": g.closed_gop_estimate,
+            "closed_gop_assessment": g.closed_gop_assessment,
+            "closed_gop_basis": g.closed_gop_basis,
             "max_consecutive_b": g.max_consecutive_b,
         },
     }

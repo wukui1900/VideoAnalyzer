@@ -42,7 +42,7 @@ PANEL = {
     "syntax": "语法树",
     "tools": "编码工具",
     "stats": "统计",
-    "blocks": "宏块详情",
+    "blocks": "块详情",
     "issues": "问题",
 }
 
@@ -83,6 +83,17 @@ OVERLAY_LABELS = palette.OVERLAY_LABELS
 frame_type_color = palette.frame_type_color
 mb_type_color = palette.mb_type_color
 mb_type_label = palette.mb_type_label
+
+
+def block_type_label(block) -> str:
+    """兼容旧类型桶，但不把其 H.264 尺寸名称误作其它标准 CU 的实际尺寸。"""
+    from video_analyzer.models.enums import MbType
+    if (block.width, block.height) != (16, 16):
+        if block.mb_type is MbType.INTRA_16X16:
+            return '帧内'
+        if block.mb_type is MbType.INTER_16X16:
+            return '帧间'
+    return mb_type_label(block.mb_type)
 
 SEVERITY_LABELS: dict[Severity, str] = {
     Severity.INFO: "提示",

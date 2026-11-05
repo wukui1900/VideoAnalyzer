@@ -1,0 +1,176 @@
+diff --git a/source/Lib/CommonLib/dtrace_next.h b/source/Lib/CommonLib/dtrace_next.h
+index 4649228..55abcc5 100644
+--- a/source/Lib/CommonLib/dtrace_next.h
++++ b/source/Lib/CommonLib/dtrace_next.h
+@@ -141,7 +141,9 @@ enum DTRACE_CHANNEL
+   D_RDOQ_COST,
+   D_TMP,
+   D_MOT_FIELD,
+-  D_CRC
++  D_CRC,
++  D_VA_STAGE,
++  D_VA_SIGNALS
+ #if K0149_BLOCK_STATISTICS
+   ,
+   D_BLOCK_STATISTICS_ALL,
+@@ -242,6 +244,8 @@ inline CDTrace* tracing_init( std::string& sTracingFile, std::string& sTracingRu
+     _CNL_DEF( D_RDOQ_COST ),
+     _CNL_DEF( D_TMP ),
+     _CNL_DEF( D_MOT_FIELD ),
++    _CNL_DEF( D_VA_STAGE ),
++    _CNL_DEF( D_VA_SIGNALS ),
+     _CNL_DEF( D_CRC )
+   #if K0149_BLOCK_STATISTICS
+     ,
+diff --git a/source/Lib/DecoderLib/DecCu.cpp b/source/Lib/DecoderLib/DecCu.cpp
+index cc31eeb..75bfc6b 100644
+--- a/source/Lib/DecoderLib/DecCu.cpp
++++ b/source/Lib/DecoderLib/DecCu.cpp
+@@ -59,6 +59,38 @@
+ // Constructor / destructor / create / destroy
+ // ====================================================================================================================
+ 
++// Capture prediction/residual immediately before addition, including zero-CBF blocks.
++// Samples remain in the coding domain (before inverse LMCS).
++#if ENABLE_TRACING
++static void vaTraceSignal(CodingStructure& cs, const CompArea& area,
++                          const CPelBuf& pred, const CPelBuf& resi, bool zeroResidual = false)
++{
++  DTRACE_UPDATE(g_trace_ctx, std::make_pair("va_frame", cs.picture->getDecodingOrderNumber()));
++  if (!g_trace_ctx || !g_trace_ctx->isChannelActive(D_VA_SIGNALS)) { return; }
++  const auto full = cs.picture->getRecoBuf().get(area.compID);
++  for (int signal = 0; signal < 2; ++signal)
++  {
++    const auto& plane = signal ? resi : pred;
++    DTRACE(g_trace_ctx, D_VA_SIGNALS,
++      "VA_SIGNAL stage=%s frame=%d poc=%d comp=%d x=%d y=%d w=%d h=%d fw=%d fh=%d depth=%d\n",
++      signal ? "residual" : "prediction", cs.picture->getDecodingOrderNumber(), cs.picture->poc,
++      int(area.compID), area.x, area.y, area.width, area.height, full.width, full.height,
++      cs.sps->getBitDepth(toChannelType(area.compID)));
++    for (int y = 0; y < area.height; ++y)
++    {
++      for (int x = 0; x < area.width; ++x)
++      {
++        DTRACE_WITHOUT_COUNT(g_trace_ctx, D_VA_SIGNALS, "%d ",
++                            signal && zeroResidual ? 0 : int(plane.at(x, y)));
++      }
++      DTRACE_WITHOUT_COUNT(g_trace_ctx, D_VA_SIGNALS, "\n");
++    }
++  }
++}
++#else
++static void vaTraceSignal(CodingStructure&, const CompArea&, const CPelBuf&, const CPelBuf&, bool = false) {}
++#endif
++
+ DecCu::DecCu() : m_tmpStorageCtu(nullptr) {}
+ 
+ DecCu::~DecCu()
+@@ -310,6 +342,7 @@ void DecCu::xIntraRecBlk( TransformUnit& tu, const ComponentID compID )
+     tmpPred.copyFrom(piPred);
+ #endif
+   }
++  vaTraceSignal(cs, area, piPred, piResi);
+ #if KEEP_PRED_AND_RESI_SIGNALS
+   pReco.reconstruct( piPred, piResi, tu.cu->cs->slice->clpRng( compID ) );
+ #else
+@@ -432,6 +465,7 @@ void DecCu::xIntraRecACTBlk(TransformUnit& tu)
+     {
+       piResi.scaleSignal(tu.getChromaAdj(), 0, tu.cu->cs->slice->clpRng(compID));
+     }
++    vaTraceSignal(cs, tu.blocks[compID], piPred, piResi);
+     piPred.reconstruct(piPred, piResi, tu.cu->cs->slice->clpRng(compID));
+     piReco.copyFrom(piPred);
+ 
+@@ -680,6 +714,10 @@ void DecCu::xReconInter(CodingUnit &cu)
+         cs.getPredBuf(cu).get(COMPONENT_Y).rspSignal(m_pcReshape->getFwdLUT());
+       }
+     }
++    for (const auto& area : cu.blocks)
++    {
++      if (area.valid()) { vaTraceSignal(cs, area, cs.getPredBuf(area), cs.getResiBuf(area)); }
++    }
+ #if KEEP_PRED_AND_RESI_SIGNALS
+     cs.getRecoBuf( cu ).reconstruct( cs.getPredBuf( cu ), cs.getResiBuf( cu ), cs.slice->clpRngs() );
+ #else
+@@ -705,6 +743,15 @@ void DecCu::xReconInter(CodingUnit &cu)
+     }
+   }
+ 
++  if (!cu.rootCbf)
++  {
++    for (const auto& area : cu.blocks)
++    {
++      // With no residual the mapped reconstruction is precisely the coding-domain prediction.
++      if (area.valid()) { vaTraceSignal(cs, area, cs.getRecoBuf(area), cs.getRecoBuf(area), true); }
++    }
++  }
++
+   DTRACE    ( g_trace_ctx, D_TMP, "reco " );
+   DTRACE_CRC( g_trace_ctx, D_TMP, *cu.cs, cu.cs->getRecoBuf( cu ), &cu.Y() );
+ 
+diff --git a/source/Lib/DecoderLib/DecLib.cpp b/source/Lib/DecoderLib/DecLib.cpp
+index a597c78..e55b1f8 100644
+--- a/source/Lib/DecoderLib/DecLib.cpp
++++ b/source/Lib/DecoderLib/DecLib.cpp
+@@ -784,6 +784,27 @@ void DecLib::xClearStoredNALUnitsForSignature()
+ }
+ #endif
+ 
++// Read-only, opt-in Video Analyzer snapshots. No decoder buffers are retained.
++#if ENABLE_TRACING
++static void vaTraceStage(CodingStructure& cs, const char* stage)
++{
++  DTRACE_UPDATE(g_trace_ctx, std::make_pair("va_frame", cs.picture->getDecodingOrderNumber()));
++  if (!g_trace_ctx || !g_trace_ctx->isChannelActive(D_VA_STAGE)) { return; }
++  const auto buf = cs.getRecoBuf();
++  for (int c = 0; c < getNumberValidComponents(cs.area.chromaFormat); ++c)
++  {
++    const auto& plane = buf.get(ComponentID(c));
++    DTRACE(g_trace_ctx, D_VA_STAGE,
++           "VA_STAGE stage=%s frame=%d poc=%d comp=%d w=%d h=%d depth=%d\n",
++           stage, cs.picture->getDecodingOrderNumber(), cs.picture->poc, c,
++           plane.width, plane.height, cs.sps->getBitDepth(toChannelType(ComponentID(c))));
++    DTRACE_BLOCK(g_trace_ctx, D_VA_STAGE, plane.buf, plane.stride, plane.width, plane.height);
++  }
++}
++#else
++static void vaTraceStage(CodingStructure&, const char*) {}
++#endif
++
+ void DecLib::executeLoopFilters()
+ {
+   if( !m_pcPic )
+@@ -795,6 +816,7 @@ void DecLib::executeLoopFilters()
+ 
+   CodingStructure& cs = *m_pcPic->cs;
+ 
++  vaTraceStage(cs, "reconstruction");
+   if (cs.sps->getUseLmcs() && cs.picHeader->getLmcsEnabledFlag())
+   {
+     const PreCalcValues &pcv = *cs.pcv;
+@@ -819,14 +841,17 @@ void DecLib::executeLoopFilters()
+   FeatureCounterStruct initValues;
+   cs.m_featureCounter =  initValues;
+ #endif
++  vaTraceStage(cs, "pre_loop");
+   // deblocking filter
+   m_deblockingFilter.deblockingFilterPic( cs );
++  vaTraceStage(cs, "deblocking");
+   CS::setRefinedMotionField(cs);
+   if( cs.sps->getSAOEnabledFlag() )
+   {
+     m_cSAO.SAOProcess( cs, cs.picture->getSAO() );
+   }
+ 
++  vaTraceStage(cs, "sao");
+   if( cs.sps->getALFEnabledFlag() )
+   {
+     m_cALF.getCcAlfFilterParam() = cs.slice->m_ccAlfFilterParam;
+@@ -836,6 +861,7 @@ void DecLib::executeLoopFilters()
+     m_cALF.ALFProcess(cs);
+   }
+ 
++  vaTraceStage(cs, "alf");
+ #if GREEN_METADATA_SEI_ENABLED
+   m_featureCounter.addSAO(cs.m_featureCounter);
+   m_featureCounter.addALF(cs.m_featureCounter);

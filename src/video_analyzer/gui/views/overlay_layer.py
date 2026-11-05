@@ -45,6 +45,7 @@ def render_overlays(
     image.fill(Qt.GlobalColor.transparent)
     painter = QPainter(image)
     colors = {}
+    arrow_pens = {}
     vectors = []
     for overlay in drawable:
         layer_vectors = []
@@ -62,7 +63,7 @@ def render_overlays(
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     for overlay, primitives in vectors:
         for prim in primitives:
-            _draw_vector(painter, prim, overlay.opacity)
+            _draw_vector(painter, prim, overlay.opacity, arrow_pens=arrow_pens)
     painter.end()
     return image
 
@@ -72,9 +73,9 @@ def _qcolor(rgba: tuple[int, int, int, int], opacity: float) -> QColor:
     return QColor(r, g, b, int(min(255, max(0, a * opacity))))
 
 
-def _draw_vector(painter: QPainter, prim, opacity: float) -> None:
+def _draw_vector(painter: QPainter, prim, opacity: float, *, arrow_pens=None) -> None:
     if isinstance(prim, Arrow):
-        _draw_arrow(painter, prim, opacity)
+        _draw_arrow(painter, prim, opacity, pen_cache=arrow_pens)
     elif isinstance(prim, BorderPath):
         _draw_path(painter, prim, opacity)
     elif isinstance(prim, LineSegment):
@@ -108,11 +109,18 @@ def _draw_path(painter: QPainter, path: BorderPath, opacity: float) -> None:
         painter.drawLine(QLineF(pts[i], pts[i + 1]))
 
 
-def _draw_arrow(painter: QPainter, arrow: Arrow, opacity: float) -> None:
+def _draw_arrow(painter: QPainter, arrow: Arrow, opacity: float, *, pen_cache=None) -> None:
     """画带箭头的矢量。箭头大小随矢量长度缩放，避免短矢量被箭头淹没。"""
-    color = _qcolor(arrow.rgba, opacity)
-    pen = QPen(color)
-    pen.setWidthF(1.0)
+    # UHD commonly has tens of thousands of arrows but only two list colors.
+    # Reuse immutable pen styles within this render, preserving primitive order
+    # and source-over compositing for overlapping semi-transparent vectors.
+    key = (arrow.rgba, opacity)
+    pen = pen_cache.get(key) if pen_cache is not None else None
+    if pen is None:
+        pen = QPen(_qcolor(arrow.rgba, opacity))
+        pen.setWidthF(1.0)
+        if pen_cache is not None:
+            pen_cache[key] = pen
     painter.setPen(pen)
 
     dx = arrow.x1 - arrow.x0

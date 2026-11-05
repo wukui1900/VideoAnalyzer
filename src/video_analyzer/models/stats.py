@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fractions import Fraction
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +21,9 @@ class GopSummary(BaseModel):
     max_gop_length: int | None = None
     avg_gop_length: float | None = None
     is_closed_gop: bool | None = None
+    closed_gop_estimate: bool | None = None
+    closed_gop_assessment: Literal["unknown", "estimated", "verified"] = "unknown"
+    closed_gop_basis: str | None = None
     max_consecutive_b: int | None = None
 
 

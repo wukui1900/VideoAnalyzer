@@ -40,6 +40,8 @@ class Pps:
     """slice 总数（无划分时为 1）。"""
 
     root: SyntaxNode
+    pps_rpl1_idx_present_flag: int = 0
+    pps_num_ref_idx_default_active_minus1: tuple[int, int] = (0, 0)
 
     @property
     def init_qp(self) -> int:
@@ -85,9 +87,8 @@ def parse_pps(payload: bytes, base_bit_offset: int) -> Pps:
             num_tiles, num_slices = _parse_pic_partition(tb)
 
         cabac_init = tb.flag("pps_cabac_init_present_flag")
-        for i in range(2):
-            tb.ue(f"pps_num_ref_idx_default_active_minus1[{i}]")
-        tb.flag("pps_rpl1_idx_present_flag")
+        default_refs = tuple(tb.ue(f"pps_num_ref_idx_default_active_minus1[{i}]") for i in range(2))
+        rpl1_idx_present = tb.flag("pps_rpl1_idx_present_flag")
 
         weighted_pred = tb.flag("pps_weighted_pred_flag")
         weighted_bipred = tb.flag("pps_weighted_bipred_flag")
@@ -128,6 +129,8 @@ def parse_pps(payload: bytes, base_bit_offset: int) -> Pps:
         pps_num_tiles=num_tiles,
         pps_num_slices=num_slices,
         root=tb.root(),
+        pps_rpl1_idx_present_flag=rpl1_idx_present,
+        pps_num_ref_idx_default_active_minus1=default_refs,
     )
 
 

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "source": "ITU/JVET VVC FDIS conformance bitstreams",
+  "discovery": "https://github.com/fraunhoferhhi/vvdec/blob/master/cmake/modules/define_bitstream_files.cmake",
+  "samples": [
+    {
+      "name": "STILL_B_ERICSSON_1",
+      "url": "https://www.itu.int/wftp3/av-arch/jvet-site/bitstream_exchange/VVC/FDIS/STILL_B_ERICSSON_1.zip",
+      "archive_sha256": "d79c546136be9e1cebf120e9968e0d676b4bbad4d7f187fd29b079b8dbe9bf66",
+      "bitstream_sha256": "2dfd9fed35fab58ba24958698eee399f056a3cc372653f524281011215c0ae80",
+      "bitstream_md5": "bfa7b1d3ad3b84dac122e8127d579a24",
+      "size_bytes": 13919,
+      "expected_frames": 5
+    },
+    {
+      "name": "8b420_A_Bytedance_2",
+      "url": "https://www.itu.int/wftp3/av-arch/jvet-site/bitstream_exchange/VVC/FDIS/8b420_A_Bytedance_2.zip",
+      "archive_sha256": "8f0b7d8e3d5e341155c5c1208fc80a7ddaa8a9b932efad0945ad344c34fabe45",
+      "bitstream_sha256": "d81c0734cebceea281f59db765d14648f285cdc4beaa8356c223189d35eeca1b",
+      "bitstream_md5": "b7f60ce407cace3a6a539313c5fed1cf",
+      "size_bytes": 49995,
+      "expected_frames": 49
+    },
+    {
+      "name": "CodingToolsSets_A_Tencent_2",
+      "url": "https://www.itu.int/wftp3/av-arch/jvet-site/bitstream_exchange/VVC/FDIS/CodingToolsSets_A_Tencent_2.zip",
+      "archive_sha256": "08e4af35aac2f9323d683b1d84166d301277b6b7376c62c496a41350c9397f12",
+      "bitstream_sha256": "f6ed0be5621fb45ff0fc0c55548757c690858507f45e0479839d118d4d24bfd7",
+      "bitstream_md5": "6f0043acadfc70d7ec8d556194169a6e",
+      "size_bytes": 7369,
+      "expected_frames": 2
+    },
+    {
+      "name": "APSALF_A_Qualcomm_2",
+      "url": "https://www.itu.int/wftp3/av-arch/jvet-site/bitstream_exchange/VVC/FDIS/APSALF_A_Qualcomm_2.zip",
+      "archive_sha256": "484380b09042cb46e463f7ce7886b9a98fa4037f3b9be8139f0def6789e09a1e",
+      "bitstream_sha256": "0f4202c5e114106dd01413961670129bb559b8f8f80d5728e6e9cf620baa9921",
+      "bitstream_md5": "c981a00e28e51adde1654850935a889d",
+      "size_bytes": 57740,
+      "expected_frames": 8
+    },
+    {
+      "name": "APSLMCS_D_Dolby_1",
+      "url": "https://www.itu.int/wftp3/av-arch/jvet-site/bitstream_exchange/VVC/FDIS/APSLMCS_D_Dolby_1.zip",
+      "archive_sha256": "dc170f32efad6a504f1c6e856685141b553a14ccfad4feb74a405ef2626ce76d",
+      "bitstream_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "bitstream_md5": "e2e3407885d84e0dee5ec5d51dd4a3a6",
+      "size_bytes": 31383,
+      "expected_frames": 32
+    },
+    {
+      "name": "IBC_B_Tencent_2",
+      "url": "https://www.itu.int/wftp3/av-arch/jvet-site/bitstream_exchange/VVC/FDIS/IBC_B_Tencent_2.zip",
+      "archive_sha256": "9e62d00d66e3911ebc33f5b6ab516ef49f4074b01c6db67bee1b5e429ba0f8c5",
+      "bitstream_sha256": "6579441016c800cd33ea51c216539ee4d32849060e3c94b691905451868683c9",
+      "bitstream_md5": "7f3c12dc5b3251e9859330e752c8e09c",
+      "size_bytes": 9620,
+      "expected_frames": 17
+    }
+  ]
+}

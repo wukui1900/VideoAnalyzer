@@ -1,0 +1,95 @@
+diff --git a/source/Lib/CommonLib/dtrace_next.h b/source/Lib/CommonLib/dtrace_next.h
+--- a/source/Lib/CommonLib/dtrace_next.h
++++ b/source/Lib/CommonLib/dtrace_next.h
+@@ -130,6 +130,7 @@
+   D_QP,                   // final CU QP at reading/writing stage
+   D_QP_PER_CTU,           // final QP per CTU at reading
+   D_MISC,                 // Miscellaneous
++  D_VA_COMPLETE,
+   D_TU_ABS_SUM,
+   D_EST_FRAC_BITS,
+   D_INTRA_COST,           //intra cost
+@@ -233,6 +234,7 @@
+     _CNL_DEF( D_QP ),
+     _CNL_DEF( D_QP_PER_CTU ),
+     _CNL_DEF( D_MISC ),
++    _CNL_DEF( D_VA_COMPLETE ),
+     _CNL_DEF( D_TU_ABS_SUM ),
+     _CNL_DEF( D_EST_FRAC_BITS ),
+     _CNL_DEF( D_INTRA_COST ),
+diff --git a/source/App/DecoderApp/DecAppCfg.h b/source/App/DecoderApp/DecAppCfg.h
+--- a/source/App/DecoderApp/DecAppCfg.h
++++ b/source/App/DecoderApp/DecAppCfg.h
+@@ -63,6 +63,7 @@
+   std::string   m_oplFilename;                        ///< filename to output conformance log.
+ 
+   int           m_iSkipFrame;                           ///< counter for frames prior to the random access point to skip
++  int           m_vaStopAfterFrame = -1;                ///< opt-in analysis stop, native decode ordinal
+   BitDepths     m_outputBitDepth;                       // bit depth used for writing output
+ 
+   InputColourSpaceConversion m_outputColourSpaceConvert;
+diff --git a/source/App/DecoderApp/DecAppCfg.cpp b/source/App/DecoderApp/DecAppCfg.cpp
+--- a/source/App/DecoderApp/DecAppCfg.cpp
++++ b/source/App/DecoderApp/DecAppCfg.cpp
+@@ -109,6 +109,7 @@
+   ("PYUV",                      m_packedYUVMode,                       false,      "If true then output 10-bit and 12-bit YUV data as 5-byte and 3-byte (respectively) packed YUV data. Ignored for interlaced output.")
+ #if ENABLE_TRACING
+   ("TraceChannelsList",         bTracingChannelsList,                  false,      "List all available tracing channels")
++  ("VAStopAfterFrame",          m_vaStopAfterFrame,                    -1,         "Stop after this native decode ordinal is fully finished and checked (-1: full stream)")
+   ("TraceRule",                 sTracingRule,                          std::string(""), "Tracing rule (ex: \"D_CABAC:poc==8\" or \"D_REC_CB_LUMA:poc==8\")")
+   ("TraceFile",                 sTracingFile,                          std::string(""), "Tracing file")
+ #endif
+diff --git a/source/App/DecoderApp/DecApp.cpp b/source/App/DecoderApp/DecApp.cpp
+--- a/source/App/DecoderApp/DecApp.cpp
++++ b/source/App/DecoderApp/DecApp.cpp
+@@ -81,6 +81,9 @@
+ {
+   int      poc;
+   PicList *pcListPic = nullptr;
++  int vaCompletedFrame = -1;
++  int vaCompletedPoc = 0;
++  int vaCompletedCount = 0;
+   
+ #if GREEN_METADATA_SEI_ENABLED
+   FeatureCounterStruct featureCounter;
+@@ -381,7 +384,10 @@
+         if (!loopFiltered[nalu.m_nuhLayerId] || bitstreamFile)
+         {
+           m_cDecLib.executeLoopFilters();
++          vaCompletedFrame = m_cDecLib.getCurrentDecodingOrderNumber();
+           m_cDecLib.finishPicture(poc, pcListPic, INFO, m_newCLVS[nalu.m_nuhLayerId]);
++          vaCompletedPoc = poc;
++          ++vaCompletedCount;
+         }
+         loopFiltered[nalu.m_nuhLayerId] = (nalu.m_nalUnitType == NAL_UNIT_EOS);
+         if (nalu.m_nalUnitType == NAL_UNIT_EOS)
+@@ -833,6 +839,18 @@
+       m_cDecLib.resetAccessUnitApsNals();
+       m_cDecLib.resetAccessUnitPicInfo();
+     }
++#if ENABLE_TRACING
++    // Stop only at the normal picture/PU/AU boundary, after filters, finishPicture
++    // (including decoded-picture hash checks) and the normal conformance checks.
++    // Look-ahead may read the next header; its picture is never reconstructed.
++    if (m_vaStopAfterFrame >= 0 && vaCompletedFrame == m_vaStopAfterFrame)
++    {
++      DTRACE(g_trace_ctx, D_VA_COMPLETE, "VA_COMPLETE version=1 frame=%d poc=%d\n",
++             vaCompletedFrame, vaCompletedPoc);
++      msg(INFO, "VA_STOP frame=%d poc=%d completed=%d\n", vaCompletedFrame, vaCompletedPoc, vaCompletedCount);
++      break;
++    }
++#endif
+ #if GREEN_METADATA_SEI_ENABLED
+     if (m_GMFA && m_GMFAFramewise && bNewPicture)
+     {
+diff --git a/source/Lib/DecoderLib/DecLib.h b/source/Lib/DecoderLib/DecLib.h
+--- a/source/Lib/DecoderLib/DecLib.h
++++ b/source/Lib/DecoderLib/DecLib.h
+@@ -286,6 +286,7 @@
+   void  deletePicBuffer();
+ 
+   void  executeLoopFilters();
++  int getCurrentDecodingOrderNumber() const { return m_pcPic ? m_pcPic->getDecodingOrderNumber() : -1; }
+   void finishPicture(int &poc, PicList *&rpcListPic, MsgLevel msgl = INFO, bool associatedWithNewClvs = false);
+   void  finishPictureLight(int& poc, PicList*& rpcListPic );
+   void  checkNoOutputPriorPics (PicList* rpcListPic);

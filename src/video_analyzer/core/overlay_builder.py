@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+from pydantic import TypeAdapter
+
 from video_analyzer.models import palette
 from video_analyzer.models.blocks import (
     Arrow,
@@ -31,6 +33,8 @@ from video_analyzer.models.enums import MbType, OverlayKind
 
 MV_MIN_PIXELS = 0.5
 """小于此像素位移的 MV 不画箭头 —— 零矢量画出来是一片噪点。"""
+
+_RECTANGLES = TypeAdapter(list[FilledRect])
 
 _MB_TYPES = list(MbType)
 """`mb_type` 列存的是索引，此表反查 —— 顺序须与 `block_array` 一致。"""
@@ -107,8 +111,9 @@ def build_overlay(
 
 
 def _build_mb_type(blocks: BlockInfoSet):
-    prims: list[OverlayPrimitive] = []
+    payload = []
     seen: set[MbType] = set()
+    noncanonical = set()
     # **按列批量取**而非逐块构造 `BlockInfo` 视图（v0.6）：
     # 本函数只要 5 个标量字段，而视图构造要装配全部字段 + 变长旁路。
     # UHD 一帧 32400 块，逐块构造实测让叠加层从 200ms 涨到 275ms。
@@ -117,13 +122,19 @@ def _build_mb_type(blocks: BlockInfoSet):
     ):
         mb_type = _MB_TYPES[mb_type]
         rgba = palette.mb_type_color(mb_type)
-        prims.append(FilledRect(x=x, y=y, width=w, height=h, rgba=rgba))
+        payload.append(dict(x=x, y=y, width=w, height=h, rgba=rgba))
         seen.add(mb_type)
+        if (w, h) != (16, 16) and mb_type in (MbType.INTRA_16X16, MbType.INTER_16X16):
+            noncanonical.add(mb_type)
 
+    # Batch validation retains every model constraint while avoiding one Python
+    # BaseModel.__init__ call per CU (32,400 calls on a UHD AVC frame).
+    prims = _RECTANGLES.validate_python(payload)
     legend = OverlayLegend(
         title_zh=palette.OVERLAY_LABELS[OverlayKind.MB_TYPE],
         entries=tuple(
-            LegendEntry(label_zh=palette.mb_type_label(t), rgba=palette.mb_type_color(t))
+            LegendEntry(label_zh=('帧内' if t is MbType.INTRA_16X16 else '帧间')
+                        if t in noncanonical else palette.mb_type_label(t), rgba=palette.mb_type_color(t))
             for t in sorted(seen, key=lambda x: x.value)
         ),
     )

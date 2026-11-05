@@ -7,7 +7,7 @@ QGraphicsView 承载：底图 + 叠加层 + 缩放平移。
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap, QWheelEvent
 from PySide6.QtWidgets import (
     QGraphicsPixmapItem,
@@ -27,50 +27,11 @@ NEAREST_NEIGHBOUR_THRESHOLD = 1.5
 
 
 def yuv420_to_rgb(frame: DecodedFrame) -> np.ndarray:
-    """YUV → RGB（BT.601 有限范围）。
-
-    自己转而不用 ffmpeg 的 rgb 输出：我们需要原始 YUV 平面供
-    像素值查询（FR-024），转 RGB 只为显示。
-    """
+    """默认 BT.601 有限范围显示；共用无 Qt 的核心转换实现。"""
+    from video_analyzer.core.color import frame_to_rgb
     if not frame.planes:
         return np.zeros((1, 1, 3), dtype=np.uint8)
-
-    shift = 8 if frame.bit_depth <= 8 else frame.bit_depth - 8
-    y = frame.planes[0].astype(np.int32)
-    if shift > 8:
-        y = y >> (shift - 8)
-    elif frame.bit_depth > 8:
-        y = y >> (frame.bit_depth - 8)
-
-    h, w = y.shape
-    if len(frame.planes) < 3:
-        gray = np.clip(y, 0, 255).astype(np.uint8)
-        return np.dstack([gray, gray, gray])
-
-    def _upsample(plane: np.ndarray) -> np.ndarray:
-        p = plane.astype(np.int32)
-        if frame.bit_depth > 8:
-            p = p >> (frame.bit_depth - 8)
-        ph, pw = p.shape
-        return np.repeat(np.repeat(p, max(1, h // ph), axis=0), max(1, w // pw), axis=1)[
-            :h, :w
-        ]
-
-    u = _upsample(frame.planes[1]) - 128
-    v = _upsample(frame.planes[2]) - 128
-
-    c = (y - 16) * 298
-    r = (c + 409 * v + 128) >> 8
-    g = (c - 100 * u - 208 * v + 128) >> 8
-    b = (c + 516 * u + 128) >> 8
-
-    return np.dstack(
-        [
-            np.clip(r, 0, 255).astype(np.uint8),
-            np.clip(g, 0, 255).astype(np.uint8),
-            np.clip(b, 0, 255).astype(np.uint8),
-        ]
-    )
+    return frame_to_rgb(frame)
 
 
 def numpy_to_qimage(rgb: np.ndarray) -> QImage:
@@ -93,6 +54,7 @@ class PictureView(QGraphicsView):
     pixel_hovered = Signal(int, int)
     block_clicked = Signal(int, int)
     scale_changed = Signal(float)
+    region_selected = Signal(object)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -115,10 +77,25 @@ class PictureView(QGraphicsView):
         self._hover_box.setVisible(False)
         self._scene.addItem(self._hover_box)
 
+        self._region_item = QGraphicsRectItem()
+        self._region_item.setPen(QPen(QColor('#6de1ff'), 0))
+        self._region_item.setZValue(25)
+        self._region_item.hide()
+        self._scene.addItem(self._region_item)
+        self.region = None
+        self._region_start = None
+        self._sample_frame = None
+        self.sample_component = 'Y'
+        self.show_grid = False
+        self.show_values = False
+        self.show_ruler = True
         self._scale = 1.0
         self._frame_size = (0, 0)
         self._block_size = 16
         self._blocks = None
+        self._info_visible = True
+        self._picture_visible = True
+        self._pending = False
         self._press_pos = None
 
         self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
@@ -135,11 +112,14 @@ class PictureView(QGraphicsView):
             return
         if image is None:
             image = numpy_to_qimage(yuv420_to_rgb(frame))
+        self._sample_frame = frame
         pixmap = QPixmap.fromImage(image)
         first = self._frame_size != (frame.width, frame.height)
         self._base_item.setPixmap(pixmap)
         self._frame_size = (frame.width, frame.height)
         self._scene.setSceneRect(0, 0, frame.width, frame.height)
+        if self.region and (self.region[0] + self.region[2] > frame.width or self.region[1] + self.region[3] > frame.height):
+            self.set_region(None)
         if first:
             self.fit_to_window()
 
@@ -152,11 +132,29 @@ class PictureView(QGraphicsView):
         self._overlay_item.setPixmap(QPixmap.fromImage(image))
 
     def clear(self) -> None:
+        self._sample_frame = None
+        self.set_pending(False)
+        self.set_region(None)
         self._base_item.setPixmap(QPixmap())
         self._overlay_item.setPixmap(QPixmap())
         self._hover_box.setVisible(False)
         self._frame_size = (0, 0)
         self.set_blocks(None)
+
+    def set_picture_visible(self, visible):
+        self._picture_visible = visible
+        self._base_item.setVisible(visible and not self._pending)
+
+    def set_pending(self, pending):
+        self._pending = pending
+        self._base_item.setVisible(self._picture_visible and not pending)
+        self.viewport().update()
+
+    def set_info_visible(self, visible):
+        self._info_visible = visible
+        self._overlay_item.setVisible(visible)
+        if not visible:
+            self._hover_box.hide()
 
     # ------------------------------------------------------------ 缩放
 
@@ -213,6 +211,10 @@ class PictureView(QGraphicsView):
         return None
 
     def mouseMoveEvent(self, event) -> None:
+        if self._region_start is not None:
+            self._update_region(event.position().toPoint())
+            event.accept()
+            return
         pos = self._image_pos(event.position().toPoint())
         if pos:
             self.pixel_hovered.emit(*pos)
@@ -236,22 +238,38 @@ class PictureView(QGraphicsView):
         self._hover_box.setVisible(False)
 
     def select_block(self, block) -> None:
-        if block is None:
+        if block is None or not self._info_visible:
             self._hover_box.setVisible(False)
         else:
             self._hover_box.setRect(block.x, block.y, block.width, block.height)
             self._hover_box.setVisible(True)
 
     def _update_hover_box(self, x: int, y: int) -> None:
+        if not self._info_visible:
+            return
         block = self._blocks.block_at(x, y) if self._blocks is not None else None
         self.select_block(block)
 
     def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            start = self._image_pos(event.position().toPoint())
+            if start:
+                self._region_start = start
+                self._press_pos = None
+                self._update_region(event.position().toPoint())
+                event.accept()
+                return
         if event.button() == Qt.MouseButton.LeftButton:
             self._press_pos = event.position().toPoint()
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._region_start is not None:
+            self._update_region(event.position().toPoint())
+            self._region_start = None
+            self.region_selected.emit(self.region)
+            event.accept()
+            return
         if event.button() == Qt.MouseButton.LeftButton and self._press_pos is not None:
             from PySide6.QtWidgets import QApplication
             end = event.position().toPoint()
@@ -261,3 +279,72 @@ class PictureView(QGraphicsView):
                     self.block_clicked.emit(*pos)
             self._press_pos = None
         super().mouseReleaseEvent(event)
+
+    def set_region(self, rect):
+        self.region = tuple(rect) if rect is not None else None
+        self._region_item.setVisible(self.region is not None)
+        if self.region:
+            self._region_item.setRect(*self.region)
+
+    def _update_region(self, position):
+        point = self.mapToScene(position)
+        width, height = self._frame_size
+        if not width or not height:
+            return
+        x, y = max(0, min(width-1, int(point.x()))), max(0, min(height-1, int(point.y())))
+        sx, sy = self._region_start
+        self.set_region((min(sx, x), min(sy, y), abs(x-sx)+1, abs(y-sy)+1))
+
+    def drawForeground(self, painter, rect):
+        super().drawForeground(painter, rect)
+        width, height = self._frame_size
+        if not width or not height:
+            return
+        import math
+        x0, y0 = max(0, math.floor(rect.left())), max(0, math.floor(rect.top()))
+        x1, y1 = min(width, math.ceil(rect.right())), min(height, math.ceil(rect.bottom()))
+        painter.save()
+        if self.show_grid and self._scale >= 8:
+            painter.setPen(QPen(QColor(120, 190, 220, 110), 0))
+            for x in range(x0, x1+1):
+                painter.drawLine(QPointF(x, y0), QPointF(x, y1))
+            for y in range(y0, y1+1):
+                painter.drawLine(QPointF(x0, y), QPointF(x1, y))
+        painter.resetTransform()
+        if self.show_values and not self._pending and self._scale >= 24 and self._sample_frame is not None:
+            index = {'Y': 0, 'U': 1, 'V': 2}.get(self.sample_component, 0)
+            if index < len(self._sample_frame.planes):
+                plane = self._sample_frame.planes[index]
+                ph, pw = plane.shape
+                font = painter.font()
+                font.setPointSize(8)
+                painter.setFont(font)
+                # Only visible cells are visited; cap labels even on unusually large displays.
+                remaining = 800
+                for y in range(y0, y1):
+                    for x in range(x0, x1):
+                        if remaining <= 0:
+                            break
+                        remaining -= 1
+                        point = self.mapFromScene(QPointF(x+.5, y+.5))
+                        box = QRectF(point.x()-self._scale/2, point.y()-7, self._scale, 14)
+                        painter.fillRect(box, QColor(0, 0, 0, 160))
+                        painter.setPen(QColor('#ffffff'))
+                        painter.drawText(box, Qt.AlignmentFlag.AlignCenter,
+                                         str(int(plane[y*ph//height, x*pw//width])))
+                    if remaining <= 0:
+                        break
+        if self.show_ruler:
+            # A pixel scale, independent of display DPI or physical dimensions.
+            target = 100 / self._scale
+            power = 10 ** math.floor(math.log10(max(target, .001)))
+            units = max(1, next((factor*power for factor in (5, 2, 1) if factor*power <= target), power))
+            length = units * self._scale
+            y = self.viewport().height()-22
+            painter.fillRect(QRectF(12, y-21, max(130, length+18), 36), QColor(0, 0, 0, 170))
+            painter.setPen(QPen(QColor('#c6eaff'), 1))
+            painter.drawLine(QPointF(20, y), QPointF(20+length, y))
+            painter.drawLine(QPointF(20, y-4), QPointF(20, y+4))
+            painter.drawLine(QPointF(20+length, y-4), QPointF(20+length, y+4))
+            painter.drawText(QPointF(20, y-7), f'{units:g} px · {self._scale*100:.0f}%')
+        painter.restore()

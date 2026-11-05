@@ -26,6 +26,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     registry = probe()
 
     window = MainWindow(registry=registry)
+    window.restore_preferences()
     window.show()
 
     if args:

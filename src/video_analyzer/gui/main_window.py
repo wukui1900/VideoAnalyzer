@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QSignalBlocker
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QDockWidget,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QSplitter,
     QStatusBar,
     QWidget,
 )
@@ -44,11 +45,30 @@ from video_analyzer.gui.views.syntax_tree import SyntaxTreePanel
 from video_analyzer.gui.views.thumbnail_bar import ThumbnailBar
 from video_analyzer.gui.views.tools_panel import ToolsPanel
 from video_analyzer.gui.workers import IterWorker, TaskRunner, Worker, CleanupWorker
+from video_analyzer.gui.workbench import WorkbenchMixin
+from video_analyzer.gui.workspace import WorkspaceMixin
+from video_analyzer.gui.region import RegionMixin
+from video_analyzer.gui.filmstrip import FilmstripMixin
+from video_analyzer.gui.layouts import LayoutMixin
+from video_analyzer.gui.navigation import NavigationMixin
+from video_analyzer.gui.capabilities import CapabilitiesMixin
+from video_analyzer.gui.canvas_controls import CanvasControlsMixin
+from video_analyzer.gui.stage_comparison import StageComparisonMixin
+from video_analyzer.gui.syntax_search import SyntaxSearchMixin
+from video_analyzer.models.features import FeatureState, FeatureStatus
+from video_analyzer.gui.views.frame_table import FrameTablePanel
+from video_analyzer.gui.views.decode_flow import DecodeFlowPanel
+from video_analyzer.gui.views.analysis_legend import AnalysisLegendPanel
+from video_analyzer.gui.views.hex_view import HexPanel
+from video_analyzer.gui.views.sample_view import SamplePanel
+from video_analyzer.gui.views.reference_panel import ReferencePanel
+from video_analyzer.gui.reference import ReferenceMixin
+from video_analyzer.models.cache import LruCache
 from video_analyzer.models import palette
-from video_analyzer.models.enums import OverlayKind
+from video_analyzer.models.enums import OverlayKind, SourceKind
 
 
-class MainWindow(QMainWindow):
+class MainWindow(SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, WorkbenchMixin, WorkspaceMixin, RegionMixin, FilmstripMixin, LayoutMixin, NavigationMixin, CapabilitiesMixin, CanvasControlsMixin, QMainWindow):
     """主窗口。"""
 
     def __init__(self, registry=None) -> None:
@@ -67,13 +87,19 @@ class MainWindow(QMainWindow):
         self._pending_click = None
         self._registry = registry
         self._syncing_seek = False
+        self._reference_samples = None
+        self._reference_format = None
+        # Converted RGB images have an independent, bounded budget. Session identity
+        # is part of the key: a late worker can never populate another file's image.
+        self._image_cache = LruCache(max_items=12, max_bytes=64 * 1024**2,
+                                    sizeof=lambda image: image.sizeInBytes())
         import weakref
         _wr = weakref.ref(self)
 
         def _req(n, _w=_wr):
             w = _w()
             if w is not None:
-                w.goto_frame(n)
+                w.goto_position(n)
 
         def _cnt(_w=_wr):
             w = _w()
@@ -81,7 +107,7 @@ class MainWindow(QMainWindow):
 
         def _cur(_w=_wr):
             w = _w()
-            return w.state.current_frame if w else 0
+            return w._sequence_position() if w else 0
 
         def _chg(_w=_wr):
             w = _w()
@@ -102,6 +128,7 @@ class MainWindow(QMainWindow):
         self._build_docks()
         self._build_menus()
         self._build_status_bar()
+        self._build_workbench()
         self._report_capabilities()
 
     # ------------------------------------------------------------ 构建
@@ -114,7 +141,39 @@ class MainWindow(QMainWindow):
         central = QWidget(self)
         lay = QVBoxLayout(central)
         lay.setContentsMargins(0,0,0,0)
-        lay.addWidget(self.picture, 1)
+        self.stream_summary = QLabel("打开码流，开始逐帧分析")
+        self.stream_summary.setObjectName("stream_summary")
+        lay.addWidget(self.stream_summary)
+        self.empty_widget = QWidget()
+        empty = QVBoxLayout(self.empty_widget)
+        empty.addStretch()
+        title = QLabel("Video Analyzer")
+        title.setObjectName("empty_title")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        description = QLabel("拖入视频或裸码流，查看画面、语法、编码工具与逐块数据\n\nAVC · HEVC · AV1 · VVC")
+        description.setObjectName("empty_description")
+        description.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        open_button = QPushButton("打开码流  ·  Ctrl+O")
+        open_button.clicked.connect(self.open_file_dialog)
+        empty.addWidget(title)
+        empty.addWidget(description)
+        empty.addWidget(open_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        empty.addStretch()
+        lay.addWidget(self.empty_widget, 1)
+        self.picture.hide()
+        self.reference_picture = PictureView(self)
+        self.reference_picture.hide()
+        self.reference_picture.pixel_hovered.connect(self._reference_hovered)
+        self.picture.pixel_hovered.connect(self._reference_hovered)
+        self.picture_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.picture_splitter.addWidget(self.picture)
+        self.picture_splitter.addWidget(self.reference_picture)
+        lay.addWidget(self.picture_splitter, 1)
+        for source, target in ((self.picture, self.reference_picture), (self.reference_picture, self.picture)):
+            source.scale_changed.connect(lambda scale, target=target:
+                target.set_scale(scale) if abs(target.scale_factor - scale) > 1e-6 else None)
+            source.horizontalScrollBar().valueChanged.connect(target.horizontalScrollBar().setValue)
+            source.verticalScrollBar().valueChanged.connect(target.verticalScrollBar().setValue)
         bar = QWidget(self); row = QHBoxLayout(bar)
         self.btn_play = QPushButton("▶")
         self.btn_play.clicked.connect(self.playback.toggle)
@@ -133,6 +192,7 @@ class MainWindow(QMainWindow):
         self.thumbnails = ThumbnailBar(self)
         self.thumbnails.frame_selected.connect(self.goto_frame)
         thumb_scroll = QScrollArea(self)
+        self.thumb_scroll = thumb_scroll
         thumb_scroll.setWidget(self.thumbnails)
         thumb_scroll.setWidgetResizable(False)
         thumb_scroll.setVerticalScrollBarPolicy(
@@ -171,11 +231,45 @@ class MainWindow(QMainWindow):
             labels.PANEL["issues"], self.issues, Qt.DockWidgetArea.BottomDockWidgetArea
         )
 
+        self.frame_table = FrameTablePanel(self)
+        self.frame_table.frame_selected.connect(self._jump_to)
+        self.frames_dock = self._add_dock("帧列表", self.frame_table, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.hex_panel = HexPanel(self)
+        self.hex_panel.offset_requested.connect(self._show_byte_window)
+        self.hex_dock = self._add_dock("原始字节", self.hex_panel, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.samples_panel = SamplePanel(self)
+        self.samples_dock = self._add_dock('原始采样值', self.samples_panel, Qt.DockWidgetArea.RightDockWidgetArea)
+        self.reference_panel = ReferencePanel(self)
+        self.reference_panel.open_requested.connect(self.open_reference_dialog)
+        self.reference_panel.close_requested.connect(self.close_reference)
+        self.reference_panel.changed.connect(self._reference_settings_changed)
+        self.reference_panel.scan_requested.connect(self.find_reference_difference)
+        self.reference_panel.full_analysis_requested.connect(self.start_full_reference_analysis)
+        self.reference_dock = self._add_dock('参考 YUV 比较', self.reference_panel, Qt.DockWidgetArea.BottomDockWidgetArea)
+
+        self.flow_panel = DecodeFlowPanel(self)
+        self.flow_panel.stage_requested.connect(self._select_stage)
+        self.flow_panel.full_mapping_requested.connect(self._prepare_feature_index)
+        self.flow_panel.probe_requested.connect(self._retry_stage_probe)
+        self.flow_panel.cancel_requested.connect(self._cancel_feature_capture)
+        self.flow_panel.comparison_requested.connect(self._open_stage_comparison)
+        self.flow_dock = self._add_dock('阶段导航', self.flow_panel, Qt.DockWidgetArea.RightDockWidgetArea)
+        self.flow_dock.setObjectName('dock_解码流程')  # Preserve existing saved dock layouts.
+        self._build_region_panel()
+        self.legend_panel = AnalysisLegendPanel(self)
+        self.legend_dock = self._add_dock('分析图例', self.legend_panel, Qt.DockWidgetArea.RightDockWidgetArea)
+        self.tabifyDockWidget(self.flow_dock, self.legend_dock)
+        self.tabifyDockWidget(self.samples_dock, self.flow_dock)
+        self.tabifyDockWidget(self.samples_dock, self.region_dock)
         self.tabifyDockWidget(self.syntax_dock, self.tools_dock)
         self.tabifyDockWidget(self.tools_dock, self.blocks_dock)
+        self.tabifyDockWidget(self.blocks_dock, self.samples_dock)
         self.syntax_dock.raise_()
         self.tabifyDockWidget(self.thumb_dock, self.stats_dock)
         self.tabifyDockWidget(self.stats_dock, self.issues_dock)
+        self.tabifyDockWidget(self.issues_dock, self.frames_dock)
+        self.tabifyDockWidget(self.frames_dock, self.hex_dock)
+        self.tabifyDockWidget(self.hex_dock, self.reference_dock)
         self.thumb_dock.raise_()
 
     def _add_dock(self, title: str, widget: QWidget, area) -> QDockWidget:
@@ -320,7 +414,7 @@ class MainWindow(QMainWindow):
             self,
             labels.MENU["open"],
             "",
-            "视频文件 (*.mp4 *.mov *.ts *.mkv *.h264 *.264 *.avc);;所有文件 (*)",
+            "视频与码流 (*.mp4 *.mov *.ts *.mkv *.ivf *.obu *.av1 *.h264 *.264 *.avc *.h265 *.265 *.hevc *.h266 *.266 *.vvc *.bit);;所有文件 (*)",
         )
         if path:
             self.open_file(Path(path))
@@ -331,7 +425,7 @@ class MainWindow(QMainWindow):
         if cancel is not None:
             cancel(channel)
 
-    def _submit(self, worker, channel, finished, *, progress=None, failed=None):
+    def _submit(self, worker, channel, finished, *, progress=None, failed=None, cancelled=None):
         request = self.requests.issue(channel)
 
         def deliver(value):
@@ -344,7 +438,7 @@ class MainWindow(QMainWindow):
             if self.requests.accepts(request) else None
         )
         worker.signals.cancelled.connect(
-            lambda: self._on_task_cancelled()
+            lambda: (cancelled or self._on_task_cancelled)()
             if self.requests.accepts(request) else None
         )
         if progress is not None:
@@ -353,8 +447,9 @@ class MainWindow(QMainWindow):
             )
         self.runner.submit(worker, key=channel)
 
-    def open_file(self, path: Path) -> None:
+    def open_file(self, path: Path, *, workspace=None) -> None:
         """Prepare a candidate off-thread; a failed open keeps the active session."""
+        self._stop_previews()
         self.playback.stop()
         self._invalidate("analysis")
         self._analysis_cancelled = False
@@ -366,7 +461,13 @@ class MainWindow(QMainWindow):
 
         def prepare(*, cancel=None):
             from video_analyzer.core.preparation import prepare_session
-            prepared['value'] = yield from prepare_session(path, cancel=cancel)
+            value = yield from prepare_session(path, cancel=cancel)
+            if workspace is not None:
+                from video_analyzer.gui.workspace import source_identity
+                if source_identity(path) != workspace['source']:
+                    value.session.clear_caches()
+                    raise ValueError('准备期间源文件改变，工作区未载入')
+            prepared['value'] = value
 
         def commit(value):
             session, stats, tools = value.session, value.statistics, value.tools
@@ -374,12 +475,26 @@ class MainWindow(QMainWindow):
             self.requests.reset()
             old_session = self.session
             self.session = session
+            self._reset_stage_comparison()
+            self._pending_viewport = None
+            self._selected_pixel = None
+            self._selected_block_summary = None
+            self.samples_panel.set_position(0, 0)
+            self._image_cache.clear()
+            self.hex_panel.clear()
+            self.close_reference()
+            self._bookmarks.clear()
+            self._update_bookmark_menu()
+            self.empty_widget.hide()
+            self.picture.show()
             if old_session is not None and callable(getattr(old_session, 'clear_caches', None)):
                 self.runner.submit(CleanupWorker(old_session.clear_caches))
             self.state = ViewState(source_path=str(path), track_index=session.track.index,
                 overlays=[kind.value for kind, action in self.overlay_actions.items() if action.isChecked()],
                 show_chroma_tree=self.act_chroma_tree.isChecked(),
-                overlay_opacity=self.state.overlay_opacity)
+                overlay_opacity=self.state.overlay_opacity,
+                component=self.state.component, color_matrix=self.state.color_matrix,
+                full_range=self.state.full_range)
             self._displayed_frame = None
             self._visible_blocks = None
             self.picture.clear()
@@ -389,7 +504,17 @@ class MainWindow(QMainWindow):
             self.setWindowTitle(f"{labels.APP_TITLE} — {path.name}")
             for act in self.export_actions:
                 act.setEnabled(True)
-            self._on_index_finished(session.require_index(), stats=stats, tools=tools)
+            self._start_stage_probe()
+            self._remember_source(path)
+            frame_no = 0
+            if workspace is not None:
+                frame_no = self._apply_workspace(workspace)
+            else:
+                with QSignalBlocker(self.stage_control):
+                    self.stage_control.setCurrentIndex(0)
+                self.stage_note.setText(' 最终像素 · FFmpeg')
+            self._sync_analysis_mode()
+            self._on_index_finished(session.require_index(), stats=stats, tools=tools, frame_no=frame_no)
 
         worker = IterWorker(prepare, result_getter=lambda: prepared['value'])
         self._submit(worker, 'open', commit, progress=self._on_index_progress)
@@ -405,6 +530,9 @@ class MainWindow(QMainWindow):
             return
 
         self.thumbnails.set_entries(list(index.entries))
+        self.frame_table.set_entries(index.entries)
+        self._keyframes = sorted(e.decode_order for e in index.entries if e.is_idr)
+        self._sync_workbench()
         self.syntax.set_nals(self.session.nals)
         if stats is None:
             self._update_stats(index)
@@ -422,7 +550,7 @@ class MainWindow(QMainWindow):
             self.lbl_mode.setText(labels.STATUS["ready"])
 
         self.act_display_order.setEnabled(
-            all(e.display_order is not None for e in index.entries)
+            self._navigation().display_ready
         )
         self._syncing_seek = True
         try:
@@ -447,6 +575,9 @@ class MainWindow(QMainWindow):
         self.lbl_mode.setToolTip(message)
 
     def _on_task_cancelled(self) -> None:
+        if getattr(self, '_reference_scanning', False):
+            self.reference_panel.summary.setText('参考差异查找已取消，未完成全部帧检查')
+        self._reference_scanning = False
         self.playback.pause()
         was_upgrading = self._upgrading
         self._upgrading = False
@@ -495,6 +626,13 @@ class MainWindow(QMainWindow):
         self.runner.submit(worker)
 
     def _on_playback_state_changed(self) -> None:
+        self._syntax_playback_changed()
+        self._comparison_playback_changed()
+        if hasattr(self, "_preview_timer"):
+            if self.playback.state.playing:
+                self._stop_previews()
+            else:
+                self._schedule_previews()
         self.btn_play.setText("⏸" if self.playback.state.playing else "▶")
         self._update_position_label()
 
@@ -510,10 +648,11 @@ class MainWindow(QMainWindow):
         actual = st.actual_fps
         if st.playing and actual is not None and st.keeping_up is False:
             fps += f" → 实测 {actual:.3g}"
-        return f"第 {frame_no + 1} / {total} 帧　{fps}"
+        order = "显示序" if self.state.display_order else "解码序"
+        return f"{order} · 第 {frame_no + 1} / {total} 帧　{fps}"
 
     def _update_position_label(self) -> None:
-        self.lbl_position.setText(self._position_text(self.state.current_frame))
+        self.lbl_position.setText(self._position_text(self._sequence_position()))
 
     def _on_seek_preview(self, value: int) -> None:
         """拖动中只更新标签，不解码 —— 连续解码会让拖动卡死。"""
@@ -522,8 +661,9 @@ class MainWindow(QMainWindow):
     def _on_seek_committed(self, value: int) -> None:
         if getattr(self, "_syncing_seek", False):
             return
-        if self.session and value != self.state.current_frame:
-            self.goto_frame(value)
+        if self.session and value != self._sequence_position():
+            self.playback.pause()
+            self.goto_position(value)
 
     def goto_frame(self, decode_order: int) -> None:
         """跳转到指定帧（解码序号）。解码在后台线程执行。"""
@@ -533,55 +673,104 @@ class MainWindow(QMainWindow):
         if not (0 <= decode_order < total):
             return
 
+        self._stage_comparison_frame_changing(decode_order)
         if decode_order != self.state.current_frame:
             self._pending_click = None
+            self._selected_pixel = None
+            self._selected_block_summary = None
+            self.samples_panel.set_position(0, 0)
+        self._stop_previews()
         self._invalidate("overlay")
         self._invalidate("blocks")
         self._invalidate("detail")
+        syntax_changed=self.syntax.scope_token!=(id(self.session.index),decode_order)
+        if syntax_changed:
+            self._invalidate("hex")
+        self._invalidate("region")
+        self.region_copy.setEnabled(False)
+        self.region_values.clear()
+        self._invalidate('reference')
+        self.reference_picture.clear()
+        self._reference_samples = None
+        if syntax_changed:
+            self.hex_panel.clear()
         self._displayed_frame = None
         self._visible_blocks = None
+        self.legend_panel.clear()
+        self._analysis_observation = None
         self.picture.set_blocks(None)
         self.state.current_frame = decode_order
-        self._syncing_seek = True
-        try:
-            self.seek.setValue(decode_order)
-        finally:
-            self._syncing_seek = False
+        self._sync_navigation_position()
         self._update_position_label()
         self.thumbnails.set_current(decode_order)
+        self.frame_table.set_current(decode_order)
+        self.syntax.set_frame_scope(self.session.index.entry(decode_order),id(self.session.index),
+            light=self.session.index.is_light,file_name=self.session.source.path.name)
+        self._sync_workbench()
+        self.flow_panel.status.setText(f'正在获取解码帧 {decode_order} 的所选阶段…')
+        self._follow_strip_frame()
         self.stats.set_current(decode_order)
         self._update_frame_label(decode_order)
         # 先清旧叠加层 —— 否则上一帧的叠加会短暂错配到新帧画面上
+        self.picture.set_pending(True)
         self.picture.set_overlay(None)
         self.blocks_panel.clear_block()
+        self.samples_panel.set_frame(None)
+        self._update_selection_summary()
 
         if self._upgrading:
             return
         session = self.session
+        image_cache = self._image_cache
+        # A full index replaces the light index's output-ordinal mapping.
+        # Images from that old mapping must not be reused for a new AU.
+        component, matrix, full_range = self.state.component, self.state.color_matrix, self.state.full_range
+        stage = self.state.stage
+        image_key = (id(session), id(session.index), decode_order, stage, component, matrix, full_range)
+
+        if stage != 'final':
+            status = self._stage_status(stage)
+            if status.state is FeatureState.PROBING:
+                self.flow_panel.status.setText(status.reason)
+                return
+            if not status.can_request:
+                from video_analyzer.models.frame import DecodedFrame
+                self._on_frame_decoded((DecodedFrame.failed(decode_order, status.reason), None))
+                return
+        self._record_stage_status(FeatureStatus(FeatureState.RUNNING, '正在获取当前帧数据；可切换阶段或帧以取消'))
 
         def decode(*, cancel=None):
-            frame = session.frame(decode_order, cancel=cancel)
+            frame = (session.frame(decode_order, cancel=cancel) if stage == 'final' else
+                     session.stage_frame(decode_order, stage, cancel=cancel))
             cancel.raise_if_cancelled()
-            image = numpy_to_qimage(yuv420_to_rgb(frame)) if frame.ok else None
+            image = image_cache.get(image_key)
+            if image is None and frame.ok:
+                if (component, matrix, full_range) == ('YUV', 'bt601', False):
+                    image = numpy_to_qimage(yuv420_to_rgb(frame))
+                else:
+                    from video_analyzer.core.color import frame_to_rgb
+                    image = numpy_to_qimage(frame_to_rgb(frame, component=component,
+                                                        matrix=matrix, full_range=full_range))
+                cancel.raise_if_cancelled()
+                image_cache.put(image_key, image)
             return frame, image
 
-        self._submit(Worker(decode), 'frame', self._on_frame_decoded)
+        self._submit(Worker(decode), 'frame', self._on_frame_decoded, failed=self._on_frame_display_failed, cancelled=self._cancel_stage_frame)
+
+    def _on_frame_display_failed(self, message):
+        self._record_stage_status(FeatureStatus(FeatureState.UNAVAILABLE, message, retry_allowed=True))
+        self.picture.clear()
+        self.samples_panel.set_frame(None)
+        self.reference_picture.clear()
+        self._reference_samples = None
+        self._on_task_failed(message)
 
     def step_frame(self, delta: int) -> None:
         if self.session is None or self.session.index is None:
             return
         # 手动步进即接管 —— 否则播放循环会立刻抢走帧，按键像没反应
         self.playback.pause()
-        if self.state.display_order:
-            # 按显示顺序步进：先转到显示序，加减后再转回解码序
-            index = self.session.require_index()
-            cur = index.entry(self.state.current_frame)
-            if cur is not None and cur.display_order is not None:
-                target = index.by_display_order(cur.display_order + delta)
-                if target is not None:
-                    self.goto_frame(target.decode_order)
-                    return
-        self.goto_frame(self.state.current_frame + delta)
+        self.goto_position(self._sequence_position() + delta)
 
     def _on_frame_decoded(self, result) -> None:
         if result is None:
@@ -589,6 +778,15 @@ class MainWindow(QMainWindow):
         frame, image = result
         if frame is None:
             return
+        if self.state.stage == 'final':
+            evidence = '已解码当前帧'
+        elif self.state.stage in ('prediction', 'residual'):
+            evidence = '已核对当前帧：完整覆盖、预测/残差相加裁剪关系、ALF 与最终像素一致'
+        else:
+            evidence = '已核对当前帧：阶段身份、平面完整性、ALF 与最终像素一致'
+        self._record_stage_status(FeatureStatus((FeatureState.DECODED if self.state.stage == "final" else FeatureState.VERIFIED) if frame.ok else FeatureState.UNAVAILABLE,
+            evidence if frame.ok else frame.error_zh, retry_allowed=not frame.ok))
+        self.flow_panel.show_frame(frame)
         if not frame.ok:
             # 解码失败：清画面并标注，语法层信息保持可见（FR-025、章程 II.2）
             self.picture.clear()
@@ -600,7 +798,22 @@ class MainWindow(QMainWindow):
             )
             return
         self._displayed_frame = frame.decode_order
+        self.picture.set_pending(False)
+        self.picture.sample_component = self.state.component
         self.picture.set_frame(frame, image=image)
+        self.samples_panel.set_frame(frame)
+        if (self.thumbnails.cell_width != 14 and not self.playback.state.playing and
+            (self.state.stage, self.state.component, self.state.color_matrix, self.state.full_range) ==
+                ('final', 'YUV', 'bt601', False)):
+            self.thumbnails.put_thumbnail(frame.decode_order, image.scaled(184, 104,
+                Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        self._schedule_previews()
+        self._restore_pending_viewport(frame.decode_order)
+        self._update_selection_summary()
+        self._refresh_region()
+        self._refresh_reference()
+        self._refresh_stage_comparison()
+        self._sync_workbench()
         self.lbl_pixel.setText("")
         self._refresh_overlays()
         pending = self._pending_click
@@ -632,8 +845,18 @@ class MainWindow(QMainWindow):
         )
 
     def _on_display_order_toggled(self, enabled: bool) -> None:
+        self.playback.pause()
+        if enabled and not self._navigation().display_ready:
+            with QSignalBlocker(self.act_display_order):
+                self.act_display_order.setChecked(False)
+            enabled = False
+            self.statusBar().showMessage('显示序映射不完整，请先建立完整帧映射', 5000)
         self.state.display_order = enabled
         self.thumbnails.set_display_order(enabled)
+        if self.session is not None:
+            self._sync_navigation_position()
+            self._sync_workbench()
+            self._follow_strip_frame()
 
     # ------------------------------------------------------------ 交互
 
@@ -648,7 +871,7 @@ class MainWindow(QMainWindow):
             return
         parts: list[str] = [f"({x}, {y})"]
 
-        frame = self.session.cached_frame(self.state.current_frame)
+        frame = self.samples_panel.frame
         if frame is not None and frame.ok:
             yuv = frame.pixel_yuv(x, y)
             if yuv is not None:
@@ -676,7 +899,7 @@ class MainWindow(QMainWindow):
             return base
 
         base = f"块 ({block.x}, {block.y}) {block.width}×{block.height}"
-        extra = [labels.mb_type_label(block.mb_type)]
+        extra = [labels.block_type_label(block)]
         if block.qp is not None:
             extra.append(f"QP {block.qp}")
         if block.slice_index is not None:
@@ -696,6 +919,14 @@ class MainWindow(QMainWindow):
         没有逐块 item 可命中（plan 风险表）。
         """
         self.playback.pause()
+        frame = self.samples_panel.frame
+        if frame is not None and not (0 <= x < frame.width and 0 <= y < frame.height):
+            self._clear_fixed_selection()
+            return
+        self._selected_pixel = (x, y)
+        self._selected_block_summary = None
+        self.samples_panel.set_position(x, y)
+        self._update_selection_summary()
         self._analysis_cancelled = False
         self._on_pixel_hovered(x, y)
         if self.session is None or self.session.index is None:
@@ -723,12 +954,18 @@ class MainWindow(QMainWindow):
             return blocks
 
         def show(blocks):
+            self.blocks_dock.show()
+            self.blocks_dock.raise_()
             self._visible_blocks = blocks
             self.picture.set_blocks(blocks)
             block = blocks.block_at(x, y) if blocks.ok else None
             self.picture.select_block(block)
+            self._selected_block_summary = (f"块 ({block.x},{block.y}) {block.width}×{block.height} · QP {block.qp if block.qp is not None else '—'} · {blocks.source.value}" if block is not None else None)
+            self._update_selection_summary()
+            self._sync_workbench()
             self.blocks_panel.show_block(block, reason_zh=(
                 blocks.unavailable_reason_zh if not blocks.ok else "当前位置无块数据"))
+            self._on_pixel_hovered(x, y)
 
         def failed(message):
             self.blocks_panel.show_block(None, reason_zh=message)
@@ -751,6 +988,8 @@ class MainWindow(QMainWindow):
         self.playback.pause()
         self._analysis_cancelled = False
         self.state.show_chroma_tree = checked
+        self._selected_block_summary = None
+        self._update_selection_summary()
         self._pending_click = None
         self._invalidate("detail")
         self._visible_blocks = None
@@ -767,13 +1006,19 @@ class MainWindow(QMainWindow):
             return False
         if self._upgrading or self._analysis_cancelled:
             return True
+        self._stop_previews()
         self._upgrading = True
         self.playback.pause()
         self._displayed_frame = None
-        for channel in ('frame', 'overlay', 'detail'):
+        for channel in ('frame', 'overlay', 'detail', 'reference', 'reference_scan'):
             self._invalidate(channel)
+        self._reference_scanning = False
+        self._reference_samples = None
+        self.reference_picture.clear()
         self.picture.set_overlay(None)
         self.picture.set_blocks(None)
+        self._stage_results = {}
+        self._sync_workbench()
         self._set_busy(True, "正在建立完整帧映射，完成后显示块信息…")
         session = self.session
         from video_analyzer.core.preparation import prepare_full_analysis
@@ -803,6 +1048,7 @@ class MainWindow(QMainWindow):
         kinds = [
             kind for kind, act in self.overlay_actions.items() if act.isChecked()
         ]
+        self.legend_panel.clear("正在提取当前帧的真实分析图例…" if kinds else "当前为画面查看，可在分析模式中选择类型、划分、QP 或运动矢量。")
         if not kinds:
             self._invalidate("overlay")
             self.picture.set_overlay(None)
@@ -815,7 +1061,7 @@ class MainWindow(QMainWindow):
         frame_no = self.state.current_frame
         worker = Worker(
             build_overlay_image, self.session, frame_no, tuple(kinds),
-            self.state.show_chroma_tree, self.state.overlay_opacity,
+            self.state.show_chroma_tree, self.state.overlay_opacity, include_legends=True,
         )
         self.lbl_mode.setText("正在提取块数据并生成叠加层…")
         self._submit(worker, 'overlay', self._on_overlay_ready)
@@ -828,21 +1074,63 @@ class MainWindow(QMainWindow):
         if frame_no != self.state.current_frame:
             return
         self.picture.set_overlay(image)
+        self._analysis_observation = (frame_no, frozenset(self.state.overlays),
+            FeatureStatus(FeatureState.DECODED if image is not None else FeatureState.UNAVAILABLE,
+                          note or '已取得当前帧图层；各层来源与字段范围见图例'))
+        self._sync_workbench()
+        if len(blocks) > 1:
+            self.legend_panel.set_legends(blocks[1], frame_no, blocks[0].source.value)
+        else:
+            self.legend_panel.clear(note or '分析数据不可用')
         if blocks:
             self._visible_blocks = blocks[0]
             self.picture.set_blocks(blocks[0])
         self.lbl_mode.setText(note or labels.STATUS["ready"])
         self.lbl_mode.setToolTip(note)
         self.playback.report_frame_shown()
+        self._schedule_previews()
 
     def _on_scale_changed(self, scale: float) -> None:
         self.state.scale = scale
         self.lbl_scale.setText(f"{scale * 100:.0f}%")
 
+    def _show_byte_window(self, offset):
+        if self.session is None:
+            return
+        from video_analyzer.core.byte_context import read_byte_window
+        path = self.session.es.data_path
+        self._invalidate('hex')
+        def read(*, cancel=None):
+            cancel.raise_if_cancelled()
+            return read_byte_window(path, offset)
+        self._submit(Worker(read), 'hex', self.hex_panel.show_context,
+                     failed=lambda message: self.hex_panel.clear(message))
+
     def _on_syntax_selected(self, row) -> None:
         if row is None:
             return
         self.state.selected_nal = getattr(row, "nal_index", None)
+        if self.session is None:
+            return
+        offset = getattr(row, 'bit_offset', None)
+        length = getattr(row, 'bit_length', None)
+        node=getattr(row,'node',None)
+        if (offset is None or not length or getattr(row, 'descriptor', '') == 'derived' or
+                getattr(node,'source',None) is SourceKind.DERIVED):
+            self._invalidate('hex')
+            self.hex_panel.clear("该节点不对应直接读取的码流比特")
+            return
+        from video_analyzer.core.byte_context import read_byte_context
+        path = self.session.es.data_path
+
+        def read(*, cancel=None):
+            cancel.raise_if_cancelled()
+            return read_byte_context(path, offset, length or 0)
+
+        self.hex_panel.clear("正在读取原始字节…")
+        self._reveal_syntax_bytes()
+        self._submit(Worker(read), 'hex', self.hex_panel.show_context,
+                     failed=lambda message: self.hex_panel.clear(message))
 
     def _on_issue_activated(self, issue) -> None:
         """双击问题跳转到对应帧（FR-011 的价值落点）。"""
@@ -861,19 +1149,17 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ 导出
 
     def _export_es(self) -> None:
+        from video_analyzer.export.es_export import export_es
+
         if self.session is None:
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, labels.MENU["export_es"], f"{self.session.source.path.stem}.h264"
+            self, labels.MENU["export_es"], f"{self.session.source.path.stem}.{self.session.track.codec}"
         )
         if not path:
             return
-        try:
-            Path(path).write_bytes(self.session.es.read_bytes())
-        except OSError as exc:
-            QMessageBox.warning(self, labels.MSG["export_failed"], str(exc))
-            return
-        self.statusBar().showMessage(f"{labels.MSG['export_done']}：{path}", 4000)
+        es = self.session.es
+        self._export_in_background(lambda cancel=None: export_es(es, Path(path), cancel=cancel))
 
     def _export_json(self) -> None:
         """导出分析 JSON（FR-037）—— 调用 export/ 的同一实现。"""
@@ -895,7 +1181,7 @@ class MainWindow(QMainWindow):
 
     def _export_png(self) -> None:
         """导出当前帧 PNG（含叠加层，FR-039）。"""
-        from video_analyzer.export.png_export import export_frame_png
+        from video_analyzer.export.png_export import export_session_frame_png
 
         if self.session is None:
             return
@@ -906,20 +1192,31 @@ class MainWindow(QMainWindow):
         )
         if not path:
             return
-        frame = self.session.frame(self.state.current_frame)
-        if not frame.ok:
-            QMessageBox.warning(
-                self, labels.MSG["export_failed"], labels.MSG["decode_failed"]
-            )
-            return
-        kinds = [k for k, a in self.overlay_actions.items() if a.isChecked()]
-        overlays = [
-            self.session.overlay(
-                self.state.current_frame, k, opacity=self.state.overlay_opacity
-            )
-            for k in kinds
-        ]
-        self._finish_export(export_frame_png, frame, Path(path), overlays)
+        session, frame_no = self.session, self.state.current_frame
+        kinds = tuple(k for k, a in self.overlay_actions.items() if a.isChecked())
+        chroma, opacity = self.state.show_chroma_tree, self.state.overlay_opacity
+        component, matrix, full_range = self.state.component, self.state.color_matrix, self.state.full_range
+
+        stage = self.state.stage
+
+        def export(*, cancel=None):
+            return export_session_frame_png(session, frame_no, Path(path), kinds=kinds,
+                                            chroma=chroma, opacity=opacity, component=component,
+                                            matrix=matrix, full_range=full_range, stage=stage, cancel=cancel)
+
+        self._export_in_background(export)
+
+    def _export_in_background(self, operation) -> None:
+        worker = Worker(operation)
+        self._set_busy(True, "导出中…")
+        worker.signals.finished.connect(lambda _: self._set_busy(False))
+        worker.signals.failed.connect(lambda _: self._set_busy(False))
+        worker.signals.cancelled.connect(lambda: self._set_busy(False))
+        worker.signals.finished.connect(
+            lambda p: self.statusBar().showMessage(f"{labels.MSG['export_done']}：{p}", 5000))
+        worker.signals.failed.connect(
+            lambda message: QMessageBox.warning(self, labels.MSG['export_failed'], message))
+        self.runner.submit(worker)
 
     def _basename(self) -> str:
         return self.session.source.path.stem if self.session else "output"
@@ -962,6 +1259,13 @@ class MainWindow(QMainWindow):
         )
 
     def closeEvent(self, event) -> None:
+        self.syntax._search_timer.stop()
+        if self._comparison_dialog is not None:
+            self._comparison_dialog.close()
+        self._stop_previews()
+        self._save_preferences()
+        self._opacity_timer.stop()
+        self._image_cache.clear()
         self.requests.reset()
         self.runner.cancel_current()
         if self.session is not None and callable(getattr(self.session, 'clear_caches', None)):

@@ -224,6 +224,9 @@ class PlaybackController:
 
         `_token` 仍需要：worker 无法取消，暂停后在途的回调要作废。
         """
+        # An initial decode may finish while play() still has its first tick pending.
+        # A newly scheduled tick replaces the older one instead of creating a second clock.
+        self._token += 1
         token = self._token
         self._sleep_then(delay_ms / 1000.0, lambda: self._advance(token))
 

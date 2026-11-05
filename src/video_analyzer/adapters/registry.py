@@ -93,6 +93,24 @@ class Availability(str, Enum):
     PROBE_FAILED = "probe_failed"
 
 
+def block_capability(codec, kind=None):
+    """Central codec-to-provider policy; presenters consume capabilities only."""
+    from video_analyzer.models.enums import OverlayKind
+    base={'vvc':Capability.VVC_BLOCKS,'hevc':Capability.HEVC_BLOCKS,
+          'av1':Capability.AV1_BLOCKS,'h264':Capability.BLOCK_MV}.get(codec)
+    if kind is OverlayKind.QP_HEATMAP:
+        return {'hevc':Capability.HEVC_BLOCK_QP,'h264':Capability.BLOCK_QP}.get(codec,base)
+    return base
+
+
+def stage_probe_for(codec):
+    """Optional stage capability provider, independent of pixel decoding."""
+    if block_capability(codec) is Capability.VVC_BLOCKS:
+        from video_analyzer.adapters.vtm.readiness import probe_stage_backend
+        return probe_stage_backend
+    return None
+
+
 @dataclass(frozen=True)
 class ToolInfo:
     """一个外部工具的探测结果。"""

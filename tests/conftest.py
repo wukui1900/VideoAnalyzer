@@ -90,3 +90,5 @@ def pytest_collection_modifyitems(config, items):
 def isolated_trace_cache(tmp_path, monkeypatch):
     """Native decode-count checks must not inherit another test's disk cache."""
     monkeypatch.setenv('VIDEO_ANALYZER_TRACE_CACHE_DIR', str(tmp_path / 'trace-cache'))
+    monkeypatch.setenv('VIDEO_ANALYZER_STAGE_CACHE_DIR', str(tmp_path / 'stage-cache'))
+    monkeypatch.setenv('VIDEO_ANALYZER_STAGE_CACHE_MB', '512')

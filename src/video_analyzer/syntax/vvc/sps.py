@@ -113,6 +113,8 @@ class Sps:
     sps_virtual_boundaries_enabled_flag: int
 
     root: SyntaxNode
+    sps_idr_rpl_present_flag: int = 0
+    ref_pic_list_sizes: tuple[tuple[int, ...], tuple[int, ...]] = ((), ())
 
     # ---------------------------------------------------- 派生量
 
@@ -209,7 +211,7 @@ def parse_sps(payload: bytes, base_bit_offset: int) -> Sps:
         if ptl_present:
             _skip_dpb_params(tb, max_sublayers_minus1)
 
-        fields = _parse_partition_and_tools(tb, chroma_format_idc)
+        fields = _parse_partition_and_tools(tb, chroma_format_idc, log2_ctu_minus5)
         tb.note("CtuSize", 1 << (log2_ctu_minus5 + 5))
 
     return Sps(
@@ -233,7 +235,7 @@ def parse_sps(payload: bytes, base_bit_offset: int) -> Sps:
     )
 
 
-def _parse_partition_and_tools(tb: TreeBuilder, chroma_format_idc: int) -> dict:
+def _parse_partition_and_tools(tb: TreeBuilder, chroma_format_idc: int, log2_ctu_minus5: int) -> dict:
     """划分约束 + 全部工具开关（§7.3.2.4 的后半）。
 
     这段是 P4 工具识别的直接数据来源，故字段名严格对齐 CBS。
@@ -277,8 +279,8 @@ def _parse_partition_and_tools(tb: TreeBuilder, chroma_format_idc: int) -> dict:
         tb.ue("sps_log2_diff_max_bt_min_qt_inter_slice")
         tb.ue("sps_log2_diff_max_tt_min_qt_inter_slice")
 
-    out["sps_max_luma_transform_size_64_flag"] = tb.flag(
-        "sps_max_luma_transform_size_64_flag"
+    out["sps_max_luma_transform_size_64_flag"] = (
+        tb.flag("sps_max_luma_transform_size_64_flag") if log2_ctu_minus5 else 0
     )
 
     # ---- 变换与量化
@@ -331,7 +333,7 @@ def _parse_inter_intra_tools(
 
     RPL（参考图像列表）在 SPS 里可占数百位 —— 实测 320x240 的流里
     从位 209 一直到 400+（research §2）。此处按规范解其结构以正确
-    推进比特位置，但不保留内容（本工具不展示 RPL 明细）。
+    推进比特位置，并保留各列表条目数供 SH 索引和活动参考数判定。
     """
     out: dict[str, int] = {
         # 条件字段的默认值 —— 未出现在码流中即为 0（规范的推断值），
@@ -339,12 +341,15 @@ def _parse_inter_intra_tools(
         "sps_prof_control_present_in_ph_flag": 0,
     }
 
-    tb.flag("sps_idr_rpl_present_flag")
+    out['sps_idr_rpl_present_flag'] = tb.flag("sps_idr_rpl_present_flag")
     rpl1_same = tb.flag("sps_rpl1_same_as_rpl0_flag")
+    list_sizes = []
     for i in range(1 if rpl1_same else 2):
         num_lists = tb.ue(f"sps_num_ref_pic_lists[{i}]")
-        for j in range(num_lists):
-            _skip_ref_pic_list_struct(tb)
+        list_sizes.append(tuple(_skip_ref_pic_list_struct(tb) for _ in range(num_lists)))
+    if rpl1_same:
+        list_sizes.append(list_sizes[0])
+    out['ref_pic_list_sizes'] = tuple(list_sizes)
 
     # 参考环绕（用于 360 视频的水平环绕预测）——
     # 位于 RPL 之后、temporal_mvp 之前。漏掉它会让之后所有工具标志错位一位
@@ -485,7 +490,8 @@ def _skip_subpic_info(tb: TreeBuilder, log2_ctu_minus5: int, w: int, h: int) -> 
 
 def _skip_dpb_params(tb: TreeBuilder, max_sublayers_minus1: int) -> None:
     """dpb_parameters（§7.3.4）。"""
-    sublayer_info = tb.flag("sps_sublayer_dpb_params_flag")
+    # H.266 7.3.2.4: this flag is absent for a single temporal sublayer.
+    sublayer_info = tb.flag("sps_sublayer_dpb_params_flag") if max_sublayers_minus1 else 0
     start = 0 if sublayer_info else max_sublayers_minus1
     for i in range(start, max_sublayers_minus1 + 1):
         tb.ue(f"dpb_max_dec_pic_buffering_minus1[{i}]")
@@ -506,10 +512,11 @@ def _skip_chroma_qp_tables(
             tb.ue(f"sps_delta_qp_diff_val[{i}][{j}]")
 
 
-def _skip_ref_pic_list_struct(tb: TreeBuilder) -> None:
+def _skip_ref_pic_list_struct(tb: TreeBuilder) -> int:
     """ref_pic_list_struct（§7.3.11）—— 解结构以推进位置。"""
     num_entries = tb.ue("num_ref_entries")
     for i in range(num_entries):
         # 未启用长期参考时只有短期项（本工具的 fixture 均如此）
         tb.ue(f"abs_delta_poc_st[{i}]")
         tb.flag(f"strp_entry_sign_flag[{i}]")
+    return num_entries

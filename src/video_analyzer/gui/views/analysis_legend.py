@@ -1,0 +1,82 @@
+"""Legends consume renderer metadata, so colours and unavailable states stay consistent."""
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPainter, QLinearGradient
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+
+from video_analyzer.models import palette
+
+
+class HeatScale(QWidget):
+    def __init__(self, spec, parent=None):
+        super().__init__(parent)
+        self.spec = spec
+        self.setFixedHeight(42)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        width = max(1, self.width()-2)
+        gradient = QLinearGradient(1, 0, width, 0)
+        for i in range(33):
+            value = self.spec.min_value + (self.spec.max_value-self.spec.min_value)*i/32
+            gradient.setColorAt(i/32, QColor(*palette.qp_color(round(value))))
+        painter.fillRect(1, 2, width, 13, gradient)
+        painter.setPen(QColor('#b7cbdc'))
+        painter.drawText(1, 32, f'{self.spec.min_value:g}')
+        painter.drawText(self.rect().adjusted(1, 18, -1, 0), Qt.AlignmentFlag.AlignRight,
+                         f'{self.spec.max_value:g}')
+
+
+class AnalysisLegendPanel(QScrollArea):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWidgetResizable(True)
+        self.content = QWidget()
+        self.content.setObjectName('analysis_legend_content')
+        self._layout = QVBoxLayout(self.content)
+        self.setWidget(self.content)
+        self.clear()
+
+    def clear(self, text='选择分析模式，查看对应颜色、数值范围和数据来源。'):
+        while self._layout.count():
+            item = self._layout.takeAt(0)
+            if item.widget():
+                item.widget().hide()
+                item.widget().deleteLater()
+        label = QLabel(text)
+        label.setWordWrap(True)
+        self._layout.addWidget(label)
+        self._layout.addStretch()
+
+    def set_legends(self, entries, frame_no, source):
+        self.clear(f'解码帧 {frame_no} · 基础块来源 {source}\n颜色与当前叠加层共用定义；空白不表示数值为零。')
+        self._layout.takeAt(self._layout.count()-1)
+        for kind, legend, available, reason, drawable, layer_source in entries:
+            title = QLabel(legend.title_zh)
+            title.setObjectName('legend_title')
+            title.setWordWrap(True)
+            self._layout.addWidget(title)
+            self._layout.addWidget(QLabel(f'本层来源：{layer_source}'))
+            if not available or not drawable:
+                text = reason if not available else '当前帧没有可绘制数据（例如零矢量或帧内块）。'
+                label = QLabel(text)
+                label.setWordWrap(True)
+                self._layout.addWidget(label)
+                continue
+            for entry in legend.entries:
+                row = QWidget()
+                line = QHBoxLayout(row)
+                line.setContentsMargins(0, 1, 0, 1)
+                swatch = QLabel()
+                swatch.setFixedSize(12, 12)
+                swatch.setStyleSheet(f'background: rgb{entry.rgba[:3]}; border-radius: 2px;')
+                label = QLabel(entry.label_zh)
+                label.setWordWrap(True)
+                line.addWidget(swatch)
+                line.addWidget(label, 1)
+                self._layout.addWidget(row)
+            if legend.colormap:
+                self._layout.addWidget(HeatScale(legend.colormap))
+                note = QLabel('色标为显示范围；标题中的“实测”范围来自当前帧可用 QP。')
+                note.setWordWrap(True)
+                self._layout.addWidget(note)
+        self._layout.addStretch()

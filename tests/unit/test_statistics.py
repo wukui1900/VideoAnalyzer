@@ -192,7 +192,7 @@ def test_closed_gop_detection():
         _entry(2, FrameType.I, 100, idr=True, disp=2),
         _entry(3, FrameType.P, 100, disp=3),
     ]
-    assert compute_statistics(_index(entries)).gop_summary.is_closed_gop is True
+    assert compute_statistics(_index(entries)).gop_summary.closed_gop_estimate is True
 
 
 def test_open_gop_detection():
@@ -203,7 +203,7 @@ def test_open_gop_detection():
         _entry(2, FrameType.I, 100, idr=True, disp=3),
         _entry(3, FrameType.B, 100, disp=1),
     ]
-    assert compute_statistics(_index(entries)).gop_summary.is_closed_gop is False
+    assert compute_statistics(_index(entries)).gop_summary.closed_gop_estimate is False
 
 
 def test_closed_gop_none_when_display_order_missing():
@@ -241,7 +241,7 @@ def test_real_stream_statistics(fixture_path):
     assert stats.frame_count == 60
     assert stats.gop_summary.gop_count == 4
     assert stats.gop_summary.gop_lengths == (15, 15, 15, 15)
-    assert stats.gop_summary.is_closed_gop is True
+    assert stats.gop_summary.closed_gop_estimate is True
     assert stats.avg_bitrate_bps is not None
     assert stats.avg_qp is not None
     assert sum(stats.frame_type_counts.values()) == 60

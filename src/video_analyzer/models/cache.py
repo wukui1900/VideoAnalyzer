@@ -90,6 +90,11 @@ class LruCache(Generic[K, V]):
         return self._bytes
 
     @_locked
+    def peek(self, key: K) -> V | None:
+        """只查看缓存，不改变热度和命中统计（用于悬停、诊断等高频读取）。"""
+        return self._data.get(key)
+
+    @_locked
     def get(self, key: K) -> V | None:
         if key in self._data:
             self._data.move_to_end(key)

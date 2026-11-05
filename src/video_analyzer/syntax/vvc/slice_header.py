@@ -151,7 +151,7 @@ def parse_slice_header(
                 "多 slice/tile 的 slice header 尚未解析"
             )
 
-        if nal_type in (7, 8):  # IDR_W_RADL / IDR_N_LP
+        if nal_type in (7, 8, 9, 10):  # IDR / CRA / GDR
             tb.flag("sh_no_output_of_prior_pics_flag")
 
         slice_type = SLICE_TYPE_I
@@ -180,16 +180,32 @@ def parse_slice_header(
                     if tb.flag("sh_alf_cc_cr_enabled_flag"):
                         alf_cc_cr_id = tb.f("sh_alf_cc_cr_aps_id", 3)
 
-        # 帧间切片的参考图像列表与相关字段（RPL 在 SH 中的形式）
+        # RPL is also present for non-IDR intra slices. List-1 selection may
+        # be inferred from list 0; it is not an unconditional second flag.
+        ref_sizes = (0, 0)
+        if nal_type not in (7, 8) or sps.sps_idr_rpl_present_flag:
+            ref_sizes = _parse_slice_rpl(tb, sps, pps)
+
         if slice_type != SLICE_TYPE_I:
-            _parse_slice_rpl(tb, sps)
+            active = [1, 1 if slice_type == SLICE_TYPE_B else 0]
+            used_lists = 2 if slice_type == SLICE_TYPE_B else 1
+            if any(ref_sizes[i] > 1 for i in range(used_lists)):
+                override = tb.flag('sh_num_ref_idx_active_override_flag')
+                for i in range(used_lists):
+                    if override:
+                        if ref_sizes[i] > 1:
+                            active[i] = tb.ue(f'sh_num_ref_idx_active_minus1[{i}]') + 1
+                    else:
+                        active[i] = min(ref_sizes[i], pps.pps_num_ref_idx_default_active_minus1[i] + 1)
             if pps.pps_cabac_init_present_flag:
                 tb.flag("sh_cabac_init_flag")
             if ph.ph_temporal_mvp_enabled_flag:
-                tb.flag("sh_collocated_from_l0_flag")
+                from_l0 = tb.flag("sh_collocated_from_l0_flag") if slice_type == SLICE_TYPE_B else 1
+                if active[0 if from_l0 else 1] > 1:
+                    tb.ue('sh_collocated_ref_idx')
             if (
-                pps.pps_weighted_pred_flag
-                or pps.pps_weighted_bipred_flag
+                (slice_type == SLICE_TYPE_P and pps.pps_weighted_pred_flag)
+                or (slice_type == SLICE_TYPE_B and pps.pps_weighted_bipred_flag)
             ):
                 raise NotImplementedError("SH 中的加权预测表尚未解析")
 
@@ -310,6 +326,8 @@ def _parse_picture_header(tb: TreeBuilder, *, sps, pps, nal_type: int) -> _PhFie
                     tb.ue("ph_log2_diff_max_tt_min_qt_intra_slice_chroma")
         if pps.pps_cu_qp_delta_enabled_flag:
             tb.ue("ph_cu_qp_delta_subdiv_intra_slice")
+        if sps.sps_joint_cbcr_enabled_flag:
+            tb.flag("ph_joint_cbcr_sign_flag")
         return ph
 
     # 帧间部分。override 时先覆盖划分约束，再是 QP 细分深度 ——
@@ -344,23 +362,39 @@ def _parse_picture_header(tb: TreeBuilder, *, sps, pps, nal_type: int) -> _PhFie
     if sps.sps_prof_control_present_in_ph_flag:
         tb.flag("ph_prof_disabled_flag")
 
+    if sps.sps_joint_cbcr_enabled_flag:
+        tb.flag("ph_joint_cbcr_sign_flag")
+
     return ph
 
 
-def _parse_slice_rpl(tb: TreeBuilder, sps) -> None:
+def _parse_slice_rpl(tb: TreeBuilder, sps, pps) -> tuple[int, int]:
     """SH 中的参考图像列表（§7.3.2.7 的 ref_pic_lists 部分）。
 
     解结构以推进位置 —— 参考列表的明细展示属后续版本。
     """
+    if sps.sps_long_term_ref_pics_flag:
+        raise NotImplementedError('SH 长期参考图像列表尚未解析，不能推测其后的 QP')
+    sizes = []
+    previous_flag, previous_index = False, 0
     for i in range(2):
-        # rpl_sps_flag：用 SPS 里预置的列表，还是就地发送
-        if tb.flag(f"rpl_sps_flag[{i}]"):
-            # 用 SPS 的列表；索引字段仅在有多个候选时出现（此处按无处理）
-            continue
-        num_entries = tb.ue("num_ref_entries")
-        for j in range(num_entries):
-            tb.ue(f"abs_delta_poc_st[{j}]")
-            tb.flag(f"strp_entry_sign_flag[{j}]")
+        candidates = sps.ref_pic_list_sizes[i]
+        explicit_selector = i == 0 or pps.pps_rpl1_idx_present_flag
+        from_sps = bool(tb.flag(f'rpl_sps_flag[{i}]')) if candidates and explicit_selector else (
+            previous_flag if candidates else False)
+        index = 0
+        if from_sps:
+            if len(candidates) > 1:
+                index = (tb.f(f'rpl_idx[{i}]', (len(candidates) - 1).bit_length())
+                         if explicit_selector else previous_index)
+            if not 0 <= index < len(candidates):
+                raise ValueError('参考图像列表索引超出 SPS 范围')
+            sizes.append(candidates[index])
+        else:
+            from video_analyzer.syntax.vvc.sps import _skip_ref_pic_list_struct
+            sizes.append(_skip_ref_pic_list_struct(tb))
+        previous_flag, previous_index = from_sps, index
+    return tuple(sizes)
 
 
 def _alf_info_in_ph(pps) -> bool:

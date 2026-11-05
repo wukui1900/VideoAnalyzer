@@ -92,13 +92,17 @@ def _gop_summary(index: StreamIndex) -> GopSummary:
     bounds = idrs + [len(entries)]
     lengths = tuple(bounds[i + 1] - bounds[i] for i in range(len(idrs)))
 
+    estimate = _is_closed_gop(index)
     return GopSummary(
         gop_count=len(lengths),
         gop_lengths=lengths,
         min_gop_length=min(lengths),
         max_gop_length=max(lengths),
         avg_gop_length=sum(lengths) / len(lengths),
-        is_closed_gop=_is_closed_gop(index),
+        is_closed_gop=None,  # Strict conclusion needs an authoritative reference graph.
+        closed_gop_estimate=estimate,
+        closed_gop_assessment="estimated" if estimate is not None else "unknown",
+        closed_gop_basis="display_order_within_idr_intervals" if estimate is not None else None,
         max_consecutive_b=_max_consecutive_b(entries),
     )
 

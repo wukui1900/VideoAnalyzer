@@ -71,14 +71,32 @@ NAL/参数集/slice header     单帧解码          CU 划分/MV/QP/工具标�
 
 四标准的语法层都可用 `ffmpeg -bsf trace_headers` 做正确性比对基准
 （CBS 含 h264/h265/h266/av1 语法模板）。差异全在逐块层：H.264 有现成 side data，
-其余三个引入开源软件——**四条路都已核实到接口级，无需自己打补丁**。
+其余三个引入开源软件。四条路径已核实到接口级；所需构建选项和补丁由各后端构建脚本管理。
+HEVC 块级 QP 需要 internal+QP 后端，VVC 中间阶段需要带只读分析补丁的 VTM。
 
 依据见 [research.md §3–4](specs/001-avc-core-mvp/research.md)，均为源码级核对或本机实测。
 
 ## 明确不做
 
-编码/转码、客观质量指标（PSNR/SSIM/VMAF）、传输流合规校验（TR 101 290）、
-网络流实时抓取、MPEG-2/VP9/AVS3/APV。理由见 [ROADMAP](specs/ROADMAP.md)。
+原路线不包含编码/转码、传输流合规校验（TR 101 290）、网络流实时抓取、SSIM/VMAF、AVS3/APV。
+最新 Intel Video Pro Analyzer 对标要求扩展了原范围：已加入参考 YUV 的分量 PSNR/样本差分；
+VP9、MPEG-2、双码流和解码内部阶段检查已纳入差距清单，尚未完成，不能据此宣称支持。
+详见 [Intel 功能和界面对照](docs/intel-vpa-feature-matrix.md)。
+
+## 参考 YUV 与显示检查
+
+Widgets 工具栏支持 YUV/Y/U/V、Rec.601/709/2020、直接 RGB/BGR 映射、画面/标注开关和原始采样表。
+“参考 YUV 比较”面板支持固定格式 planar/NV12、顺序/帧偏移、PSNR、分量差分和首个差异查找。
+参考文件格式、裁剪、位深和时间对齐必须匹配；不支持的格式会报错，不填充假样本。
+
+```shell
+va picture input.mp4 --frame 0 --component Y --out frame-y.png
+va compare input.mp4 --reference reference.yuv --order display --frame 0 --json
+va compare input.mp4 --reference reference.yuv --first-difference --json
+```
+
+已接入六份 ITU/JVET 官方原生 VVC `.bit` 素材并验证 113 帧重建哈希、语法和逐块链路；
+下载、VTM 构建、支持范围和 IBC 限制见 [原生 VVC 素材指南](docs/vvc-native-samples.md)。
 
 ---
 
@@ -114,3 +132,21 @@ Qt Quick 原型：`python -m video_analyzer.gui.quick.app path/to/stream.mp4`。
 尚未迁移完整语法树、统计和导出界面；Windows GPU 和安装包验收前不替换默认入口。
 
 HEVC 能显示画面但没有叠加/块详情时，按 [Windows HEVC 后端指南](docs/windows-hevc-blocks.md) 检查 libde265 internal+QP；普通 FFmpeg/PyAV 安装不能替代该后端。
+
+
+当前重点完成公共工作流和 VVC 解码阶段：工作区保存/恢复（`.vawork`）、最近文件、F11 专注查看、
+像素网格/数值、Shift 区域统计、原始字节分页，以及统一分析模式。
+带只读采集补丁的 VTM 可显示真实预测、带符号残差、重建、逆 LMCS、去块、SAO、ALF 阶段；
+阶段数据必须通过完整覆盖、预测重建关系及最终像素核对。详细限制见
+[工作台说明](docs/workbench-modernization.md#公共工作流与-vvc-解码阶段)。
+
+顶部 Filmstrip 现在支持真实画面预览、按需可见帧生成及独立缓存。
+工具栏“任务布局”可切换浏览、块分析、解码阶段；分析模式配有真实图例、各层来源和 QP 色标。
+
+P0 首批优化已接入：显示序播放/导航、GOP 估计标记、真实阶段后端探测、画布常驻控制、固定像素与采样放大。流分析 JSON 更新为 1.1；兼容性、基线与已知边界见 [P0 实施记录](docs/p0-implementation.md)。
+
+阶段性能优化已接入：新版 VTM 在目标帧完整完成后停止；阶段平面有内存和有界磁盘缓存，返回已分析帧、重新打开文件时可复用。缓存命中仍核对最终像素，旧后端保留完整流采集路径。配置和验证见 [阶段停止与持久缓存](docs/p1-stage-cache.md)。
+
+阶段导航新增同坐标三视图：预测/有符号残差/重建算式，以及逆 LMCS、去块、SAO、ALF 的相邻阶段差分。缩放、固定像素、局部采样与 ROI 联动；播放时暂停阶段采集。入口为画布“详情”或 `Ctrl+Shift+D`，见 [阶段对照说明](docs/p1-stage-comparison.md)。
+
+当前帧语法可用 `Ctrl+F` 搜索、`F3`/`Shift+F3` 切换匹配，联动精确树节点与 ES 字节。搜索限定关联 AU 的已解析字段，推导值和不完整结果有明确标记，见 [语法搜索说明](docs/p1-syntax-search.md)。

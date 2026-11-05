@@ -109,6 +109,7 @@ def test_es_export_via_gui(loaded, qtbot, tmp_path, monkeypatch):
         QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), "")
     )
     loaded._export_es()
+    qtbot.waitUntil(lambda: not loaded.runner.busy, timeout=10000)
     assert out.exists()
     assert out.read_bytes() == loaded.session.es.read_bytes()
 

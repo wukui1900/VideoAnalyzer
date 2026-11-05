@@ -224,3 +224,10 @@ def test_overlay_carries_frame_number_and_opacity(kind):
     assert ov.frame_decode_order == 0
     assert ov.opacity == pytest.approx(0.35)
     assert ov.kind is kind
+
+
+def test_native_cu_legend_does_not_report_legacy_16x16_bucket_as_actual_size():
+    blocks = _blocks(BlockInfo(x=0, y=0, width=32, height=32, mb_type=MbType.INTRA_16X16))
+    overlay = build_overlay(OverlayKind.MB_TYPE, blocks)
+    assert overlay.legend.entries[0].label_zh == '帧内'
+    assert overlay.primitives[0].width == 32

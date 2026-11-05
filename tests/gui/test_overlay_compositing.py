@@ -54,3 +54,29 @@ def test_unsupported_layer_explains_failure_and_keeps_valid_layers(qapp):
         [OverlayKind.MB_PARTITION, OverlayKind.GEO_PARTITION], False, 0.6)
     assert image is not None
     assert '不提供几何划分' in note
+
+
+def test_cached_arrow_pens_preserve_overlapping_alpha_and_style(qapp):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage, QPainter
+    from video_analyzer.gui.views.overlay_layer import _draw_arrow
+    from video_analyzer.models.blocks import Arrow
+
+    arrows = (
+        Arrow(x0=2, y0=2, x1=18, y1=17, rgba=(255, 80, 40, 160)),
+        Arrow(x0=18, y0=2, x1=2, y1=17, rgba=(30, 120, 255, 128)),
+        Arrow(x0=2, y0=2, x1=18, y1=17, rgba=(255, 80, 40, 160)),
+    )
+    overlays = [BlockOverlay(kind=OverlayKind.MOTION_VECTOR, frame_decode_order=0,
+                            opacity=opacity, legend=OverlayLegend(title_zh='MV'), primitives=arrows)
+                for opacity in (0.3, 0.8)]
+    actual = render_overlays(overlays, 24, 24)
+    reference = QImage(24, 24, QImage.Format.Format_ARGB32_Premultiplied)
+    reference.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(reference)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    for overlay in overlays:
+        for arrow in arrows:
+            _draw_arrow(painter, arrow, overlay.opacity)
+    painter.end()
+    assert actual == reference
