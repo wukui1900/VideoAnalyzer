@@ -5,8 +5,10 @@
 改进覆盖默认 Widgets（`python analyze.py <stream>`）与 Qt Quick 原型的核心块分析工作流。
 参考 [Intel Video Pro Analyzer 指南入口](https://www.intel.com/content/www/us/en/content-details/671486/intel-video-pro-analyzer-user-guide.html)
 及仓库已有的 [带页码功能矩阵](intel-vpa-feature-matrix.md)，主要对应 p18、24、46–50、111–119。
-2026-11-09 本环境访问 Intel 网页和 PDF 均在代理 CONNECT 阶段返回 403，
-未重新读取原文或宣称逐像素复刻 Intel。以下行为以本仓库代码和实际运行验证为准。
+首轮受限网络访问 Intel 网页和 PDF 时曾在代理 CONNECT 阶段返回 403。
+2026-11-09 新发布环境中已重新从原站成功下载并读取 [原始 PDF](references/intel-video-pro-analyzer-user-guide-2.3.0.pdf)，
+来源和校验见 [参考记录](references/README.md)，进一步核对及后续安排见 [完善计划](intel-vpa-gap-plan.md)。
+以下行为以本仓库代码和实际运行验证为准，不表示逐像素复刻 Intel。
 
 ## 已完成
 

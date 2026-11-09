@@ -159,3 +159,6 @@ P0 首批优化已接入：显示序播放/导航、GOP 估计标记、真实阶
 
 Qt Quick 原型现已共用细边界、缩放 QP 数字、邻域/选块小图与详情字段，并共享块提取及图层缓存。
 两种界面均支持数字密度和选块放大；CSV 使用对应编码的量化范围，AV1 标为 QIndex。
+
+已从 Intel 原站归档 [Video Pro Analyzer User Guide 2.3.0](docs/references/intel-video-pro-analyzer-user-guide-2.3.0.pdf)。
+按原文页码核对后的缺项、界面目标、数据依赖、实施批次与验收条件见 [界面与功能完善计划](docs/intel-vpa-gap-plan.md)。
