@@ -9,14 +9,16 @@ UHD 一帧 8160 个宏块，建那么多 item 不可行（plan 风险表）。
 
 from __future__ import annotations
 
-from PySide6.QtCore import QLineF, QPointF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QTransform
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QTransform, QFont
 
 from video_analyzer.models.blocks import (
     Arrow,
     BlockOverlay,
     BorderPath,
     ControlPoints,
+    Dot,
+    ReferenceLabel,
     FilledPolygon,
     FilledRect,
     LineSegment,
@@ -135,8 +137,29 @@ def _draw_vector(painter: QPainter, prim, opacity: float, *, arrow_pens=None) ->
     elif isinstance(prim, LineSegment):
         pen = QPen(_qcolor(prim.rgba, opacity))
         pen.setWidthF(prim.line_width)
+        pen.setStyle({'solid': Qt.PenStyle.SolidLine, 'dash': Qt.PenStyle.DashLine, 'dot': Qt.PenStyle.DotLine}[prim.style])
         painter.setPen(pen)
         painter.drawLine(QLineF(prim.x0, prim.y0, prim.x1, prim.y1))
+    elif isinstance(prim, Dot):
+        painter.save()
+        box = QRectF(prim.x-prim.radius, prim.y-prim.radius, prim.radius*2, prim.radius*2)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_qcolor(prim.rgba, opacity))
+        if prim.secondary_rgba is None:
+            painter.drawEllipse(box)
+        else:
+            painter.drawPie(box, 90*16, 180*16)
+            painter.setBrush(_qcolor(prim.secondary_rgba, opacity))
+            painter.drawPie(box, -90*16, 180*16)
+        painter.restore()
+    elif isinstance(prim, ReferenceLabel):
+        from video_analyzer.gui.views.reference_labels import draw_reference_pair
+        painter.save()
+        font = QFont('Sans Serif')
+        font.setPixelSize(7)
+        painter.setFont(font)
+        draw_reference_pair(painter, QRectF(prim.x, prim.y, prim.width, prim.height), prim.l0, prim.l1, opacity)
+        painter.restore()
     elif isinstance(prim, FilledPolygon):
         color = _qcolor(prim.rgba, opacity)
         painter.setBrush(color)

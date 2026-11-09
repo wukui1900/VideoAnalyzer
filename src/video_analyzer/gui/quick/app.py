@@ -70,6 +70,7 @@ class QuickBridge(QObject):
         self._chroma = False
         self._opacity = 0.6
         self._detail = ''
+        self._layer_legend = ''
         self._selected = []
         self._width, self._height = 0, 0
         self.annotations = BlockAnnotations()
@@ -96,6 +97,7 @@ class QuickBridge(QObject):
     detail = Property(str, lambda self: self._detail, notify=changed)
     selected = Property('QVariantList', lambda self: self._selected, notify=selectionChanged)
     detailSource = Property(str, lambda self: f'image://frames/detail?{self._detail_version}' if not self.images.get('detail').isNull() else '', notify=selectionChanged)
+    layerLegend = Property(str, lambda self: self._layer_legend, notify=overlayChanged)
     quantizerSummary = Property(str, lambda self: self._quantizer_summary, notify=overlayChanged)
 
     def _quantizer_config(self):
@@ -153,6 +155,7 @@ class QuickBridge(QObject):
             self.annotationsChanged.emit()
 
     def _clear_annotations(self):
+        self._layer_legend = ''
         self._quantizer_summary = 'QP / QIndex：图层未就绪'
         self._quantizer_spec = None
         self.quantizerChanged.emit()
@@ -342,12 +345,19 @@ class QuickBridge(QObject):
             self.images.put('overlay', image)
             self._quantizer_summary = 'QP / QIndex：无当前色标'
             entries = value[4] if len(value) > 4 else ()
+            from video_analyzer.core.overlay_builder import empty_overlay_reason
+            descriptions = []
             for kind, legend, available, reason, drawable, source in entries:
+                if kind in (OverlayKind.REFERENCE_INDEX, OverlayKind.SIMPLE_MOTION):
+                    descriptions.append(f'{legend.title_zh} · 来源 {source}')
+                    descriptions.append('；'.join(e.label_zh for e in legend.entries) if available and drawable
+                                        else reason if not available else empty_overlay_reason(kind))
                 if legend.colormap is not None and available and drawable:
                     spec = self._quantizer_spec = legend.colormap
                     unit = 'QIndex' if self.session.track.codec == 'av1' else 'QP'
                     preset = {'heat': '蓝→绿→红', 'sequential': '低暗→高亮', 'custom': '自定义渐变'}[spec.ramp_name]
                     self._quantizer_summary = f'{unit} {spec.min_value:g}–{spec.max_value:g} · {preset}' + (' · 固定' if self._quantizer_style.locked else ' · 自动')
+            self._layer_legend = '\n'.join(descriptions)
             self.quantizerChanged.emit()
             self.annotations = value[5] if len(value) > 5 else BlockAnnotations()
             self._overlay_version += 1

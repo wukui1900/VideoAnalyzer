@@ -166,6 +166,8 @@ class OverlayKind(str, Enum):
     MB_TYPE = "mb_type"
     MB_PARTITION = "mb_partition"
     MOTION_VECTOR = "motion_vector"
+    SIMPLE_MOTION = "simple_motion"
+    REFERENCE_INDEX = "reference_index"
     QP_HEATMAP = "qp_heatmap"
     SLICE_BOUNDARY = "slice_boundary"
     GEO_PARTITION = "geo_partition"

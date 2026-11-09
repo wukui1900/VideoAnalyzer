@@ -2,7 +2,7 @@
 
 两个前瞻性设计（理由见 data-model.md）：
 
-1. ``OverlayPrimitive`` 定义**六个**变体，v0.1 只用前三个。
+1. ``OverlayPrimitive`` 包含填色、线、箭头、点及引用标注等变体。
    后三个（线段/多边形/仿射控制点）为 VVC 的 GPM 与 Affine 预留 ——
    VTMBMS 的八种统计类型已证明这五类图元都会用到。
 2. ``BlockInfo.extra`` 容纳工具特有的动态统计项。
@@ -382,6 +382,30 @@ class LineSegment(BaseModel):
     y1: float
     rgba: Rgba
     line_width: float = 1.0
+    style: Literal["solid", "dash", "dot"] = "solid"
+
+
+class Dot(BaseModel):
+    """Mode/short-vector marker; optional right half distinguishes bidirectional motion."""
+    model_config = {"frozen": True}
+    shape: Literal["dot"] = "dot"
+    x: float
+    y: float
+    radius: float = Field(default=2.0, gt=0)
+    rgba: Rgba
+    secondary_rgba: Rgba | None = None
+
+
+class ReferenceLabel(BaseModel):
+    """Actual indices for one rectangular MV partition; None never means index zero."""
+    model_config = {"frozen": True}
+    shape: Literal["reference_label"] = "reference_label"
+    x: int
+    y: int
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    l0: int | None = Field(default=None, ge=0)
+    l1: int | None = Field(default=None, ge=0)
 
 
 class FilledPolygon(BaseModel):
@@ -417,6 +441,8 @@ OverlayPrimitive = Union[
     LineSegment,
     FilledPolygon,
     ControlPoints,
+    Dot,
+    ReferenceLabel,
 ]
 
 

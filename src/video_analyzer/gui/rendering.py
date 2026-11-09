@@ -31,7 +31,7 @@ def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, include_le
             f"{labels.MSG['blocks_unavailable']}：{base.unavailable_reason_zh}",
             base,
         )
-    from video_analyzer.core.overlay_builder import build_overlay
+    from video_analyzer.core.overlay_builder import build_overlay, empty_overlay_reason
 
     overlays = []
     layer_sources = []
@@ -43,14 +43,14 @@ def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, include_le
         if not chroma and k in (OverlayKind.GEO_PARTITION, OverlayKind.AFFINE_CONTROL):
             got = session.blocks_for_overlay(frame_no, k, cancel=cancel)
             blocks = got
-        overlay = build_overlay(k, blocks, opacity=opacity, quantizer_style=quantizer_style)
+        overlay = build_overlay(k, blocks, opacity=opacity, quantizer_style=quantizer_style, cancel=cancel)
         overlays.append(overlay)
         layer_sources.append(blocks.source.value)
         title = palette.OVERLAY_LABELS[k]
         if not overlay.ok:
             notes.append(f'{title}：{overlay.unavailable_reason_zh}')
         elif not overlay.primitives:
-            notes.append(f'{title}：当前帧未导出可绘制数据（可能为零矢量或帧内块）')
+            notes.append(f'{title}：{empty_overlay_reason(k)}')
     if chroma and not len(base.blocks):
         notes = ['当前帧没有独立色度块数据；可切回亮度树查看共享划分']
     entry = session.require_index().entry(frame_no)
@@ -62,10 +62,20 @@ def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, include_le
         paths = tuple(path for overlay in overlays if overlay.kind == OverlayKind.MB_PARTITION
                       for path in partition_paths(overlay, cancel=cancel))
         cells = qp_cells(base) if OverlayKind.QP_HEATMAP in kinds and opacity > 0 else None
-        annotations = BlockAnnotations(paths, cells)
-        raster = [overlay for overlay in overlays if overlay.kind != OverlayKind.MB_PARTITION]
+        import numpy as np
+        references = [(p.x, p.y, p.width, p.height,
+                       p.l0 if p.l0 is not None else -1, p.l1 if p.l1 is not None else -1)
+                      for overlay in overlays if overlay.kind == OverlayKind.REFERENCE_INDEX
+                      for p in overlay.primitives]
+        reference_cells = np.asarray(references, dtype=np.int64).reshape(-1, 6) if references else None
+        if reference_cells is not None and cells is not None and len(cells):
+            cells = None
+            notes.append('QP 与引用数字同时启用时优先显示引用索引；QP 填色保留')
+        annotations = BlockAnnotations(paths, cells, reference_cells, opacity)
+        raster = [overlay for overlay in overlays if overlay.kind not in
+                  (OverlayKind.MB_PARTITION, OverlayKind.REFERENCE_INDEX)]
     image = render_overlays(raster, width or 0, height or 0, cancel=cancel)
-    if image is None and annotations is not None and annotations.paths and width and height:
+    if image is None and annotations is not None and (annotations.paths or annotations.references is not None) and width and height:
         # Keep the raster canvas geometry for a pure vector layer; lines live in
         # one cosmetic graphics item and never scale with the source pixels.
         from PySide6.QtCore import Qt

@@ -74,7 +74,7 @@ class CanvasControlsMixin:
         menu.addAction('放大原始采样表', self.samples_panel.open_large_view)
         menu.addAction('放大固定选块', self._zoom_selected_block)
         menu.addAction('QP / QIndex 色标与范围…', self._edit_quantizer_style)
-        density_menu = menu.addMenu('QP 数字密度')
+        density_menu = menu.addMenu('数值标注密度（QP / 引用）')
         self._annotation_group = QActionGroup(self)
         self.annotation_actions = {}
         for budget, text in ((0, '关闭数字'), (200, '稀疏'), (800, '标准'), (1600, '密集')):

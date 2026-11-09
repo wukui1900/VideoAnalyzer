@@ -15,7 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
-from video_analyzer.models.blocks import Arrow, BlockOverlay, BorderPath, FilledRect
+from video_analyzer.models.blocks import Arrow, BlockOverlay, BorderPath, FilledRect, LineSegment, Dot, ReferenceLabel
+from video_analyzer.models import palette
 from video_analyzer.models.frame import DecodedFrame
 
 
@@ -49,6 +50,13 @@ def compose(
                     rgb, prim.x0, prim.y0, prim.x1, prim.y1,
                     prim.rgba, overlay.opacity, w, h,
                 )
+            elif isinstance(prim, LineSegment):
+                _draw_line(rgb, prim.x0, prim.y0, prim.x1, prim.y1, prim.rgba,
+                           overlay.opacity, w, h, style=prim.style)
+            elif isinstance(prim, Dot):
+                _draw_dot(rgb, prim, overlay.opacity, w, h)
+            elif isinstance(prim, ReferenceLabel):
+                _draw_reference(rgb, prim, overlay.opacity, w, h)
             elif isinstance(prim, BorderPath):
                 pts = prim.points
                 for i in range(len(pts) - 1):
@@ -76,7 +84,7 @@ def _blend_rect(rgb, rect: FilledRect, opacity: float, w: int, h: int) -> None:
     ).astype(np.uint8)
 
 
-def _draw_line(rgb, x0, y0, x1, y1, rgba, opacity, w, h) -> None:
+def _draw_line(rgb, x0, y0, x1, y1, rgba, opacity, w, h, *, style="solid") -> None:
     """画线（简易 DDA）。CLI 导出用，不追求抗锯齿。"""
     r, g, b, a = rgba
     alpha = (a / 255.0) * opacity
@@ -86,12 +94,66 @@ def _draw_line(rgb, x0, y0, x1, y1, rgba, opacity, w, h) -> None:
     xs = np.linspace(x0, x1, steps).astype(np.int32)
     ys = np.linspace(y0, y1, steps).astype(np.int32)
     valid = (xs >= 0) & (xs < w) & (ys >= 0) & (ys < h)
+    if style == 'dash':
+        valid &= np.arange(steps) % 6 < 4
+    elif style == 'dot':
+        valid &= np.arange(steps) % 3 == 0
     xs, ys = xs[valid], ys[valid]
     if not len(xs):
         return
     src = np.array([r, g, b], dtype=np.float32)
     old = rgb[ys, xs].astype(np.float32)
     rgb[ys, xs] = np.clip(src * alpha + old * (1 - alpha), 0, 255).astype(np.uint8)
+
+
+def _draw_dot(rgb, dot, opacity, w, h):
+    import math
+    x0, x1 = max(0, math.floor(dot.x-dot.radius)), min(w, math.ceil(dot.x+dot.radius)+1)
+    y0, y1 = max(0, math.floor(dot.y-dot.radius)), min(h, math.ceil(dot.y+dot.radius)+1)
+    if x1 <= x0 or y1 <= y0:
+        return
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    mask = (xx-dot.x)**2 + (yy-dot.y)**2 <= dot.radius**2
+    region = rgb[y0:y1, x0:x1]
+    for color, half in ((dot.rgba, xx <= dot.x if dot.secondary_rgba else mask),
+                        (dot.secondary_rgba, xx > dot.x)):
+        if color is None:
+            continue
+        selected = mask & half
+        alpha = color[3] / 255 * opacity
+        region[selected] = np.clip(np.array(color[:3])*alpha + region[selected]*(1-alpha), 0, 255).astype(np.uint8)
+
+
+# Tiny native-pixel glyphs keep PNG exports independent of Qt/font availability.
+_GLYPHS = dict(zip('0123456789-/', (
+    ('111','101','101','101','111'), ('010','110','010','010','111'),
+    ('111','001','111','100','111'), ('111','001','111','001','111'),
+    ('101','101','111','001','001'), ('111','100','111','001','111'),
+    ('111','100','111','101','111'), ('111','001','010','010','010'),
+    ('111','101','111','101','111'), ('111','101','111','001','111'),
+    ('000','000','111','000','000'), ('001','001','010','100','100'))))
+
+
+def _draw_reference(rgb, label, opacity, w, h):
+    tokens = ((str(label.l0) if label.l0 is not None else '-', palette.REF_L0_COLOR),
+              ('/', (255,255,255,255)),
+              (str(label.l1) if label.l1 is not None else '-', palette.REF_L1_COLOR))
+    width = sum(len(text) for text, _ in tokens)*4-1
+    if label.width < width+2 or label.height < 7:
+        return
+    x = label.x + (label.width-width)//2
+    y = label.y + (label.height-5)//2
+    _blend_rect(rgb, FilledRect(x=x-1, y=y-1, width=width+2, height=7,
+                               rgba=(12,18,26,195)), opacity, w, h)
+    for text, color in tokens:
+        for char in text:
+            for row, bits in enumerate(_GLYPHS[char]):
+                for col, bit in enumerate(bits):
+                    px, py = x+col, y+row
+                    if bit == '1' and 0 <= px < w and 0 <= py < h:
+                        alpha = color[3]/255*opacity
+                        rgb[py,px] = np.clip(np.array(color[:3])*alpha + rgb[py,px]*(1-alpha), 0, 255).astype(np.uint8)
+            x += 4
 
 
 def write_png(rgb: np.ndarray, out_path: Path, *, metadata=None) -> Path:
@@ -154,7 +216,7 @@ def export_session_frame_png(session, frame_no, out_path, *, kinds=(),
             cancel.raise_if_cancelled()
         blocks = (session.chroma_blocks(frame_no, cancel=cancel) if chroma else
                   session.blocks_for_overlay(frame_no, kind, cancel=cancel))
-        overlay = build_overlay(kind, blocks, opacity=opacity, quantizer_style=quantizer_style)
+        overlay = build_overlay(kind, blocks, opacity=opacity, quantizer_style=quantizer_style, cancel=cancel)
         if not overlay.ok:
             raise ValueError(f"所选叠加层不可用：{overlay.unavailable_reason_zh}")
         overlays.append(overlay)

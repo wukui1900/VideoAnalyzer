@@ -163,6 +163,8 @@ class WorkbenchMixin:
                            ('块划分', OverlayKind.MB_PARTITION.value),
                            ('QP 分布', OverlayKind.QP_HEATMAP.value),
                            ('运动矢量', OverlayKind.MOTION_VECTOR.value),
+                           ('简化运动', OverlayKind.SIMPLE_MOTION.value),
+                           ('引用索引 L0 / L1', OverlayKind.REFERENCE_INDEX.value),
                            ('Slice 边界', OverlayKind.SLICE_BOUNDARY.value), ('自定义图层', 'custom')]:
             self.analysis_control.addItem(label, key)
         self.analysis_control.currentIndexChanged.connect(self._analysis_mode_changed)

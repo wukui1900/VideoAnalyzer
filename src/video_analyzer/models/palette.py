@@ -74,6 +74,13 @@ MV_L1_COLOR: Rgba = (0, 0, 255, 255)
 MV_SCALE_FACTOR = 4
 """H.264 的 MV 精度为 1/4 像素 → YUView CSV 的 scaleFactor。"""
 
+# Intel VPA reference indices and Simple Motion use different list colours.
+REF_L0_COLOR: Rgba = (255, 160, 40, 255)
+REF_L1_COLOR: Rgba = (190, 100, 255, 255)
+SIMPLE_L0_COLOR: Rgba = REF_L1_COLOR
+SIMPLE_L1_COLOR: Rgba = REF_L0_COLOR
+INTRA_DOT_COLOR: Rgba = (60, 220, 100, 255)
+
 # ------------------------------------------------------------ 其它叠加层
 
 SLICE_BOUNDARY_COLORS: tuple[Rgba, ...] = (
@@ -103,6 +110,8 @@ OVERLAY_LABELS: dict[OverlayKind, str] = {
     OverlayKind.MB_TYPE: "块类型",
     OverlayKind.MB_PARTITION: "宏块划分",
     OverlayKind.MOTION_VECTOR: "运动矢量",
+    OverlayKind.SIMPLE_MOTION: "简化运动（Simple Motion）",
+    OverlayKind.REFERENCE_INDEX: "引用索引（L0 / L1）",
     OverlayKind.QP_HEATMAP: "QP 热力图",
     OverlayKind.SLICE_BOUNDARY: "切片边界",
     OverlayKind.GEO_PARTITION: "几何划分（GPM）",

@@ -1,4 +1,4 @@
-"""One canvas item for cosmetic partition lines and readable, zoom-aware QP values."""
+"""One canvas item for cosmetic partition lines and readable, zoom-aware QP/reference values."""
 from dataclasses import dataclass
 
 import numpy as np
@@ -13,10 +13,12 @@ from video_analyzer.models.block_array import NULL_INT
 class BlockAnnotations:
     paths: tuple = ()
     qp: np.ndarray | None = None
+    references: np.ndarray | None = None
+    reference_opacity: float = .6
 
     @property
     def nbytes(self):
-        return sum(path.elementCount() * 24 for _, path in self.paths) + (0 if self.qp is None else self.qp.nbytes)
+        return sum(path.elementCount() * 24 for _, path in self.paths) + sum(0 if cells is None else cells.nbytes for cells in (self.qp, self.references))
 
 
 def partition_paths(overlay, *, cancel=None):
@@ -68,9 +70,13 @@ LABEL_BUDGETS = (0, 200, 800, 1600)
 def visible_qp_cells(annotations, exposed, scale, *, min_width=22, min_height=16, budget=800):
     """Cull before labelling and distribute a bounded sample across the viewport."""
     cells = annotations.qp
+    return visible_cells(cells, exposed, scale, min_width=min_width, min_height=min_height, budget=budget)
+
+
+def visible_cells(cells, exposed, scale, *, min_width, min_height, budget):
     if cells is None or not len(cells) or scale <= 0 or budget == 0:
         return ()
-    x, y, width, height, _ = cells.T
+    x, y, width, height = cells[:, :4].T
     mask = ((x < exposed.right()) & (x + width > exposed.left()) &
             (y < exposed.bottom()) & (y + height > exposed.top()) &
             (width * scale >= min_width) & (height * scale >= min_height))
@@ -110,6 +116,14 @@ def paint_block_annotations(painter, annotations, exposed, *, label_budget=800):
         painter.fillRect(label, QColor(12, 18, 26, 195))
         painter.setPen(QColor('#ffffff'))
         painter.drawText(label, Qt.AlignmentFlag.AlignCenter, text)
+    from video_analyzer.gui.views.reference_labels import draw_reference_pair
+    references = visible_cells(annotations.references, exposed, scale,
+        min_width=metrics.horizontalAdvance('0 / 0')+6,
+        min_height=metrics.height()+2, budget=label_budget)
+    for x, y, width, height, l0, l1 in references:
+        box = transform.mapRect(QRectF(int(x), int(y), int(width), int(height)))
+        draw_reference_pair(painter, box, int(l0) if l0 >= 0 else None,
+                            int(l1) if l1 >= 0 else None, annotations.reference_opacity)
     painter.restore()
 
 

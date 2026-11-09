@@ -22,6 +22,8 @@ from video_analyzer.models.blocks import (
     BorderPath,
     ColorMapSpec,
     ControlPoints,
+    Dot,
+    ReferenceLabel,
     FilledPolygon,
     FilledRect,
     LegendEntry,
@@ -68,8 +70,16 @@ def _columns(blocks: BlockInfoSet, *names: str):
     return zip(*cols)
 
 
+def empty_overlay_reason(kind):
+    if kind == OverlayKind.REFERENCE_INDEX:
+        return '当前帧无可用引用索引（可能为全帧内或后端未导出）；不从 POC 推测索引'
+    if kind == OverlayKind.SIMPLE_MOTION:
+        return '当前帧未导出可绘制的帧内类型或 MV；缺失 MV 不按零矢量显示'
+    return '当前帧没有可绘制数据（例如零矢量或帧内块）'
+
+
 def build_overlay(
-    kind: OverlayKind, blocks: BlockInfoSet, *, opacity: float = 0.6, quantizer_style=None
+    kind: OverlayKind, blocks: BlockInfoSet, *, opacity: float = 0.6, quantizer_style=None, cancel=None
 ) -> BlockOverlay:
     """构造指定类型的叠加层。
 
@@ -91,13 +101,19 @@ def build_overlay(
         OverlayKind.MB_TYPE: _build_mb_type,
         OverlayKind.QP_HEATMAP: _build_qp_heatmap,
         OverlayKind.MOTION_VECTOR: _build_motion_vectors,
+        OverlayKind.SIMPLE_MOTION: _build_simple_motion,
+        OverlayKind.REFERENCE_INDEX: _build_reference_indices,
         OverlayKind.MB_PARTITION: _build_partitions,
         OverlayKind.SLICE_BOUNDARY: _build_slice_boundary,
         OverlayKind.GEO_PARTITION: _build_geo_partition,
         OverlayKind.AFFINE_CONTROL: _build_affine_control,
     }[kind]
-    primitives, legend = (builder(blocks, quantizer_style) if kind == OverlayKind.QP_HEATMAP
-                          else builder(blocks))
+    if kind == OverlayKind.QP_HEATMAP:
+        primitives, legend = builder(blocks, quantizer_style)
+    elif kind in (OverlayKind.REFERENCE_INDEX, OverlayKind.SIMPLE_MOTION):
+        primitives, legend = builder(blocks, cancel=cancel)
+    else:
+        primitives, legend = builder(blocks)
 
     return BlockOverlay(
         kind=kind,
@@ -205,6 +221,73 @@ def _build_motion_vectors(blocks: BlockInfoSet):
         entries=tuple(entries),
     )
     return prims, legend
+
+
+def _build_reference_indices(blocks, *, cancel=None):
+    groups = {}
+    for number, block in enumerate(blocks.blocks):
+        if cancel is not None and number % 128 == 0:
+            cancel.raise_if_cancelled()
+        if block.mb_type.is_intra:
+            continue
+        for mv in block.motion_vectors:
+            values = groups.setdefault((mv.part_x, mv.part_y, mv.part_w, mv.part_h), [set(), set()])
+            values[mv.list_idx].add(mv.ref_idx if mv.ref_idx is not None and mv.ref_idx >= 0 else None)
+    primitives = []
+    missing = conflicts = 0
+    for number, ((x, y, width, height), lists) in enumerate(groups.items()):
+        if cancel is not None and number % 256 == 0:
+            cancel.raise_if_cancelled()
+        indices = [next(iter(values)) if len(values) == 1 else None for values in lists]
+        conflicts += sum(len(values) > 1 for values in lists)
+        missing += all(value is None for value in indices)
+        if any(value is not None for value in indices):
+            primitives.append(ReferenceLabel(x=x, y=y, width=width, height=height,
+                                             l0=indices[0], l1=indices[1]))
+    title = palette.OVERLAY_LABELS[OverlayKind.REFERENCE_INDEX] + ' · 单列表缺失显示 —；双列表均缺失留空'
+    if missing or conflicts:
+        title += f' · 无可用索引分区 {missing} / 冲突列表 {conflicts}'
+    return primitives, OverlayLegend(title_zh=title, entries=(
+        LegendEntry(label_zh='L0（橙）', rgba=palette.REF_L0_COLOR),
+        LegendEntry(label_zh='L1（紫）', rgba=palette.REF_L1_COLOR)))
+
+
+def _build_simple_motion(blocks, *, cancel=None):
+    primitives = []
+    unknown = missing = 0
+    for number, block in enumerate(blocks.blocks):
+        if cancel is not None and number % 128 == 0:
+            cancel.raise_if_cancelled()
+        if block.mb_type.is_intra:
+            primitives.append(Dot(x=block.x+block.width/2, y=block.y+block.height/2,
+                                  rgba=palette.INTRA_DOT_COLOR))
+            continue
+        if not block.motion_vectors:
+            missing += 1
+        short = {}
+        for mv in block.motion_vectors:
+            color = palette.SIMPLE_L0_COLOR if mv.list_idx == 0 else palette.SIMPLE_L1_COLOR
+            known = mv.ref_idx is not None and mv.ref_idx >= 0
+            unknown += not known
+            x, y = mv.center
+            dx, dy = mv.pixel_dx, mv.pixel_dy
+            if (dx*dx + dy*dy) ** .5 < MV_MIN_PIXELS:
+                short.setdefault((x, y), set()).add(mv.list_idx)
+            else:
+                primitives.append(LineSegment(x0=x, y0=y, x1=x+dx, y1=y+dy,
+                    rgba=color, style='dot' if not known else 'dash' if mv.ref_idx > 0 else 'solid'))
+        for (x, y), lists in short.items():
+            primitives.append(Dot(x=x, y=y,
+                rgba=palette.SIMPLE_L0_COLOR if 0 in lists else palette.SIMPLE_L1_COLOR,
+                secondary_rgba=palette.SIMPLE_L1_COLOR if len(lists) == 2 else None))
+    title = palette.OVERLAY_LABELS[OverlayKind.SIMPLE_MOTION]
+    if unknown or missing:
+        title += f' · 未导出引用索引 MV {unknown} / 未导出 MV 块 {missing}'
+    return primitives, OverlayLegend(title_zh=title, entries=(
+        LegendEntry(label_zh='帧内：绿色点', rgba=palette.INTRA_DOT_COLOR),
+        LegendEntry(label_zh='L0：紫线 / 点', rgba=palette.SIMPLE_L0_COLOR),
+        LegendEntry(label_zh='L1：橙线 / 点；双向短矢量：左右双色点', rgba=palette.SIMPLE_L1_COLOR),
+        LegendEntry(label_zh='线型：实线 ref_idx=0；虚线 ref_idx>0；点线 索引未导出（短/零矢量点不编码索引）', rgba=palette.SIMPLE_L1_COLOR)))
 
 
 # --------------------------------------------- VVC 新图元（v0.4 P7）

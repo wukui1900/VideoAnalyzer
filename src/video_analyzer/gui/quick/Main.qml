@@ -95,7 +95,8 @@ ApplicationWindow {
             Label { text: "图层（勾选顺序决定组合顺序）" }
             Repeater {
                 model: [ { key: "mb_partition", label: "块划分" }, { key: "qp_heatmap", label: "QP" },
-                         { key: "motion_vector", label: "运动矢量" }, { key: "mb_type", label: "块类型" },
+                         { key: "motion_vector", label: "运动矢量" },
+                         { key: "simple_motion", label: "简化运动" }, { key: "reference_index", label: "引用索引 L0 / L1" }, { key: "mb_type", label: "块类型" },
                          { key: "geo_partition", label: "GPM" }, { key: "affine_control", label: "仿射" } ]
                 CheckBox {
                     required property var modelData
@@ -108,7 +109,8 @@ ApplicationWindow {
             CheckBox { text: "色度树"; onToggled: analysis.setChroma(checked) }
             Label { text: "图层透明度" }
             Slider { from: 0; to: 1; value: 0.6; onMoved: analysis.setOpacity(value) }
-            Label { text: analysis.quantizerSummary; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Label { text: analysis.layerLegend; visible: text !== ""; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Label { visible: analysis.enabledLayers.indexOf("qp_heatmap") >= 0; text: analysis.quantizerSummary; wrapMode: Text.Wrap; Layout.fillWidth: true }
             QuantizerScale {
                 objectName: "quantizerScale"
                 Layout.fillWidth: true
@@ -190,7 +192,7 @@ ApplicationWindow {
                     Button { objectName: "resetQuantizer"; text: "恢复默认色标 / 自动范围"; onClicked: analysis.resetQuantizerStyle() }
                 }
             }
-            Label { text: "QP 数字密度（不重新提取数据）" }
+            Label { text: "数值标注密度（QP / 引用）" }
             ComboBox {
                 model: ["关闭", "稀疏", "标准", "密集"]
                 currentIndex: 2

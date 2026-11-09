@@ -270,3 +270,24 @@ def test_missing_quantizer_data_never_displays_valid_legend(loaded, missing_back
     assert not bridge.quantizerLegendAvailable
     if missing_backend:
         assert '缺少测试后端' in bridge.status
+
+
+def test_new_motion_layers_share_extraction_and_reference_annotations(loaded):
+    from video_analyzer.models.blocks import BlockInfo, BlockInfoSet, MotionVector
+    from video_analyzer.models.enums import AvailabilityState, MbType
+    bridge, getter, _ = loaded
+    getter.return_value = BlockInfoSet(frame_decode_order=0,availability=AvailabilityState.AVAILABLE,
+        blocks=(BlockInfo(x=0,y=0,width=16,height=16,mb_type=MbType.INTER_16X16,
+            motion_vectors=(MotionVector(part_x=0,part_y=0,part_w=16,part_h=16,
+                mv_x=0,mv_y=0,list_idx=0,ref_idx=0),)),))
+    bridge.setLayer('simple_motion',True)
+    bridge.setLayer('reference_index',True)
+    bridge.selectBlock(8,8)
+    bridge.runner.tasks[0].run()
+    bridge.runner.tasks[-1].run()
+    getter.assert_called_once()
+    assert bridge.annotations.references.tolist() == [[0,0,16,16,0,-1]]
+    assert 'L0' in bridge.layerLegend and '来源' in bridge.layerLegend
+    bridge.setLabelBudget(0)
+    getter.assert_called_once()
+    assert bridge.detailSource

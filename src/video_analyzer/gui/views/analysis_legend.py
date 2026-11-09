@@ -1,7 +1,7 @@
 """Legends consume renderer metadata, so colours and unavailable states stay consistent."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QLinearGradient
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QLayout, QScrollArea, QVBoxLayout, QWidget
 
 from video_analyzer.models import palette
 
@@ -35,6 +35,7 @@ class AnalysisLegendPanel(QScrollArea):
         self.content = QWidget()
         self.content.setObjectName('analysis_legend_content')
         self._layout = QVBoxLayout(self.content)
+        self._layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self.setWidget(self.content)
         self.clear()
 
@@ -49,6 +50,7 @@ class AnalysisLegendPanel(QScrollArea):
         label.setWordWrap(True)
         self._layout.addWidget(label)
         self._layout.addStretch()
+        self.verticalScrollBar().setValue(0)
 
     def set_legends(self, entries, frame_no, source):
         self.clear(f'解码帧 {frame_no} · 基础块来源 {source}\n颜色与当前叠加层共用定义；空白不表示数值为零。')
@@ -60,7 +62,8 @@ class AnalysisLegendPanel(QScrollArea):
             self._layout.addWidget(title)
             self._layout.addWidget(QLabel(f'本层来源：{layer_source}'))
             if not available or not drawable:
-                text = reason if not available else '当前帧没有可绘制数据（例如零矢量或帧内块）。'
+                from video_analyzer.core.overlay_builder import empty_overlay_reason
+                text = reason if not available else empty_overlay_reason(kind)
                 label = QLabel(text)
                 label.setWordWrap(True)
                 self._layout.addWidget(label)
@@ -85,3 +88,4 @@ class AnalysisLegendPanel(QScrollArea):
                 note.setWordWrap(True)
                 self._layout.addWidget(note)
         self._layout.addStretch()
+        self.verticalScrollBar().setValue(0)
