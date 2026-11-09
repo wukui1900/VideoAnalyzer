@@ -40,6 +40,8 @@ def write_header(
     width: int,
     height: int,
     frame_rate: float | None,
+    qp_range: tuple[int, int] = (palette.QP_MIN, palette.QP_MAX),
+    qp_name: str = 'QP',
 ) -> None:
     """写头部：序列信息 + 类型声明。"""
     out.write(f"%;syntax-version;{SYNTAX_VERSION}\n")
@@ -55,8 +57,8 @@ def write_header(
         out.write(f"%;mapColor;{palette.mb_type_map_value(mb)};{r};{g};{b};{a}\n")
 
     # type 1: QP（range）
-    out.write(f"%;type;{TYPE_QP};QP;range\n")
-    out.write(f"%;defaultRange;{palette.QP_MIN};{palette.QP_MAX};heat\n")
+    out.write(f"%;type;{TYPE_QP};{qp_name};range\n")
+    out.write(f"%;defaultRange;{qp_range[0]};{qp_range[1]};heat\n")
 
     # type 2/3: 运动矢量（vector）
     for type_id, name, color in (
@@ -171,6 +173,10 @@ def write_csv(
     if first is not None:
         width, height = session._dimensions(first)
     basename = out_path.stem.removesuffix("_stats")
+    qp_range = palette.quantizer_range(session.track.codec)
+    depth = session.track.bit_depth
+    if session.track.codec != 'av1' and depth is not None and depth > 8:
+        qp_range = (-6*(depth-8), qp_range[1])
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=out_path.parent, suffix=".csv.tmp")
@@ -186,6 +192,8 @@ def write_csv(
                     if session.track.frame_rate
                     else None
                 ),
+                qp_range=qp_range,
+                qp_name='QIndex' if session.track.codec == 'av1' else 'QP',
             )
             total = len(targets)
             for n, decode_order in enumerate(targets):

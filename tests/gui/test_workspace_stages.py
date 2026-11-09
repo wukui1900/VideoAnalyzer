@@ -29,6 +29,7 @@ def test_workspace_restores_frame_bookmarks_display_and_region(window, qtbot, tm
     window.component_control.setCurrentText('U')
     wait_frame(window, qtbot, 5)
     window.picture.set_scale(4)
+    window.annotation_actions[200].trigger()
     window.picture.centerOn(100, 70)
     window.picture.set_region((3, 5, 21, 17))
     window.inspection_actions['show_grid'].setChecked(True)
@@ -44,6 +45,9 @@ def test_workspace_restores_frame_bookmarks_display_and_region(window, qtbot, tm
     assert window.state.component == 'U'
     assert window.component_control.currentText() == 'U'
     assert window.picture.scale_factor == 4
+    assert window.state.label_budget == 200
+    assert window.picture._annotations.label_budget == 200
+    assert window.annotation_actions[200].isChecked()
     assert window.picture.region == (3, 5, 21, 17)
     assert window.picture.show_grid
     assert window.region_copy.isEnabled()
@@ -66,6 +70,39 @@ def test_invalid_workspace_keeps_current_session(window, tmp_path):
     with pytest.raises(ValueError):
         read_workspace(path)
     assert window.session is session
+
+
+def test_legacy_workspace_defaults_label_density_and_rejects_invalid_budgets(window):
+    from video_analyzer.gui.workspace import validate_workspace
+    snapshot = window.workspace_snapshot()
+    snapshot['view'].pop('label_budget')
+    assert validate_workspace(snapshot)['view']['label_budget'] == 800
+    for value in (True, -1, 999999, '800'):
+        snapshot['view']['label_budget'] = value
+        with pytest.raises(ValueError, match='视图参数'):
+            validate_workspace(snapshot)
+
+
+def test_annotation_controls_and_selected_block_zoom_do_not_reextract(window, qtbot, monkeypatch):
+    from unittest.mock import Mock
+    window.overlay_actions[OverlayKind.QP_HEATMAP].setChecked(True)
+    qtbot.waitUntil(lambda: not window.runner.busy, timeout=20000)
+    window._on_block_clicked(100, 100)
+    qtbot.waitUntil(lambda: not window.runner.busy, timeout=20000)
+    original = window.picture._annotations.annotations
+    pixels, blocks = Mock(), Mock()
+    monkeypatch.setattr(window.session, 'frame', pixels)
+    monkeypatch.setattr(window.session, 'blocks', blocks)
+    window.annotation_actions[0].trigger()
+    assert window.picture._annotations.label_budget == 0
+    window.annotation_actions[1600].trigger()
+    assert window.picture._annotations.label_budget == 1600
+    assert window.picture._annotations.annotations is original
+    old_scale = window.picture.scale_factor
+    window._zoom_selected_block()
+    assert window.picture.scale_factor > old_scale
+    pixels.assert_not_called()
+    blocks.assert_not_called()
 
 
 def test_focus_restores_exact_panel_visibility(window, qtbot):

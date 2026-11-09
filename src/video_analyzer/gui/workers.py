@@ -9,7 +9,7 @@ from __future__ import annotations
 from threading import Lock
 from typing import Any, Callable, Iterator
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot, SIGNAL
 
 from video_analyzer.adapters.ffmpeg.runner import CancelToken, Cancelled
 
@@ -183,6 +183,27 @@ class TaskRunner:
             for key in list(self._channels):
                 if self._channels[key] is worker:
                     del self._channels[key]
+        # Terminal callbacks capture both this runner and the worker. Leaving
+        # them connected retains workers and whole windows until cyclic GC,
+        # which may then collect Qt objects during an unrelated decode/index.
+        # Business slots were connected first and have already consumed results.
+        signals = worker.signals
+        try:
+            for name, signature in (('finished', 'finished(PyObject)'),
+                                    ('failed', 'failed(QString)'),
+                                    ('cancelled', 'cancelled()'),
+                                    ('progress', 'progress(PyObject)')):
+                if signals.receivers(SIGNAL(signature)):
+                    getattr(signals, name).disconnect()
+        except RuntimeError:
+            pass  # The closing window may have already destroyed the sender.
+        # Progress closures may also capture their own worker. Inputs are no
+        # longer used after a terminal emission, even if run() is just returning.
+        worker._fn = None
+        worker._args = ()
+        worker._kwargs = {}
+        if isinstance(worker, IterWorker):
+            worker._result_getter = None
 
     def clear(self) -> None:
         """丢弃全部记账。

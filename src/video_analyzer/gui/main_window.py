@@ -531,6 +531,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
                 overlays=[kind.value for kind, action in self.overlay_actions.items() if action.isChecked()],
                 show_chroma_tree=self.act_chroma_tree.isChecked(),
                 overlay_opacity=self.state.overlay_opacity,
+                label_budget=self.state.label_budget,
                 component=self.state.component, color_matrix=self.state.color_matrix,
                 full_range=self.state.full_range)
             self._displayed_frame = None
@@ -1010,6 +1011,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
             for kind, act in self.overlay_actions.items()
             if act.isChecked()
         ]
+        self.picture.set_overlay(None)
         self._refresh_overlays()
 
     def _on_chroma_tree_toggled(self, checked: bool) -> None:

@@ -62,10 +62,62 @@ def qp_cells(blocks):
     return values[values[:, 4] != NULL_INT]
 
 
+LABEL_BUDGETS = (0, 200, 800, 1600)
+
+
+def visible_qp_cells(annotations, exposed, scale, *, min_width=22, min_height=16, budget=800):
+    """Cull before labelling and distribute a bounded sample across the viewport."""
+    cells = annotations.qp
+    if cells is None or not len(cells) or scale <= 0 or budget == 0:
+        return ()
+    x, y, width, height, _ = cells.T
+    mask = ((x < exposed.right()) & (x + width > exposed.left()) &
+            (y < exposed.bottom()) & (y + height > exposed.top()) &
+            (width * scale >= min_width) & (height * scale >= min_height))
+    indices = np.flatnonzero(mask)
+    if len(indices) > budget:
+        indices = indices[np.linspace(0, len(indices)-1, budget, dtype=int)]
+    return cells[indices]
+
+
+def paint_block_annotations(painter, annotations, exposed, *, label_budget=800):
+    """Shared Widgets/Quick paint path; callers supply the image-to-viewport transform."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    for (rgba, opacity, dashed), path in annotations.paths:
+        pen = QPen(QColor(*rgba[:3], round(rgba[3] * opacity)))
+        pen.setWidthF(1.0)
+        pen.setCosmetic(True)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        if dashed:
+            pen.setStyle(Qt.PenStyle.DashLine)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(path)
+    transform = painter.worldTransform()
+    scale = (transform.m11() ** 2 + transform.m12() ** 2) ** .5
+    painter.setFont(QFont('Sans Serif', 9))
+    metrics = painter.fontMetrics()
+    cells = visible_qp_cells(annotations, exposed, scale,
+                             min_width=metrics.horizontalAdvance('-63') + 6,
+                             min_height=metrics.height() + 2, budget=label_budget)
+    painter.resetTransform()
+    for x, y, width, height, qp in cells:
+        box = transform.mapRect(QRectF(int(x), int(y), int(width), int(height)))
+        text = str(int(qp))
+        label = QRectF(0, 0, metrics.horizontalAdvance(text) + 6, metrics.height())
+        label.moveCenter(box.center())
+        painter.fillRect(label, QColor(12, 18, 26, 195))
+        painter.setPen(QColor('#ffffff'))
+        painter.drawText(label, Qt.AlignmentFlag.AlignCenter, text)
+    painter.restore()
+
+
 class BlockAnnotationItem(QGraphicsItem):
     def __init__(self):
         super().__init__()
         self.annotations = BlockAnnotations()
+        self.label_budget = 800
         self._rect = QRectF()
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemUsesExtendedStyleOption)
         self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
@@ -82,42 +134,9 @@ class BlockAnnotationItem(QGraphicsItem):
 
     def label_cells(self, exposed, scale, *, min_width=22, min_height=16):
         """Bound label work to visible blocks large enough to hold a screen-space value."""
-        cells = self.annotations.qp
-        if cells is None or not len(cells) or scale <= 0:
-            return ()
-        x, y, width, height, _ = cells.T
-        mask = ((x < exposed.right()) & (x + width > exposed.left()) &
-                (y < exposed.bottom()) & (y + height > exposed.top()) &
-                (width * scale >= min_width) & (height * scale >= min_height))
-        return cells[np.flatnonzero(mask)[:800]]
+        return visible_qp_cells(self.annotations, exposed, scale, min_width=min_width,
+                                min_height=min_height, budget=self.label_budget)
 
     def paint(self, painter, option, widget=None):
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        for (rgba, opacity, dashed), path in self.annotations.paths:
-            pen = QPen(QColor(*rgba[:3], round(rgba[3] * opacity)))
-            pen.setWidthF(1.0)
-            pen.setCosmetic(True)
-            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-            if dashed:
-                pen.setStyle(Qt.PenStyle.DashLine)
-            painter.setPen(pen)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawPath(path)
-        transform = painter.worldTransform()
-        scale = (transform.m11() ** 2 + transform.m12() ** 2) ** .5
-        painter.setFont(QFont('Sans Serif', 9))
-        metrics = painter.fontMetrics()
-        cells = self.label_cells(option.exposedRect, scale,
-                                 min_width=metrics.horizontalAdvance('-63') + 6,
-                                 min_height=metrics.height() + 2)
-        painter.resetTransform()
-        for x, y, width, height, qp in cells:
-            box = transform.mapRect(QRectF(int(x), int(y), int(width), int(height)))
-            text = str(int(qp))
-            label = QRectF(0, 0, metrics.horizontalAdvance(text) + 6, metrics.height())
-            label.moveCenter(box.center())
-            painter.fillRect(label, QColor(12, 18, 26, 195))
-            painter.setPen(QColor('#ffffff'))
-            painter.drawText(label, Qt.AlignmentFlag.AlignCenter, text)
-        painter.restore()
+        paint_block_annotations(painter, self.annotations, option.exposedRect,
+                                label_budget=self.label_budget)

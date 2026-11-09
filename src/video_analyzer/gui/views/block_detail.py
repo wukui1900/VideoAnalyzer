@@ -67,44 +67,7 @@ class BlockDetailPanel(QWidget):
             self.table.resizeRowToContents(0)
             return
 
-        rows: list[tuple[str, str]] = [
-            ("位置", f"({block.x}, {block.y})"),
-            ("尺寸", f"{block.width}x{block.height}"),
-            ("块索引", _or_unavailable(block.mb_addr)),
-            ("类型", labels.block_type_label(block)),
-            ("原始类型值", _or_unavailable(block.mb_type_raw)),
-            ("QP", _or_unavailable(block.qp)),
-            ("QP 粒度", QP_GRANULARITY_LABELS[block.qp_granularity]),
-            ("CBP", _or_unavailable(block.cbp)),
-            ("帧内预测方向", _or_unavailable(block.intra_pred_mode)),
-            ("切片索引", _or_unavailable(block.slice_index)),
-            ("Skip", _bool_or_unavailable(block.is_skip)),
-            ("分区数", str(len(block.partitions)) if block.partitions else UNAVAILABLE),
-            ("运动矢量数", str(len(block.motion_vectors))),
-            ("数据来源", block.source.value),
-        ]
-
-        for i, mv in enumerate(block.motion_vectors[:8]):
-            direction = "前向 L0" if mv.list_idx == 0 else "后向 L1"
-            ref = " ref=" + _or_unavailable(mv.ref_idx) + " POC=" + _or_unavailable(mv.ref_poc)
-            rows.append(
-                (
-                    f"MV[{i}] {direction}",
-                    f"({mv.pixel_dx:+.2f}, {mv.pixel_dy:+.2f}) px  "
-                    f"[原始 {mv.mv_x},{mv.mv_y} 1/4px]  "
-                    f"分区 {mv.part_w}x{mv.part_h}{ref}",
-                )
-            )
-        if len(block.motion_vectors) > 8:
-            rows.append(("…", f"另有 {len(block.motion_vectors) - 8} 个矢量"))
-
-        for index, part in enumerate(block.partitions[:32]):
-            rows.append((f"分区[{index}]", f"({part.x}, {part.y}) {part.width}×{part.height} · {len(part.motion_vectors)} 个 MV"))
-        if len(block.partitions) > 32:
-            rows.append(('其余分区', f'{len(block.partitions) - 32} 个（图中保留全部边界）'))
-
-        for name, stat in sorted(block.extra.items()):
-            rows.append((f"[扩展] {name}", _extra_value(stat)))
+        rows = block_rows(block)
 
         self.table.setRowCount(len(rows))
         for r, (k, v) in enumerate(rows):
@@ -196,3 +159,46 @@ def _extra_value(stat) -> str:
     if isinstance(stat.value, tuple):
         return f"({stat.value[0]}, {stat.value[1]})"
     return str(stat.value)
+
+
+def block_rows(block: BlockInfo) -> list[tuple[str, str]]:
+    """Shared source-backed details; formatting never substitutes values for missing data."""
+    rows: list[tuple[str, str]] = [
+        ("位置", f"({block.x}, {block.y})"),
+        ("尺寸", f"{block.width}x{block.height}"),
+        ("块索引", _or_unavailable(block.mb_addr)),
+        ("类型", labels.block_type_label(block)),
+        ("原始类型值", _or_unavailable(block.mb_type_raw)),
+        ("QP", _or_unavailable(block.qp)),
+        ("QP 粒度", QP_GRANULARITY_LABELS[block.qp_granularity]),
+        ("CBP", _or_unavailable(block.cbp)),
+        ("帧内预测方向", _or_unavailable(block.intra_pred_mode)),
+        ("切片索引", _or_unavailable(block.slice_index)),
+        ("Skip", _bool_or_unavailable(block.is_skip)),
+        ("分区数", str(len(block.partitions)) if block.partitions else UNAVAILABLE),
+        ("运动矢量数", str(len(block.motion_vectors))),
+        ("数据来源", block.source.value),
+    ]
+
+    for i, mv in enumerate(block.motion_vectors[:8]):
+        direction = "前向 L0" if mv.list_idx == 0 else "后向 L1"
+        ref = " ref=" + _or_unavailable(mv.ref_idx) + " POC=" + _or_unavailable(mv.ref_poc)
+        rows.append(
+            (
+                f"MV[{i}] {direction}",
+                f"({mv.pixel_dx:+.2f}, {mv.pixel_dy:+.2f}) px  "
+                f"[原始 {mv.mv_x},{mv.mv_y} 1/4px]  "
+                f"分区 {mv.part_w}x{mv.part_h}{ref}",
+            )
+        )
+    if len(block.motion_vectors) > 8:
+        rows.append(("…", f"另有 {len(block.motion_vectors) - 8} 个矢量"))
+
+    for index, part in enumerate(block.partitions[:32]):
+        rows.append((f"分区[{index}]", f"({part.x}, {part.y}) {part.width}×{part.height} · {len(part.motion_vectors)} 个 MV"))
+    if len(block.partitions) > 32:
+        rows.append(('其余分区', f'{len(block.partitions) - 32} 个（图中保留全部边界）'))
+
+    for name, stat in sorted(block.extra.items()):
+        rows.append((f"[扩展] {name}", _extra_value(stat)))
+    return rows

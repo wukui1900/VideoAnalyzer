@@ -10,7 +10,7 @@ UHD 一帧 8160 个宏块，建那么多 item 不可行（plan 风险表）。
 from __future__ import annotations
 
 from PySide6.QtCore import QLineF, QPointF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPen
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QTransform
 
 from video_analyzer.models.blocks import (
     Arrow,
@@ -73,10 +73,53 @@ def _paint_overlays(painter, drawable, *, cancel=None):
         vectors.append((overlay, layer_vectors))
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     for overlay, primitives in vectors:
+        if _paint_arrow_field(painter, primitives, overlay.opacity, arrow_pens, cancel=cancel):
+            continue
         for index, prim in enumerate(primitives):
             if cancel is not None and index % 256 == 0:
                 cancel.raise_if_cancelled()
             _draw_vector(painter, prim, overlay.opacity, arrow_pens=arrow_pens)
+
+
+def _paint_arrow_field(painter, primitives, opacity, pen_cache, *, cancel=None):
+    """Reuse local arrow geometry for repeated motion, retaining exact draw order.
+
+    Many CUs share a displacement. Translate a bounded geometry template instead
+    of allocating three Qt line objects and recomputing its head for every CU.
+    Unique vectors fall back to the ordinary path after 256 cached templates.
+    """
+    if (len(primitives) < 128 or not painter.worldTransform().isIdentity() or
+            not all(isinstance(p, Arrow) for p in primitives)):
+        return False
+    templates = {}
+    translated = False
+    painter.save()
+    try:
+        for index, arrow in enumerate(primitives):
+            if cancel is not None and index % 256 == 0:
+                cancel.raise_if_cancelled()
+            geometry = arrow.x1-arrow.x0, arrow.y1-arrow.y0, arrow.head_size
+            lines = templates.get(geometry)
+            if lines is None and len(templates) < 256:
+                local = arrow.model_copy(update=dict(x0=0., y0=0., x1=geometry[0], y1=geometry[1]))
+                lines = templates[geometry] = _arrow_lines(local)
+            if lines is None:
+                if translated:
+                    painter.setWorldTransform(QTransform())
+                    translated = False
+                _draw_arrow(painter, arrow, opacity, pen_cache=pen_cache)
+                continue
+            key = arrow.rgba, opacity
+            if key not in pen_cache:
+                pen_cache[key] = QPen(_qcolor(arrow.rgba, opacity))
+                pen_cache[key].setWidthF(1.)
+            painter.setPen(pen_cache[key])
+            painter.setWorldTransform(QTransform.fromTranslate(arrow.x0, arrow.y0))
+            translated = True
+            painter.drawLines(lines)
+    finally:
+        painter.restore()
+    return True
 
 
 def _qcolor(rgba: tuple[int, int, int, int], opacity: float) -> QColor:
@@ -133,14 +176,16 @@ def _draw_arrow(painter: QPainter, arrow: Arrow, opacity: float, *, pen_cache=No
         if pen_cache is not None:
             pen_cache[key] = pen
     painter.setPen(pen)
+    painter.drawLines(_arrow_lines(arrow))
 
+
+def _arrow_lines(arrow):
     dx = arrow.x1 - arrow.x0
     dy = arrow.y1 - arrow.y0
     length = (dx * dx + dy * dy) ** 0.5
     shaft = QLineF(arrow.x0, arrow.y0, arrow.x1, arrow.y1)
     if length < 1.5:
-        painter.drawLine(shaft)
-        return
+        return [shaft]
 
     head = min(arrow.head_size, length * ARROW_HEAD_RATIO)
     ux, uy = dx / length, dy / length
@@ -148,8 +193,8 @@ def _draw_arrow(painter: QPainter, arrow: Arrow, opacity: float, *, pen_cache=No
     # the Python/Qt boundary once instead of three times per motion vector.
     bx, by = -ux * 0.8660254037844386 * head, -uy * 0.8660254037844386 * head
     sx, sy = uy * .5 * head, ux * .5 * head
-    painter.drawLines([
+    return [
         shaft,
         QLineF(arrow.x1, arrow.y1, arrow.x1 + bx + sx, arrow.y1 + by - sy),
         QLineF(arrow.x1, arrow.y1, arrow.x1 + bx - sx, arrow.y1 + by + sy),
-    ])
+    ]

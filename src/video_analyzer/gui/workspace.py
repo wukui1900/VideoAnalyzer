@@ -55,6 +55,7 @@ def validate_workspace(data):
         not _number(state['scale'], .05, 32) or
         not all(_number(state[key], -1e8, 1e8) for key in ('center_x', 'center_y')) or
         not _number(state['overlay_opacity'], 0, 1) or
+        type(state['label_budget']) is not int or state['label_budget'] not in (0, 200, 800, 1600) or
         state['stage'] not in STAGE_LABELS or state['component'] not in COMPONENTS or
         state['color_matrix'] not in MATRICES or
         not isinstance(state['overlays'], list) or len(state['overlays']) > 32 or

@@ -26,6 +26,7 @@ class ViewState:
     center_y: float = 0.0
     overlays: list[str] = field(default_factory=list)
     overlay_opacity: float = 0.6
+    label_budget: int = 800
     stage: str = 'final'
     component: str = 'YUV'
     color_matrix: str = 'bt601'

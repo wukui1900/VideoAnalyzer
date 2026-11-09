@@ -138,6 +138,21 @@ class PictureView(QGraphicsView):
     def set_annotations(self, annotations):
         self._annotations.set_annotations(annotations, *self._frame_size)
 
+    def set_label_budget(self, budget):
+        from video_analyzer.gui.views.block_annotations import LABEL_BUDGETS
+        if type(budget) is not int or budget not in LABEL_BUDGETS:
+            raise ValueError('无效的 QP 数字密度')
+        if self._annotations.label_budget != budget:
+            self._annotations.label_budget = budget
+            self._annotations.update()
+
+    def zoom_to_block(self, block):
+        if block is None:
+            return
+        viewport = self.viewport().size()
+        self.set_scale(min(viewport.width()/(block.width*3), viewport.height()/(block.height*3)))
+        self.centerOn(block.x+block.width/2, block.y+block.height/2)
+
     def clear(self) -> None:
         self._sample_frame = None
         self.set_pending(False)

@@ -66,6 +66,13 @@ def test_labels_have_a_fixed_visible_work_budget(qapp):
     cells = np.array([(x*16, y*16, 16, 16, 26) for y in range(50) for x in range(50)])
     item.set_annotations(BlockAnnotations(qp=cells), 800, 800)
     assert len(item.label_cells(QRectF(0, 0, 800, 800), 4)) == 800
+    sampled = item.label_cells(QRectF(0, 0, 800, 800), 4)
+    assert sampled[0, :2].tolist() == [0, 0]
+    assert sampled[-1, :2].tolist() == [784, 784]
+    item.label_budget = 200
+    assert len(item.label_cells(QRectF(0, 0, 800, 800), 4)) == 200
+    item.label_budget = 0
+    assert len(item.label_cells(QRectF(0, 0, 800, 800), 4)) == 0
 
 
 def test_preview_uses_displayed_pixels_and_clears_on_frame_change(qtbot):

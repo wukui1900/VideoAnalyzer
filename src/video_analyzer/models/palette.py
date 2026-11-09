@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from video_analyzer.models.enums import FrameType, MbType, OverlayKind
+from video_analyzer.models.enums import FrameType, MbType, OverlayKind, SourceKind
 
 Rgba = tuple[int, int, int, int]
 Rgb = tuple[int, int, int]
@@ -148,6 +148,17 @@ FRAME_TYPE_LABELS: dict[FrameType, str] = {
 
 QP_MIN, QP_MAX = 0, 51
 """H.264 QP 范围（§7.4.5）。"""
+
+
+def quantizer_range(source_or_codec, values=()) -> tuple[int, int]:
+    """Use the native quantizer's units, extending the range for observed values."""
+    maximum = (255 if source_or_codec in ('av1', SourceKind.LIBAOM_INSPECT) else
+               63 if source_or_codec in ('vvc', SourceKind.VTM_TRACE) else QP_MAX)
+    low, high = 0, maximum
+    for value in values:
+        if value is not None:
+            low, high = min(low, value), max(high, value)
+    return low, high
 
 
 def qp_color(qp: int, *, minimum: int = QP_MIN, maximum: int = QP_MAX) -> Rgba:

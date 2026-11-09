@@ -149,8 +149,7 @@ def _build_qp_heatmap(blocks: BlockInfoSet):
     payload = []
     rows = [row for row in _columns(blocks, 'x', 'y', 'width', 'height', 'qp') if row[4] is not None]
     values = [row[4] for row in rows]
-    maximum = 255 if blocks.source == SourceKind.LIBAOM_INSPECT else 63 if blocks.source == SourceKind.VTM_TRACE else palette.QP_MAX
-    minimum, maximum = min([0, *values]), max([maximum, *values])
+    minimum, maximum = palette.quantizer_range(blocks.source, values)
     # 按列批量取（v0.6，理由见 `_columns`）
     for x, y, w, h, qp in rows:
         payload.append(dict(x=x, y=y, width=w, height=h,

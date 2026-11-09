@@ -115,3 +115,29 @@ def test_batched_arrow_strokes_preserve_geometry_and_source_over_alpha(qapp):
                                        arrow.x1+bx*head, arrow.y1+by*head))
     painter.end()
     assert actual == reference
+
+
+@pytest.mark.parametrize('overlapping', [False, True])
+@pytest.mark.parametrize('unique', [False, True])
+def test_motion_templates_preserve_geometry_and_overlapping_alpha_order(qapp, overlapping, unique):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage, QPainter
+    from video_analyzer.gui.views.overlay_layer import _draw_arrow
+    from video_analyzer.models.blocks import Arrow
+    count = 300 if unique else 128
+    arrows = [Arrow(x0=index*16+8, y0=8, x1=index*16+11+(index*.25 if unique else 0), y1=6,
+                    rgba=(255, 40, 20, 180) if index % 2 else (20, 60, 255, 128))
+              for index in range(count)]
+    if overlapping:
+        arrows[1] = arrows[1].model_copy(update=dict(x0=8, x1=11))
+    overlay = BlockOverlay(kind=OverlayKind.MOTION_VECTOR, frame_decode_order=0,
+        opacity=.6, legend=OverlayLegend(title_zh='MV'), primitives=tuple(arrows))
+    actual = render_overlays([overlay], count*16+100, 24)
+    reference = QImage(count*16+100, 24, QImage.Format.Format_ARGB32_Premultiplied)
+    reference.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(reference)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    for arrow in arrows:
+        _draw_arrow(painter, arrow, .6)
+    painter.end()
+    assert actual == reference

@@ -169,3 +169,44 @@ def test_clear_drops_accounting(qtbot):
     assert not runner.busy, "clear 后不应残留记账"
     release.set()
     runner.wait(3000)
+
+
+@pytest.mark.parametrize('iterative', [False, True])
+@pytest.mark.parametrize('outcome', ['finished', 'failed', 'cancelled'])
+def test_retired_workers_release_signal_cycles_without_waiting_for_gc(qtbot, iterative, outcome):
+    import gc
+    import weakref
+    runner = TaskRunner()
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        def make_iterative():
+            def generate(cancel=None):
+                if outcome == 'failed':
+                    raise RuntimeError('expected failure')
+                yield worker.cancel_token.cancelled
+            worker = IterWorker(generate, result_getter=lambda: worker.cancel_token.cancelled)
+            return worker
+        def work(cancel=None):
+            if outcome == 'failed':
+                raise RuntimeError('expected failure')
+            return 'ready'
+        worker = make_iterative() if iterative else Worker(work)
+        observed = []
+        worker.signals.finished.connect(lambda value: observed.append('finished'))
+        worker.signals.failed.connect(lambda message: observed.append('failed'))
+        worker.signals.cancelled.connect(lambda: observed.append('cancelled'))
+        if outcome == 'cancelled':
+            worker.cancel()
+        reference = weakref.ref(worker)
+        runner.submit(worker, key='frame')
+        del worker
+        qtbot.waitUntil(lambda: not runner.busy, timeout=3000)
+        assert runner.wait(1000)
+        assert observed == [outcome]
+        assert reference() is None, 'Retired signal callbacks keep the worker/GUI alive until cyclic GC'
+    finally:
+        runner.cancel_current()
+        runner.wait(1000)
+        if was_enabled:
+            gc.enable()

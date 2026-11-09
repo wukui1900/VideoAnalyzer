@@ -4,22 +4,25 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 from threading import RLock
+from functools import lru_cache
 
 from PySide6.QtCore import QObject, Property, Signal, Slot, QUrl, QTimer
 from PySide6.QtGui import QGuiApplication, QImage
-from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType
 from PySide6.QtQuick import QQuickImageProvider
 
 from video_analyzer.core.preparation import prepare_session
 from video_analyzer.core.presentation import PresentationController
 from video_analyzer.gui.workers import TaskRunner, Worker, IterWorker, CleanupWorker
-from video_analyzer.gui.rendering import build_overlay_image
+from video_analyzer.gui.rendering import build_overlay_image, overlay_result_bytes
 from video_analyzer.gui.views.picture_view import numpy_to_qimage, yuv420_to_rgb
+from video_analyzer.gui.views.block_annotations import BlockAnnotations, LABEL_BUDGETS
+from video_analyzer.models.cache import LruCache
 from video_analyzer.models.enums import OverlayKind
 
 
 class FrameImages(QQuickImageProvider):
-    """Two bounded image slots, copied under a lock; no frame history retained."""
+    """Three bounded image slots (base, overlay, detail); no frame history retained."""
     def __init__(self):
         super().__init__(QQuickImageProvider.ImageType.Image)
         self.lock = RLock()
@@ -36,12 +39,17 @@ class FrameImages(QQuickImageProvider):
             size.setHeight(result.height())
             return QImage(result)
 
+    def get(self, key):
+        with self.lock:
+            return QImage(self.images.get(key, QImage()))
+
 
 class QuickBridge(QObject):
     changed = Signal()
     baseChanged = Signal()
     overlayChanged = Signal()
     selectionChanged = Signal()
+    annotationsChanged = Signal()
 
     def __init__(self, images, parent=None):
         super().__init__(parent)
@@ -63,18 +71,51 @@ class QuickBridge(QObject):
         self._detail = ''
         self._selected = []
         self._width, self._height = 0, 0
+        self.annotations = BlockAnnotations()
+        self._label_budget = 800
+        self._detail_version = 0
+        self._block_target = None
+        self._block_waiters = {}
+        self._block_snapshot = None
+        self._overlay_cache = LruCache(max_items=8, max_bytes=64*1024**2,
+                                      sizeof=overlay_result_bytes)
 
     status = Property(str, lambda self: self._status, notify=changed)
     frame = Property(int, lambda self: self._frame, notify=changed)
     frameCount = Property(int, lambda self: self.session.frame_count if self.session else 0, notify=changed)
-    baseSource = Property(str, lambda self: f'image://frames/base?{self._base_version}' if self._base_version else '', notify=baseChanged)
-    overlaySource = Property(str, lambda self: f'image://frames/overlay?{self._overlay_version}' if not self.images.images.get('overlay', QImage()).isNull() else '', notify=overlayChanged)
+    baseSource = Property(str, lambda self: f'image://frames/base?{self._base_version}' if not self.images.get('base').isNull() else '', notify=baseChanged)
+    overlaySource = Property(str, lambda self: f'image://frames/overlay?{self._overlay_version}' if not self.images.get('overlay').isNull() else '', notify=overlayChanged)
     videoWidth = Property(int, lambda self: self._width, notify=changed)
     videoHeight = Property(int, lambda self: self._height, notify=changed)
     detail = Property(str, lambda self: self._detail, notify=changed)
     selected = Property('QVariantList', lambda self: self._selected, notify=selectionChanged)
+    detailSource = Property(str, lambda self: f'image://frames/detail?{self._detail_version}' if not self.images.get('detail').isNull() else '', notify=selectionChanged)
+    labelBudget = Property(int, lambda self: self._label_budget, notify=annotationsChanged)
+
+    @Slot(int)
+    def setLabelBudget(self, budget):
+        if type(budget) is int and budget in LABEL_BUDGETS and budget != self._label_budget:
+            self._label_budget = budget
+            self.annotationsChanged.emit()
+
+    def _clear_annotations(self):
+        self.annotations = BlockAnnotations()
+        self.images.put('overlay', None)
+        self.overlayChanged.emit()
+        self.annotationsChanged.emit()
+
+    def _clear_selection(self):
+        self._detail = ''
+        self._selected = []
+        self.images.put('detail', None)
+        self.selectionChanged.emit()
 
     def _invalidate(self, channel):
+        if channel == 'blocks':
+            self._block_target = None
+            self._block_waiters = {}
+        elif channel in ('overlay', 'detail'):
+            self._block_waiters.pop(channel, None)
         self.requests.issue(channel)
         cancel = getattr(self.runner, 'cancel_key', None)
         if cancel is not None:
@@ -112,6 +153,9 @@ class QuickBridge(QObject):
             self.requests.reset()
             old_session = self.session
             self.session = value.session
+            self._overlay_cache.clear()
+            self._block_snapshot = None
+            self._invalidate('blocks')
             if old_session is not None:
                 self.runner.submit(CleanupWorker(old_session.clear_caches))
             self._shown = None
@@ -129,13 +173,13 @@ class QuickBridge(QObject):
             self._pending_selection = None
         self._frame = number
         self._shown = None
-        self._detail = ''
-        self._selected = []
-        self.selectionChanged.emit()
+        self._clear_selection()
         self._invalidate('overlay')
         self._invalidate('detail')
-        self.images.put('overlay', None)
-        self.overlayChanged.emit()
+        self._invalidate('blocks')
+        self._clear_annotations()
+        self.images.put('base', None)
+        self.baseChanged.emit()
         self.changed.emit()
         if self._upgrading:
             return
@@ -172,6 +216,7 @@ class QuickBridge(QObject):
         self._layers = [item for item in self._layers if item != kind]
         if enabled:
             self._layers.append(kind)
+        self._clear_annotations()
         self._refresh_overlay()
 
     @Slot(bool)
@@ -180,9 +225,9 @@ class QuickBridge(QObject):
         self._chroma = enabled
         self._pending_selection = None
         self._invalidate('detail')
-        self._detail = ''
-        self._selected = []
-        self.selectionChanged.emit()
+        self._invalidate('blocks')
+        self._clear_selection()
+        self._clear_annotations()
         self.changed.emit()
         self._refresh_overlay()
 
@@ -225,26 +270,77 @@ class QuickBridge(QObject):
     def _refresh_overlay(self):
         self._invalidate('overlay')
         if not self._layers:
-            self.images.put('overlay', None)
-            self.overlayChanged.emit()
+            self._clear_annotations()
             return
         if self._request_full_analysis():
             return
         if self._shown != self._frame:
             return
+        key = (self.requests.generation, id(self.session), id(self.session.index), self._frame,
+               tuple(self._layers), self._chroma, self._opacity)
         def show(value):
             _, image, note, *blocks = value
             self.images.put('overlay', image)
+            self.annotations = value[5] if len(value) > 5 else BlockAnnotations()
             self._overlay_version += 1
             self.overlayChanged.emit()
+            self.annotationsChanged.emit()
             self._error(note or '图层已就绪')
+        cached = self._overlay_cache.get(key)
+        if cached is not None:
+            show(cached)
+            return
         self._error('正在提取块数据并生成叠加层…')
-        self._submit(Worker(build_overlay_image, self.session, self._frame,
-                            tuple(self._layers), self._chroma, self._opacity), 'overlay', show)
+        session, number = self.session, self._frame
+        layers, chroma, opacity = tuple(self._layers), self._chroma, self._opacity
+        def render(base):
+            def ready(value):
+                self._overlay_cache.put(key, value)
+                show(value)
+            self._submit(Worker(build_overlay_image, session, number, layers, chroma, opacity,
+                include_legends=True, screen_annotations=True, base=base), 'overlay', ready)
+        self._with_blocks('overlay', render)
+
+    def _with_blocks(self, consumer, ready, failed=None):
+        """Layer toggles and clicks share one cancellable frame extraction."""
+        session, number, chroma = self.session, self._frame, self._chroma
+        target = (id(session), id(session.index), number, chroma)
+        if self._block_target == target:
+            self._block_waiters[consumer] = (ready, failed)
+            return
+        if self._block_snapshot is not None and self._block_snapshot[0] == target:
+            ready(self._block_snapshot[1])
+            return
+        cached = None if chroma else session.cached_blocks(number)
+        if cached is not None:
+            self._block_snapshot = target, cached
+            ready(cached)
+            return
+        self._invalidate('blocks')
+        self._block_target = target
+        self._block_waiters = {consumer: (ready, failed)}
+        def fetch(cancel=None):
+            return session.chroma_blocks(number, cancel=cancel) if chroma else session.blocks(number, cancel=cancel)
+        def finished(blocks):
+            self._block_snapshot = target, blocks
+            self._block_target = None
+            callbacks, self._block_waiters = self._block_waiters, {}
+            for callback, _ in callbacks.values():
+                callback(blocks)
+        def error(message):
+            self._block_target = None
+            callbacks, self._block_waiters = self._block_waiters, {}
+            for _, callback in callbacks.values():
+                if callback is not None:
+                    callback(message)
+            self._error(message)
+        self._submit(Worker(fetch), 'blocks', finished, failed=error)
 
     @Slot(int, int)
     def selectBlock(self, x, y):
         self._analysis_cancelled = False
+        self._invalidate('detail')
+        self._clear_selection()
         if self.session is None:
             return
         if self._shown != self._frame or self.session.index.is_light:
@@ -254,12 +350,8 @@ class QuickBridge(QObject):
             if not self._request_full_analysis():
                 self.seek(self._frame)
             return
-        session, number, chroma = self.session, self._frame, self._chroma
         self._detail = '正在加载块信息…'
         self.changed.emit()
-        def fetch(cancel=None):
-            cancel.raise_if_cancelled()
-            return session.chroma_blocks(number, cancel=cancel) if chroma else session.blocks(number, cancel=cancel)
         def show(blocks):
             block = blocks.block_at(x, y) if blocks.ok else None
             if block is None:
@@ -267,14 +359,12 @@ class QuickBridge(QObject):
                 self._selected = []
             else:
                 self._selected = [block.x, block.y, block.width, block.height]
-                self._detail = (f'位置 ({block.x}, {block.y})\n尺寸 {block.width}×{block.height}'
-                                f'\nQP {block.qp if block.qp is not None else "不可用"}'
-                                f'\n类型 {block.mb_type.value}\n来源 {block.source.value}'
-                                f'\n运动矢量 {len(block.motion_vectors)}')
-                for mv in block.motion_vectors:
-                    self._detail += f'\nL{mv.list_idx} MV ({mv.pixel_dx}, {mv.pixel_dy}) ref={mv.ref_idx}'
-                for key, stat in sorted(block.extra.items()):
-                    self._detail += f'\n{key}: {stat.value}'
+                from video_analyzer.gui.views.block_detail import block_preview, block_rows
+                self._detail = '\n'.join(f'{key}: {value}' for key, value in block_rows(block))
+                image = self.images.get('base')
+                if not image.isNull():
+                    self.images.put('detail', block_preview(block, image))
+                    self._detail_version += 1
             self.selectionChanged.emit()
             self.changed.emit()
         def failed(message):
@@ -282,7 +372,7 @@ class QuickBridge(QObject):
             self._selected = []
             self.selectionChanged.emit()
             self._error(message)
-        self._submit(Worker(fetch), 'detail', show, failed=failed)
+        self._with_blocks('detail', show, failed=failed)
 
     @Slot()
     def cancel(self):
@@ -290,6 +380,7 @@ class QuickBridge(QObject):
 
     def shutdown(self):
         self.requests.reset()
+        self._overlay_cache.clear()
         self.runner.cancel_current()
         if self.session is not None:
             self.runner.submit(CleanupWorker(self.session.clear_caches))
@@ -297,7 +388,14 @@ class QuickBridge(QObject):
         self.runner.clear()
 
 
+@lru_cache(maxsize=1)
+def register_quick_types():
+    from video_analyzer.gui.quick.annotations import AnnotationCanvas
+    qmlRegisterType(AnnotationCanvas, 'VideoAnalyzer', 1, 0, 'BlockAnnotations')
+
+
 def create_engine():
+    register_quick_types()
     images = FrameImages()
     engine = QQmlApplicationEngine()
     bridge = QuickBridge(images, parent=engine)
