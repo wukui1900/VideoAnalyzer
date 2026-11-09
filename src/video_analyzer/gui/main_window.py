@@ -211,6 +211,8 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
 
         self.syntax = SyntaxTreePanel(self)
         self.syntax.node_selected.connect(self._on_syntax_selected)
+        self.syntax.nal_table.nal_selected.connect(self._on_nal_selected)
+        self.syntax.nal_table.export_requested.connect(self._export_selected_nals)
         self.syntax_dock = self._add_dock(
             labels.PANEL["syntax"], self.syntax, Qt.DockWidgetArea.RightDockWidgetArea
         )
@@ -573,6 +575,12 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._keyframes = sorted(e.decode_order for e in index.entries if e.is_idr)
         self._sync_workbench()
         self.syntax.set_nals(self.session.nals)
+        parsed = index.parse_result
+        raw_nals = (getattr(parsed, 'raw_nals', ())
+            if self.session.es.format == 'annexb' and self.session.track.codec in ('h264', 'hevc', 'vvc') else ())
+        self.syntax.nal_table.set_catalog(self.session.nals,
+            raw_nals, self.session.track.codec,
+            self.session.es.size_bytes, getattr(parsed, 'store', None))
         if stats is None:
             self._update_stats(index)
         else:
@@ -1160,6 +1168,11 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._submit(Worker(read), 'hex', self.hex_panel.show_context,
                      failed=lambda message: self.hex_panel.clear(message))
 
+    def _on_nal_selected(self, raw) -> None:
+        from types import SimpleNamespace
+        self._on_syntax_selected(SimpleNamespace(nal_index=raw.index,
+            bit_offset=raw.payload_offset*8, bit_length=raw.payload_length*8))
+
     def _on_syntax_selected(self, row) -> None:
         if row is None:
             return
@@ -1214,6 +1227,18 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
             return
         es = self.session.es
         self._export_in_background(lambda cancel=None: export_es(es, Path(path), cancel=cancel))
+
+    def _export_selected_nals(self, ranges) -> None:
+        from video_analyzer.export.nal_export import export_nals
+        if self.session is None or not ranges:
+            return
+        session = self.session
+        ranges = tuple(ranges)
+        path, _ = QFileDialog.getSaveFileName(self, '导出选中 NAL（不保证独立解码）',
+            f'{session.source.path.stem}_selected.{session.track.codec}')
+        if path:
+            self._export_in_background(lambda cancel=None: export_nals(session.es, ranges,
+                Path(path), protected_paths=(session.source.path,), cancel=cancel))
 
     def _export_json(self) -> None:
         """导出分析 JSON（FR-037）—— 调用 export/ 的同一实现。"""

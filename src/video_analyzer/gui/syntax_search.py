@@ -28,6 +28,7 @@ class SyntaxSearchMixin:
             self.act_focus.setChecked(False)
         self.syntax_dock.show()
         self.syntax_dock.raise_()
+        self.syntax.tabs.setCurrentWidget(self.syntax.tree)
         self.syntax.search.setFocus()
         self.syntax.search.selectAll()
 

@@ -26,6 +26,9 @@ QLineEdit, QSpinBox, QComboBox { background: #111d29; color: #e6eff9;
     border: 1px solid #3c5269; border-radius: 4px; padding: 5px; }
 QLineEdit:focus, QSpinBox:focus, QComboBox:focus { border-color: #54b5ef; }
 QComboBox QAbstractItemView { background: #1c2938; selection-background-color: #20577e; }
+QTabWidget#syntax_tabs::pane { background: #14202c; border: 0; }
+QTabWidget#syntax_tabs QTabBar { background: #14202c; }
+QWidget#nal_table_panel { background: #14202c; }
 QTabBar::tab { background: #1b2a39; color: #a7bcd1; padding: 8px 14px;
     border-bottom: 2px solid transparent; }
 QTabBar::tab:selected { background: #23384c; color: #ffffff; border-bottom-color: #54b5ef; }

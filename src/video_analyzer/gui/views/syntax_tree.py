@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import QAbstractItemModel, QModelIndex, Qt, Signal, QSignalBlocker, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit,
-                              QSizePolicy, QToolButton, QTreeView, QVBoxLayout, QWidget)
+                              QSizePolicy, QTabWidget, QToolButton, QTreeView, QVBoxLayout, QWidget)
 
 from video_analyzer.gui.i18n import labels
 from video_analyzer.models.enums import ParseState, SourceKind
@@ -367,13 +367,24 @@ class SyntaxTreePanel(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.scope_label)
-        layout.addLayout(controls)
-        layout.addWidget(self.result_choice)
-        layout.addWidget(self.search_status)
-        layout.addWidget(self.breadcrumb)
-        layout.addWidget(self.prepare)
-        layout.addWidget(self.tree)
+        self.search_header = QWidget(self)
+        header = QVBoxLayout(self.search_header)
+        header.setContentsMargins(0, 0, 0, 0)
+        header.addWidget(self.scope_label)
+        header.addLayout(controls)
+        header.addWidget(self.result_choice)
+        header.addWidget(self.search_status)
+        header.addWidget(self.breadcrumb)
+        header.addWidget(self.prepare)
+        layout.addWidget(self.search_header)
+        from video_analyzer.gui.views.nal_table import NalTablePanel
+        self.nal_table = NalTablePanel(self)
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName('syntax_tabs')
+        self.tabs.addTab(self.tree, '字段树')
+        self.tabs.addTab(self.nal_table, 'NAL 列表 / 导出')
+        self.tabs.currentChanged.connect(lambda index: self.search_header.setVisible(index == 0))
+        layout.addWidget(self.tabs)
 
         self.tree.selectionModel().selectionChanged.connect(self._on_selection)
 
@@ -385,6 +396,7 @@ class SyntaxTreePanel(QWidget):
         self.search_invalidated.emit()
         self.clear_search('等待当前帧语法就绪')
         self.model.set_nals(nals)
+        self.nal_table.set_catalog()
 
     def set_frame_scope(self, entry, token, *, light=False, file_name=''):
         identity=(token,entry.decode_order if entry is not None else None)
@@ -464,6 +476,7 @@ class SyntaxTreePanel(QWidget):
         self.search_status.setText(amount+' · 当前 AU 已解析字段'+(' · '+'；'.join(notes) if notes else ''))
 
     def activate_hit(self, number):
+        self.tabs.setCurrentWidget(self.tree)
         if not 0<=number<len(self.hits):
             return
         hit=self.hits[number]
