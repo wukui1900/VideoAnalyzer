@@ -64,7 +64,7 @@ SHA-256：`5c44b55634b47bfa3e3c0868eb74821f673d9e53c1646d8b782c3d110ea05ecf`。
 | §3.2.5 p40–41；p109–110 | Deblocking 输入/输出/阈值/边界强度 | VVC 已接入去块前后真实平面、A/B/有符号差分及 ROI 变化统计；逐边界强度/阈值/抽头运算详情未实现 |
 | §3.2.6 p42 | SAO 输入/输出/参数/运算详情 | VVC 已接入 SAO、ALF/CC-ALF 后真实平面及相邻阶段差分，关闭滤波时保留实际相同输出；逐 CTU 运算详情未实现 |
 | §3.2.7 p43–45；p111–113 | 最终 YUV 与逐采样详情 | 已实现原始采样表、放大像素网格与数值；高位深原值和残差符号保留 |
-| §3.2.8 p46–49；p114–118 | Heat/QP/PU/MB/引用索引/PSNR 图 | 部分：统一模式选择画面、类型、划分、QP、MV、Slice 边界及自定义组合；Widgets/Qt Quick 划分线固定屏幕线宽、放大后显示实际 QP，可调数字密度并放大选块；填色与 CSV 区分 VVC QP 和 AV1 q_index；现已增加 GUI 顺序亮度/蓝绿红预设和固定范围、Widgets 自定义两端渐变/工作区/PNG 配置元数据；Quick 自定义/完整色标及 CSV 配置关联仍缺。PU 引用索引层、CU/MB PSNR 和独立 bits/pixel 热图仍未实现 |
+| §3.2.8 p46–49；p114–118 | Heat/QP/PU/MB/引用索引/PSNR 图 | 部分：统一模式选择画面、类型、划分、QP、MV、Slice 边界及自定义组合；Widgets/Qt Quick 划分线固定屏幕线宽、放大后显示实际 QP，可调数字密度并放大选块；填色与 CSV 区分 VVC QP 和 AV1 q_index；现已增加 GUI 顺序亮度/蓝绿红预设和固定范围、Widgets 自定义两端渐变/工作区/PNG 配置元数据；Quick 已接自定义两端颜色、当前图形色标/量程、重置和可滚动侧栏；CSV 配置关联仍缺。PU 引用索引层、CU/MB PSNR 和独立 bits/pixel 热图仍未实现 |
 | §3.2.9 p50；p118–119 | Simple Motion | 部分：已有常规 MV 箭头；帧内点、短/零矢量点、非首参考索引虚线等 Simple Motion 语义尚未实现 |
 | §4.2.8 p83 | VP9 Efficiency Map | 未实现，需要 VP9 逐块真实 bools/bits 计数和算术编码通路；不能用预测类型或 QP 替代 |
 
@@ -122,4 +122,4 @@ P0 首批的能力状态、GOP 估计标记、响应式画布控制与性能基�
 [块叠加与详情改进](block-inspection.md)。Qt Quick 核心块分析已迁移，原生冷跳转和完整平台交付仍有边界。
 原站 PDF 现已重新获取；以本轮 [完善计划](intel-vpa-gap-plan.md) 中的原文核对与分阶段门禁安排后续工作。
 
-2026-11-09 后续增量：QP 色标 U3 部分交付，Widgets/Quick 的预设与固定范围、Widgets 自定义两端渐变/工作区/PNG 元数据见 [色标记录](quantizer-style.md)。Quick 自定义/完整色标、CSV 配置关联仍未完成，不外推为整行分析模式完成。
+2026-11-09 后续增量：QP 色标 U3 部分交付，Widgets/Quick 的预设与固定范围、Widgets 自定义两端渐变/工作区/PNG 元数据见 [色标记录](quantizer-style.md)。Quick 自定义两端渐变与图形色标已接入，CSV 配置关联仍未完成，不外推为整行分析模式完成。

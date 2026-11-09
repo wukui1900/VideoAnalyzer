@@ -7,7 +7,7 @@ from threading import RLock
 from functools import lru_cache
 
 from PySide6.QtCore import QObject, Property, Signal, Slot, QUrl, QTimer
-from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterType
 from PySide6.QtQuick import QQuickImageProvider
 
@@ -50,6 +50,7 @@ class QuickBridge(QObject):
     overlayChanged = Signal()
     selectionChanged = Signal()
     annotationsChanged = Signal()
+    quantizerChanged = Signal()
 
     def __init__(self, images, parent=None):
         super().__init__(parent)
@@ -75,6 +76,7 @@ class QuickBridge(QObject):
         self._label_budget = 800
         from video_analyzer.models.quantizer import QuantizerStyle
         self._quantizer_style = QuantizerStyle()
+        self._quantizer_spec = None
         self._quantizer_summary = "QP / QIndex：顺序亮度，自动范围"
         self._detail_version = 0
         self._block_target = None
@@ -83,6 +85,7 @@ class QuickBridge(QObject):
         self._overlay_cache = LruCache(max_items=8, max_bytes=64*1024**2,
                                       sizeof=overlay_result_bytes)
 
+    enabledLayers = Property('QVariantList', lambda self: [k.value for k in self._layers], notify=overlayChanged)
     status = Property(str, lambda self: self._status, notify=changed)
     frame = Property(int, lambda self: self._frame, notify=changed)
     frameCount = Property(int, lambda self: self.session.frame_count if self.session else 0, notify=changed)
@@ -95,17 +98,51 @@ class QuickBridge(QObject):
     detailSource = Property(str, lambda self: f'image://frames/detail?{self._detail_version}' if not self.images.get('detail').isNull() else '', notify=selectionChanged)
     quantizerSummary = Property(str, lambda self: self._quantizer_summary, notify=overlayChanged)
 
-    @Slot(str, bool, int, int)
-    def setQuantizerStyle(self, preset, locked, minimum, maximum):
-        from video_analyzer.models.quantizer import QuantizerStyle
-        try:
-            style = QuantizerStyle(preset, locked, minimum, maximum)
-        except ValueError as exc:
-            self._error(str(exc))
-            return
+    def _quantizer_config(self):
+        from video_analyzer.models.palette import quantizer_range
+        style = self._quantizer_style
+        minimum, maximum = (style.minimum, style.maximum) if style.locked else (
+            (int(self._quantizer_spec.min_value), int(self._quantizer_spec.max_value))
+            if self._quantizer_spec is not None else
+            quantizer_range(self.session.track.codec if self.session else None))
+        return dict(preset=style.preset, locked=style.locked,
+                    minimum=minimum, maximum=maximum,
+                    lowColor=QColor(*style.low_color).name(),
+                    highColor=QColor(*style.high_color).name())
+
+    quantizerConfig = Property('QVariantMap', _quantizer_config, notify=quantizerChanged)
+    quantizerLegendAvailable = Property(bool, lambda self: self._quantizer_spec is not None,
+                                       notify=quantizerChanged)
+
+    def _apply_quantizer(self, style):
         if style != self._quantizer_style:
             self._quantizer_style = style
             self._refresh_overlay()
+            self.quantizerChanged.emit()
+
+    @Slot(str, bool, int, int)
+    def setQuantizerStyle(self, preset, locked, minimum, maximum):
+        from dataclasses import replace
+        try:
+            self._apply_quantizer(replace(self._quantizer_style, preset=preset,
+                locked=locked, minimum=minimum, maximum=maximum))
+        except ValueError as exc:
+            self._error(str(exc))
+            self.quantizerChanged.emit()  # restore controls from the accepted configuration
+
+    @Slot(str, QColor)
+    def setQuantizerColor(self, endpoint, color):
+        from dataclasses import replace
+        if endpoint not in ('low', 'high') or not color.isValid():
+            self._error('色标端点或颜色无效')
+            return
+        self._apply_quantizer(replace(self._quantizer_style, preset='custom',
+            **{endpoint + '_color': color.getRgb()[:3]}))
+
+    @Slot()
+    def resetQuantizerStyle(self):
+        from video_analyzer.models.quantizer import QuantizerStyle
+        self._apply_quantizer(QuantizerStyle())
 
     labelBudget = Property(int, lambda self: self._label_budget, notify=annotationsChanged)
 
@@ -117,6 +154,8 @@ class QuickBridge(QObject):
 
     def _clear_annotations(self):
         self._quantizer_summary = 'QP / QIndex：图层未就绪'
+        self._quantizer_spec = None
+        self.quantizerChanged.emit()
         self.annotations = BlockAnnotations()
         self.images.put('overlay', None)
         self.overlayChanged.emit()
@@ -287,6 +326,8 @@ class QuickBridge(QObject):
 
     def _refresh_overlay(self):
         self._invalidate('overlay')
+        self._quantizer_spec = None
+        self.quantizerChanged.emit()
         if not self._layers:
             self._clear_annotations()
             return
@@ -300,11 +341,14 @@ class QuickBridge(QObject):
             _, image, note, *blocks = value
             self.images.put('overlay', image)
             self._quantizer_summary = 'QP / QIndex：无当前色标'
-            for kind, legend, *_ in value[4]:
-                if legend.colormap is not None:
-                    spec = legend.colormap
+            entries = value[4] if len(value) > 4 else ()
+            for kind, legend, available, reason, drawable, source in entries:
+                if legend.colormap is not None and available and drawable:
+                    spec = self._quantizer_spec = legend.colormap
                     unit = 'QIndex' if self.session.track.codec == 'av1' else 'QP'
-                    self._quantizer_summary = f'{unit} {spec.min_value:g}–{spec.max_value:g} · ' + ('蓝→绿→红' if spec.ramp_name == 'heat' else '低暗→高亮') + (' · 固定' if self._quantizer_style.locked else ' · 自动')
+                    preset = {'heat': '蓝→绿→红', 'sequential': '低暗→高亮', 'custom': '自定义渐变'}[spec.ramp_name]
+                    self._quantizer_summary = f'{unit} {spec.min_value:g}–{spec.max_value:g} · {preset}' + (' · 固定' if self._quantizer_style.locked else ' · 自动')
+            self.quantizerChanged.emit()
             self.annotations = value[5] if len(value) > 5 else BlockAnnotations()
             self._overlay_version += 1
             self.overlayChanged.emit()
@@ -418,6 +462,8 @@ class QuickBridge(QObject):
 def register_quick_types():
     from video_analyzer.gui.quick.annotations import AnnotationCanvas
     qmlRegisterType(AnnotationCanvas, 'VideoAnalyzer', 1, 0, 'BlockAnnotations')
+    from video_analyzer.gui.quick.quantizer_scale import QuantizerScale
+    qmlRegisterType(QuantizerScale, 'VideoAnalyzer', 1, 0, 'QuantizerScale')
 
 
 def create_engine():

@@ -171,3 +171,102 @@ def test_quantizer_style_repaints_cached_blocks_without_extraction(loaded):
     previous = bridge._quantizer_style
     bridge.setQuantizerStyle('heat', True, 50, 10)
     assert bridge._quantizer_style == previous
+
+
+def test_custom_gradient_keeps_colors_when_range_changes_and_reuses_blocks(loaded):
+    from PySide6.QtGui import QColor
+    bridge, getter, _ = loaded
+    bridge.setLayer('qp_heatmap', True)
+    bridge.runner.tasks[0].run()
+    bridge.runner.tasks[-1].run()
+    bridge.setQuantizerColor('low', QColor('#c80000'))
+    bridge.runner.tasks[-1].run()
+    bridge.setQuantizerColor('high', QColor('#0000f0'))
+    bridge.runner.tasks[-1].run()
+    bridge.setQuantizerStyle('custom', True, -12, 63)
+    bridge.runner.tasks[-1].run()
+    assert bridge.quantizerConfig == dict(preset='custom', locked=True,
+        minimum=-12, maximum=63, lowColor='#c80000', highColor='#0000f0')
+    assert bridge.quantizerLegendAvailable
+    assert bridge._quantizer_spec.low_color == (200, 0, 0)
+    assert bridge._quantizer_spec.high_color == (0, 0, 240)
+    assert '自定义渐变' in bridge.quantizerSummary
+    getter.assert_called_once()
+    style = bridge._quantizer_style
+    bridge.setQuantizerColor('wrong', QColor('red'))
+    bridge.setQuantizerColor('low', QColor())
+    assert bridge._quantizer_style == style
+    bridge.resetQuantizerStyle()
+    bridge.runner.tasks[-1].run()
+    assert bridge.quantizerConfig['preset'] == 'sequential'
+    assert not bridge.quantizerConfig['locked']
+    getter.assert_called_once()
+
+
+def test_legend_clears_immediately_on_seek_and_rejects_old_style_results(loaded):
+    from PySide6.QtGui import QColor
+    bridge, getter, _ = loaded
+    bridge.setLayer('qp_heatmap', True)
+    bridge.runner.tasks[0].run()
+    bridge.runner.tasks[-1].run()
+    assert bridge.quantizerLegendAvailable
+    bridge.setQuantizerColor('low', QColor('red'))
+    obsolete = bridge.runner.tasks[-1]
+    bridge.setQuantizerColor('low', QColor('blue'))
+    current = bridge.runner.tasks[-1]
+    current.run()
+    obsolete.run()
+    assert bridge._quantizer_spec.low_color == (0, 0, 255)
+    bridge.seek(1)
+    assert not bridge.quantizerLegendAvailable
+    getter.assert_called_once()
+
+
+def test_quantizer_scale_matches_custom_endpoints_and_clears_without_data(loaded):
+    from PySide6.QtGui import QColor
+    from video_analyzer.gui.quick.quantizer_scale import QuantizerScale
+    bridge, _, _ = loaded
+    bridge.setLayer('qp_heatmap', True)
+    bridge.runner.tasks[0].run()
+    bridge.runner.tasks[-1].run()
+    bridge.setQuantizerColor('low', QColor('#c80000'))
+    bridge.runner.tasks[-1].run()
+    bridge.setQuantizerColor('high', QColor('#0000f0'))
+    bridge.runner.tasks[-1].run()
+    scale = QuantizerScale()
+    scale.setWidth(258)
+    scale.setHeight(40)
+    scale.set_bridge(bridge)
+    def render():
+        image = QImage(258, 40, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        scale.paint(painter)
+        painter.end()
+        return image
+    image = render()
+    assert image.pixelColor(2, 8).red() >= 195
+    assert image.pixelColor(255, 8).blue() >= 235
+    middle = image.pixelColor(129, 8)
+    assert abs(middle.red()-100) <= 4 and abs(middle.blue()-120) <= 4
+    bridge.setLayer('qp_heatmap', False)
+    assert not bridge.quantizerLegendAvailable
+    assert render().pixelColor(129, 8).alpha() == 0
+
+
+@pytest.mark.parametrize('missing_backend', [True, False])
+def test_missing_quantizer_data_never_displays_valid_legend(loaded, missing_backend):
+    from video_analyzer.models.blocks import BlockInfo, BlockInfoSet
+    from video_analyzer.models.enums import AvailabilityState, MbType
+    bridge, getter, original = loaded
+    getter.return_value = (BlockInfoSet.unavailable(0, AvailabilityState.UNAVAILABLE_TOOL_MISSING,
+        '缺少测试后端') if missing_backend else BlockInfoSet(
+        frame_decode_order=0, source=original.source, availability=AvailabilityState.AVAILABLE,
+        mb_width=1, mb_height=1, blocks=(BlockInfo(x=0, y=0, width=16, height=16,
+            mb_type=MbType.INTRA_16X16, qp=None),)))
+    bridge.setLayer('qp_heatmap', True)
+    bridge.runner.tasks[0].run()
+    bridge.runner.tasks[-1].run()
+    assert not bridge.quantizerLegendAvailable
+    if missing_backend:
+        assert '缺少测试后端' in bridge.status

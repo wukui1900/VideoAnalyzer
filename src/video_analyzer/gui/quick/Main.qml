@@ -9,9 +9,15 @@ ApplicationWindow {
     width: 1400; height: 900; visible: true
     title: "Video Analyzer · Qt Quick 验证版"
     property real zoom: 1.0
-    function applyQuantizer() {
-        analysis.setQuantizerStyle(qpPreset.currentIndex === 0 ? "sequential" : "heat",
-                                   qpLock.checked, qpLow.value, qpHigh.value)
+    function applyQuantizer(preset, locked, minimum, maximum) {
+        analysis.setQuantizerStyle(preset, locked, minimum, maximum)
+    }
+    ColorDialog {
+        id: qpColorDialog
+        objectName: "qpColorDialog"
+        property string endpoint: "low"
+        title: endpoint === "low" ? "低值颜色" : "高值颜色"
+        onAccepted: analysis.setQuantizerColor(endpoint, selectedColor)
     }
     FileDialog { id: fileDialog; title: "打开码流"; onAccepted: analysis.openUrl(selectedFile) }
     header: ToolBar {
@@ -77,10 +83,15 @@ ApplicationWindow {
                 offsetY: canvas.y - viewport.contentY
             }
         }
-        ColumnLayout {
+        ScrollView {
+            id: sidebarScroll
             objectName: "analysisSidebar"
             Layout.minimumWidth: 300; Layout.maximumWidth: 400
             Layout.preferredWidth: 350; Layout.fillHeight: true
+            contentWidth: availableWidth
+            ColumnLayout {
+            width: sidebarScroll.availableWidth
+            spacing: 6
             Label { text: "图层（勾选顺序决定组合顺序）" }
             Repeater {
                 model: [ { key: "mb_partition", label: "块划分" }, { key: "qp_heatmap", label: "QP" },
@@ -90,6 +101,7 @@ ApplicationWindow {
                     required property var modelData
                     objectName: "layer_" + modelData.key
                     text: modelData.label
+                    checked: analysis.enabledLayers.indexOf(modelData.key) >= 0
                     onToggled: analysis.setLayer(modelData.key, checked)
                 }
             }
@@ -97,16 +109,86 @@ ApplicationWindow {
             Label { text: "图层透明度" }
             Slider { from: 0; to: 1; value: 0.6; onMoved: analysis.setOpacity(value) }
             Label { text: analysis.quantizerSummary; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            ComboBox {
-                id: qpPreset
-                model: ["顺序亮度", "蓝→绿→红"]
-                onActivated: applyQuantizer()
+            QuantizerScale {
+                objectName: "quantizerScale"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                visible: analysis.quantizerLegendAvailable
+                analysisBridge: analysis
+                textColor: root.palette.text
             }
-            CheckBox { id: qpLock; text: "固定 QP / QIndex 范围"; onToggled: applyQuantizer() }
-            RowLayout {
-                SpinBox { id: qpLow; from: -128; to: 254; value: 0; enabled: qpLock.checked; editable: true; onValueModified: applyQuantizer() }
-                Label { text: "至" }
-                SpinBox { id: qpHigh; from: -127; to: 255; value: 51; enabled: qpLock.checked; editable: true; onValueModified: applyQuantizer() }
+            ToolButton {
+                objectName: "editQuantizer"
+                text: qpSettings.visible ? "收起色标设置 ▴" : "调整色标 ▾"
+                onClicked: qpSettings.visible = !qpSettings.visible
+            }
+            GroupBox {
+                id: qpSettings
+                objectName: "quantizerSettings"
+                visible: false
+                Layout.fillWidth: true
+                ColumnLayout {
+                    anchors.fill: parent
+                    ComboBox {
+                        objectName: "qpPreset"
+                        Layout.fillWidth: true
+                        model: ["顺序亮度", "蓝→绿→红", "自定义渐变"]
+                        currentIndex: ["sequential", "heat", "custom"].indexOf(analysis.quantizerConfig.preset)
+                        onActivated: applyQuantizer(["sequential", "heat", "custom"][currentIndex],
+                            analysis.quantizerConfig.locked, analysis.quantizerConfig.minimum, analysis.quantizerConfig.maximum)
+                    }
+                    RowLayout {
+                        Button {
+                            objectName: "qpLowColor"
+                            text: "低值 " + analysis.quantizerConfig.lowColor
+                            onClicked: {
+                                qpColorDialog.endpoint = "low"
+                                qpColorDialog.selectedColor = analysis.quantizerConfig.lowColor
+                                qpColorDialog.open()
+                            }
+                        }
+                        Button {
+                            objectName: "qpHighColor"
+                            text: "高值 " + analysis.quantizerConfig.highColor
+                            onClicked: {
+                                qpColorDialog.endpoint = "high"
+                                qpColorDialog.selectedColor = analysis.quantizerConfig.highColor
+                                qpColorDialog.open()
+                            }
+                        }
+                    }
+                    CheckBox {
+                        objectName: "qpLock"
+                        text: "固定当前 QP / QIndex 范围"
+                        checked: analysis.quantizerConfig.locked
+                        onToggled: applyQuantizer(analysis.quantizerConfig.preset, checked,
+                            analysis.quantizerConfig.minimum, analysis.quantizerConfig.maximum)
+                    }
+                    RowLayout {
+                        SpinBox {
+                            objectName: "qpMinimum"
+                            Layout.fillWidth: true
+                            from: -128; to: Math.min(254, analysis.quantizerConfig.maximum - 1)
+                            value: analysis.quantizerConfig.minimum
+                            enabled: analysis.quantizerConfig.locked; editable: true
+                            onValueModified: applyQuantizer(analysis.quantizerConfig.preset, true, value, analysis.quantizerConfig.maximum)
+                        }
+                        Label { text: "至" }
+                        SpinBox {
+                            objectName: "qpMaximum"
+                            Layout.fillWidth: true
+                            from: Math.max(-127, analysis.quantizerConfig.minimum + 1); to: 255
+                            value: analysis.quantizerConfig.maximum
+                            enabled: analysis.quantizerConfig.locked; editable: true
+                            onValueModified: applyQuantizer(analysis.quantizerConfig.preset, true, analysis.quantizerConfig.minimum, value)
+                        }
+                    }
+                    Label {
+                        text: "范围外颜色饱和，数字保留原值；缺失值留空。自动范围按编码和当前帧确定。"
+                        Layout.fillWidth: true; wrapMode: Text.Wrap
+                    }
+                    Button { objectName: "resetQuantizer"; text: "恢复默认色标 / 自动范围"; onClicked: analysis.resetQuantizerStyle() }
+                }
             }
             Label { text: "QP 数字密度（不重新提取数据）" }
             ComboBox {
@@ -139,9 +221,10 @@ ApplicationWindow {
                 cache: false; smooth: false
             }
             ScrollView {
-                Layout.fillWidth: true; Layout.fillHeight: true
+                Layout.fillWidth: true; Layout.preferredHeight: 180
                 contentWidth: availableWidth
                 TextArea { text: analysis.detail; readOnly: true; wrapMode: TextEdit.Wrap }
+            }
             }
         }
     }

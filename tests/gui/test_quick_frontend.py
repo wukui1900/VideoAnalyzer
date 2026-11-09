@@ -85,3 +85,66 @@ def test_quick_actual_clicks_show_preview_and_zoom_selection(quick, qtbot, fixtu
     visible = annotations.mapFromScene(point)
     assert 0 <= visible.x() < annotations.width()
     assert 0 <= visible.y() < annotations.height()
+
+
+def test_quick_color_dialog_lock_and_reset_follow_accepted_configuration(quick, qtbot, fixture_path):
+    from PySide6.QtCore import QObject, QMetaObject, QPointF, Qt
+    from PySide6.QtGui import QColor
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+    engine, bridge = quick
+    root = engine.rootObjects()[0]
+    bridge.open_path(fixture_path('basic.mp4'))
+    qtbot.waitUntil(lambda: not bridge.runner.busy, timeout=30000)
+    bridge.setLayer('qp_heatmap', True)
+    qtbot.waitUntil(lambda: not bridge.runner.busy, timeout=30000)
+    edit = root.findChild(QQuickItem, 'editQuantizer')
+    point = edit.mapToScene(QPointF(edit.width()/2, edit.height()/2)).toPoint()
+    QTest.mouseClick(root, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+    qtbot.waitUntil(lambda: root.findChild(QObject, 'quantizerSettings').property('visible'))
+    dialog = root.findChild(QObject, 'qpColorDialog')
+    low = root.findChild(QQuickItem, 'qpLowColor')
+    point = low.mapToScene(QPointF(low.width()/2, low.height()/2)).toPoint()
+    QTest.mouseClick(root, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+    qtbot.waitUntil(lambda: dialog.property('visible'))
+    assert dialog.property('endpoint') == 'low'
+    dialog.setProperty('selectedColor', QColor('#22aacc'))
+    assert QMetaObject.invokeMethod(dialog, 'accepted', Qt.ConnectionType.DirectConnection)
+    qtbot.waitUntil(lambda: not bridge.runner.busy, timeout=30000)
+    QMetaObject.invokeMethod(dialog, 'close', Qt.ConnectionType.DirectConnection)
+    assert bridge.quantizerConfig['lowColor'] == '#22aacc'
+    assert root.findChild(QObject, 'qpPreset').property('currentIndex') == 2
+    assert '自定义' in bridge.quantizerSummary
+    lock = root.findChild(QObject, 'qpLock')
+    lock.setProperty('checked', True)
+    assert QMetaObject.invokeMethod(lock, 'toggled', Qt.ConnectionType.DirectConnection)
+    qtbot.waitUntil(lambda: not bridge.runner.busy, timeout=30000)
+    assert bridge.quantizerConfig['locked']
+    assert root.findChild(QObject, 'qpMinimum').property('value') == bridge.quantizerConfig['minimum']
+    assert root.findChild(QObject, 'qpMaximum').property('value') == bridge.quantizerConfig['maximum']
+    reset = root.findChild(QObject, 'resetQuantizer')
+    assert QMetaObject.invokeMethod(reset, 'clicked', Qt.ConnectionType.DirectConnection)
+    qtbot.waitUntil(lambda: not bridge.runner.busy, timeout=30000)
+    assert bridge.quantizerConfig['preset'] == 'sequential'
+    assert not lock.property('checked')
+    assert root.findChild(QObject, 'qpPreset').property('currentIndex') == 0
+
+
+@pytest.mark.parametrize('codec,maximum', [('vvc', 63), ('av1', 255)])
+def test_quick_fixed_range_starts_from_codec_range(quick, qapp, codec, maximum):
+    from types import SimpleNamespace
+    from PySide6.QtCore import QObject, QMetaObject, Qt
+    engine, bridge = quick
+    try:
+        bridge.session = SimpleNamespace(track=SimpleNamespace(codec=codec))
+        bridge._clear_annotations()
+        qapp.processEvents()
+        root = engine.rootObjects()[0]
+        assert root.findChild(QObject, 'qpMaximum').property('value') == maximum
+        lock = root.findChild(QObject, 'qpLock')
+        lock.setProperty('checked', True)
+        QMetaObject.invokeMethod(lock, 'toggled', Qt.ConnectionType.DirectConnection)
+        assert bridge._quantizer_style.locked
+        assert bridge._quantizer_style.maximum == maximum
+    finally:
+        bridge.session = None
