@@ -29,7 +29,7 @@ from video_analyzer.models.blocks import (
     OverlayLegend,
     OverlayPrimitive,
 )
-from video_analyzer.models.enums import MbType, OverlayKind
+from video_analyzer.models.enums import MbType, OverlayKind, QpGranularity, SourceKind
 
 MV_MIN_PIXELS = 0.5
 """小于此像素位移的 MV 不画箭头 —— 零矢量画出来是一片噪点。"""
@@ -146,25 +146,29 @@ def _build_mb_type(blocks: BlockInfoSet):
 
 
 def _build_qp_heatmap(blocks: BlockInfoSet):
-    prims: list[OverlayPrimitive] = []
-    values: list[int] = []
+    payload = []
+    rows = [row for row in _columns(blocks, 'x', 'y', 'width', 'height', 'qp') if row[4] is not None]
+    values = [row[4] for row in rows]
+    maximum = 255 if blocks.source == SourceKind.LIBAOM_INSPECT else 63 if blocks.source == SourceKind.VTM_TRACE else palette.QP_MAX
+    minimum, maximum = min([0, *values]), max([maximum, *values])
     # 按列批量取（v0.6，理由见 `_columns`）
-    for x, y, w, h, qp in _columns(blocks, "x", "y", "width", "height", "qp"):
-        if qp is None:
-            continue  # QP 不可得的块不着色 —— 留空比涂错好
-        values.append(qp)
-        prims.append(
-            FilledRect(x=x, y=y, width=w, height=h, rgba=palette.qp_color(qp))
-        )
+    for x, y, w, h, qp in rows:
+        payload.append(dict(x=x, y=y, width=w, height=h,
+                            rgba=palette.qp_color(qp, minimum=minimum, maximum=maximum)))
 
     subtitle = ""
     if values:
         subtitle = f"（实测 {min(values)}–{max(values)}）"
+    array = blocks.blocks.array
+    if len(rows) and list(QpGranularity).index(QpGranularity.SLICE) in array.column('qp_granularity'):
+        subtitle += ' · 含切片级值（非块级测量）'
+    if blocks.source == SourceKind.LIBAOM_INSPECT:
+        subtitle += ' · AV1 q_index'
     legend = OverlayLegend(
         title_zh=f"{palette.OVERLAY_LABELS[OverlayKind.QP_HEATMAP]}{subtitle}",
-        colormap=ColorMapSpec(min_value=palette.QP_MIN, max_value=palette.QP_MAX, ramp_name="heat"),
+        colormap=ColorMapSpec(min_value=minimum, max_value=maximum, ramp_name="heat"),
     )
-    return prims, legend
+    return _RECTANGLES.validate_python(payload), legend
 
 
 # ------------------------------------------------------------ 运动矢量
@@ -328,24 +332,26 @@ def _partition_class(b: BlockInfo) -> int:
 
 def _build_partitions(blocks: BlockInfoSet):
     prims: list[OverlayPrimitive] = []
-    for b in blocks.blocks:
+    array = getattr(blocks.blocks, 'array', None)
+    for index, (x, y, width, height) in enumerate(_columns(blocks, 'x', 'y', 'width', 'height')):
         # 宏块边界
         prims.append(
             BorderPath(
                 points=(
-                    (b.x, b.y),
-                    (b.x + b.width, b.y),
-                    (b.x + b.width, b.y + b.height),
-                    (b.x, b.y + b.height),
-                    (b.x, b.y),
+                    (x, y),
+                    (x + width, y),
+                    (x + width, y + height),
+                    (x, y + height),
+                    (x, y),
                 ),
-                rgba=(255, 255, 255, 90),
+                rgba=(210, 235, 255, 210),
                 line_width=1.0,
             )
         )
         # 子分区边界（若有）
-        for p in b.partitions:
-            if (p.width, p.height) == (b.width, b.height):
+        parts = array.partitions_at(index) if array is not None else blocks.blocks[index].partitions
+        for p in parts:
+            if (p.x, p.y, p.width, p.height) == (x, y, width, height):
                 continue
             prims.append(
                 BorderPath(
@@ -365,7 +371,7 @@ def _build_partitions(blocks: BlockInfoSet):
     legend = OverlayLegend(
         title_zh=palette.OVERLAY_LABELS[OverlayKind.MB_PARTITION],
         entries=(
-            LegendEntry(label_zh="宏块边界", rgba=(255, 255, 255, 90)),
+            LegendEntry(label_zh="块边界", rgba=(210, 235, 255, 210)),
             LegendEntry(label_zh="子分区边界", rgba=(255, 220, 120, 140)),
         ),
     )

@@ -66,6 +66,9 @@ class PictureView(QGraphicsView):
         self._overlay_item = QGraphicsPixmapItem()
         self._overlay_item.setZValue(10)
         self._scene.addItem(self._overlay_item)
+        from video_analyzer.gui.views.block_annotations import BlockAnnotationItem
+        self._annotations = BlockAnnotationItem()
+        self._scene.addItem(self._annotations)
 
         # 悬停高亮框：始终在最上层，随光标对齐到块网格
         self._hover_box = QGraphicsRectItem()
@@ -127,9 +130,13 @@ class PictureView(QGraphicsView):
         """设置叠加层图像。整层一张 QImage —— UHD 下不能逐块建 item
         （plan 风险表：8160 个 QGraphicsItem/帧不可行）。"""
         if image is None:
+            self.set_annotations(None)
             self._overlay_item.setPixmap(QPixmap())
             return
         self._overlay_item.setPixmap(QPixmap.fromImage(image))
+
+    def set_annotations(self, annotations):
+        self._annotations.set_annotations(annotations, *self._frame_size)
 
     def clear(self) -> None:
         self._sample_frame = None
@@ -137,6 +144,7 @@ class PictureView(QGraphicsView):
         self.set_region(None)
         self._base_item.setPixmap(QPixmap())
         self._overlay_item.setPixmap(QPixmap())
+        self.set_annotations(None)
         self._hover_box.setVisible(False)
         self._frame_size = (0, 0)
         self.set_blocks(None)
@@ -153,6 +161,7 @@ class PictureView(QGraphicsView):
     def set_info_visible(self, visible):
         self._info_visible = visible
         self._overlay_item.setVisible(visible)
+        self._annotations.setVisible(visible)
         if not visible:
             self._hover_box.hide()
 

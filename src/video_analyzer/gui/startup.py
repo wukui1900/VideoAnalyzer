@@ -73,6 +73,11 @@ class BackgroundCapabilityProbe(QObject):
 
     @Slot()
     def _retire(self):
+        # A queued terminal signal can arrive before QRunnable.run has returned.
+        # Deleting its parent pool at that point races native thread teardown.
+        if self._pool.activeThreadCount():
+            QTimer.singleShot(1, self._retire)
+            return
         self._worker = None
         if self._closed:
             self.deleteLater()

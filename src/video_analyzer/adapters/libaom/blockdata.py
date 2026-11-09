@@ -131,22 +131,25 @@ class _FrameJson:
         return len(bs), len(bs[0])  # (rows, cols)
 
 
-def _run_inspect(inspect: Path, ivf_path: Path, limit: int) -> list[dict]:
+def _run_inspect(inspect: Path, ivf_path: Path, limit: int, *, cancel=None) -> list[dict]:
     """跑 inspect 并解析 JSON。
 
     `-A` 抓全部层（用户决策：全量 + 缓存）。
     `--limit` 只能「从头解到第 n 帧」，libaom 无随机访问
     （research §2）—— 故顺带缓存途中所有帧。
     """
-    proc = subprocess.run(
-        [str(inspect), "-A", f"--limit={limit}", str(ivf_path)],
+    argv = [str(inspect), "-A", f"--limit={limit}", str(ivf_path)]
+    from video_analyzer.adapters.ffmpeg.runner import run
+    proc = run(argv, timeout=INSPECT_TIMEOUT, cancel=cancel, check=False) if cancel is not None else subprocess.run(
+        argv,
         capture_output=True, timeout=INSPECT_TIMEOUT, check=False,
     )
     if proc.returncode != 0:
-        tail = proc.stderr.decode("utf8", "replace").strip().splitlines()[-2:]
+        error = proc.stderr if isinstance(proc.stderr, str) else proc.stderr.decode('utf8', 'replace')
+        tail = error.strip().splitlines()[-2:]
         raise InspectUnavailable(f"inspect 执行失败：{' '.join(tail)}")
 
-    raw = proc.stdout.decode("utf8", "replace").strip()
+    raw = (proc.stdout if isinstance(proc.stdout, str) else proc.stdout.decode('utf8', 'replace')).strip()
     # inspect 输出形如 [{...},{...},] —— 尾部有多余逗号，JSON 不合法
     raw = raw.rstrip().rstrip(",").rstrip()
     if not raw.endswith("]"):
@@ -237,12 +240,20 @@ class LibaomBlockDataProvider:
         self._ivf_path: Path | None = None
         self._scanned_upto = -1
 
-    def get_blocks(self, es, frame_number: int) -> BlockInfoSet:
+    def get_blocks_cancellable(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
+        return self.get_blocks(es, frame_number, cancel=cancel)
+
+    def get_blocks(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
+        from video_analyzer.adapters.ffmpeg.runner import Cancelled
+        if cancel is not None:
+            cancel.raise_if_cancelled()
         hit = self._cache.get(frame_number)
         if hit is not None:
             return hit
         try:
-            self._extract_upto(frame_number)
+            self._extract_upto(frame_number, cancel=cancel)
+        except Cancelled:
+            raise
         except InspectUnavailable as exc:
             return BlockInfoSet.unavailable(
                 frame_number,
@@ -285,7 +296,7 @@ class LibaomBlockDataProvider:
         self._ivf_path = tmp
         return tmp
 
-    def _extract_upto(self, target: int) -> None:
+    def _extract_upto(self, target: int, *, cancel=None) -> None:
         """抓到目标帧（含），途中所有帧一并缓存。
 
         libaom 无随机访问（只有 --limit）—— 顺序解码是唯一选择，
@@ -298,8 +309,11 @@ class LibaomBlockDataProvider:
             return
         inspect = find_inspect(self._inspect_path)
         ivf = self._ensure_ivf()
-        frames = _run_inspect(inspect, ivf, target + 1)
+        frames = (_run_inspect(inspect, ivf, target + 1, cancel=cancel) if cancel is not None
+                  else _run_inspect(inspect, ivf, target + 1))
         for i, raw in enumerate(frames):
+            if cancel is not None:
+                cancel.raise_if_cancelled()
             if i not in self._cache:
                 self._cache.put(i, self._build(raw, i))
         self._scanned_upto = max(self._scanned_upto, len(frames) - 1)

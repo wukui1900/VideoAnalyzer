@@ -452,6 +452,8 @@ class AnalysisSession:
             result = result.model_copy(update={'frame_decode_order': decode_order})
             result = self._enrich_blocks(result, decode_order)
 
+        if cancel is not None:
+            cancel.raise_if_cancelled()
         self._block_cache.put(decode_order, result)
         return result
 

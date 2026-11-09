@@ -122,3 +122,43 @@ def test_changed_frame_rejects_old_block_completion(loaded):
     extraction.run()
     assert window._visible_blocks is None
     assert window.blocks_panel.rowCount() == 0
+
+
+def test_returning_to_a_frame_reuses_rendered_overlay_and_matching_annotations(loaded, monkeypatch):
+    from video_analyzer.gui import main_window
+    original = main_window.build_overlay_image
+    builder = Mock(wraps=original)
+    monkeypatch.setattr(main_window, 'build_overlay_image', builder)
+    window, getter, _ = loaded
+    window.overlay_actions[OverlayKind.MB_PARTITION].setChecked(True)
+    window.runner.tasks[-1].run()  # extract blocks
+    window.runner.tasks[-1].run()  # render
+    first = window.picture._annotations.annotations
+    assert first.paths
+    window.goto_frame(1)
+    window.runner.tasks[-1].run()  # pixels
+    window.runner.tasks[-1].run()  # blocks
+    window.runner.tasks[-1].run()  # render
+    assert builder.call_count == 2
+    window.goto_frame(0)
+    task_count = len(window.runner.tasks)
+    window.runner.tasks[-1].run()  # cached pixels and overlay; no more workers
+    assert len(window.runner.tasks) == task_count
+    assert builder.call_count == 2
+    assert getter.call_count == 2
+    assert window.picture._annotations.annotations is first
+
+
+def test_cached_overlay_cannot_override_changed_opacity_or_layer_selection(loaded):
+    window, _, _ = loaded
+    window.overlay_actions[OverlayKind.MB_PARTITION].setChecked(True)
+    window.runner.tasks[-1].run()
+    window.runner.tasks[-1].run()
+    before = len(window.runner.tasks)
+    window.state.overlay_opacity = .2
+    window._refresh_overlays()
+    assert len(window.runner.tasks) == before + 1
+    window.runner.tasks[-1].run()
+    assert all(style[1] == .2 for style, _ in window.picture._annotations.annotations.paths)
+    window.overlay_actions[OverlayKind.MB_PARTITION].setChecked(False)
+    assert not window.picture._annotations.annotations.paths

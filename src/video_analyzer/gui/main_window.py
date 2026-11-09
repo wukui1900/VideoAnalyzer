@@ -96,6 +96,9 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         # is part of the key: a late worker can never populate another file's image.
         self._image_cache = LruCache(max_items=12, max_bytes=64 * 1024**2,
                                     sizeof=lambda image: image.sizeInBytes())
+        from video_analyzer.gui.rendering import overlay_result_bytes
+        self._overlay_cache = LruCache(max_items=8, max_bytes=64 * 1024**2,
+                                      sizeof=overlay_result_bytes)
         import weakref
         _wr = weakref.ref(self)
 
@@ -515,6 +518,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
             self._selected_block_summary = None
             self.samples_panel.set_position(0, 0)
             self._image_cache.clear()
+            self._overlay_cache.clear()
             self.hex_panel.clear()
             self.close_reference()
             self._bookmarks.clear()
@@ -989,7 +993,9 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
             self._update_selection_summary()
             self._sync_workbench()
             self.blocks_panel.show_block(block, reason_zh=(
-                blocks.unavailable_reason_zh if not blocks.ok else "当前位置无块数据"))
+                blocks.unavailable_reason_zh if not blocks.ok else "当前位置无块数据"),
+                image=self.picture._base_item.pixmap().toImage(),
+                component=self.state.component, stage=self.state.stage)
             self._on_pixel_hovered(x, y)
 
         self._load_current_blocks('detail', show)
@@ -1018,6 +1024,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._visible_blocks = None
         self.picture.set_blocks(None)
         self.blocks_panel.clear_block()
+        self.picture.set_overlay(None)
         self._refresh_overlays()
 
     def _clear_overlays(self) -> None:
@@ -1084,13 +1091,25 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         frame_no = self.state.current_frame
         session, chroma, opacity = self.session, self.state.show_chroma_tree, self.state.overlay_opacity
         self._invalidate('overlay')
+        cache_key = (self.requests.generation, id(session), id(session.index), frame_no,
+                     tuple(kinds), chroma, opacity)
+        cached = self._overlay_cache.get(cache_key)
+        if cached is not None:
+            self._on_overlay_ready(cached)
+            return
 
         def render(base):
             worker = Worker(build_overlay_image, session, frame_no, tuple(kinds),
-                            chroma, opacity, include_legends=True, base=base)
+                            chroma, opacity, include_legends=True, base=base,
+                            screen_annotations=True)
             self._set_busy(True, '正在生成当前帧叠加层，可取消…')
             self._overlay_loading = True
-            self._submit(worker, 'overlay', self._on_overlay_ready)
+            def ready(result):
+                # Only accepted completions reach this callback. Old workers
+                # cannot repopulate a new file's cache after open/close.
+                self._overlay_cache.put(cache_key, result)
+                self._on_overlay_ready(result)
+            self._submit(worker, 'overlay', ready)
 
         self._load_current_blocks('overlay', render)
 
@@ -1104,6 +1123,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._overlay_loading = False
         self._set_busy(False)
         self.picture.set_overlay(image)
+        self.picture.set_annotations(blocks[2] if len(blocks) > 2 else None)
         self._analysis_observation = (frame_no, frozenset(self.state.overlays),
             FeatureStatus(FeatureState.DECODED if image is not None else FeatureState.UNAVAILABLE,
                           note or '已取得当前帧图层；各层来源与字段范围见图例'))
@@ -1296,6 +1316,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._save_preferences()
         self._opacity_timer.stop()
         self._image_cache.clear()
+        self._overlay_cache.clear()
         self.requests.reset()
         self.runner.cancel_current()
         if self.session is not None and callable(getattr(self.session, 'clear_caches', None)):

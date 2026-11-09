@@ -6,7 +6,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QWidget
+from PySide6.QtCore import QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 from video_analyzer.gui.i18n import labels
 from video_analyzer.models.blocks import BlockInfo
@@ -21,26 +23,48 @@ QP_GRANULARITY_LABELS = {
 }
 
 
-class BlockDetailPanel(QTableWidget):
-    """宏块属性表。"""
+class BlockDetailPanel(QWidget):
+    """Selected block crop, context and source-backed properties."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(0, 2, parent)
-        self.setHorizontalHeaderLabels(labels.BLOCK_DETAIL_HEADERS)
-        self.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.verticalHeader().setVisible(False)
-        self.setColumnWidth(0, 150)
-        self.horizontalHeader().setStretchLastSection(True)
-        self.setAlternatingRowColors(True)
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.preview = QLabel()
+        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview.hide()
+        self.preview_caption = QLabel()
+        self.preview_caption.setWordWrap(True)
+        self.preview_caption.hide()
+        layout.addWidget(self.preview)
+        layout.addWidget(self.preview_caption)
+        self.table = QTableWidget(0, 2, self)
+        layout.addWidget(self.table, 1)
+        self.table.setHorizontalHeaderLabels(labels.BLOCK_DETAIL_HEADERS)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setColumnWidth(0, 140)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setAlternatingRowColors(True)
+        self.table.setMinimumHeight(140)
+        self.preview_image = None
 
-    def show_block(self, block: BlockInfo | None, *, reason_zh: str = "") -> None:
+    def rowCount(self):
+        return self.table.rowCount()
+
+    def item(self, row, column):
+        return self.table.item(row, column)
+
+    def show_block(self, block: BlockInfo | None, *, reason_zh: str = "", image=None,
+                   component='YUV', stage='final') -> None:
+        self.clear_block()
         if block is None:
-            self.setRowCount(1)
-            self.setItem(0, 0, QTableWidgetItem("状态"))
+            self.table.setRowCount(1)
+            self.table.setItem(0, 0, QTableWidgetItem("状态"))
             item = QTableWidgetItem(reason_zh or "未选中宏块")
             item.setToolTip(item.text())
-            self.setItem(0, 1, item)
-            self.resizeRowToContents(0)
+            self.table.setItem(0, 1, item)
+            self.table.resizeRowToContents(0)
             return
 
         rows: list[tuple[str, str]] = [
@@ -62,7 +86,7 @@ class BlockDetailPanel(QTableWidget):
 
         for i, mv in enumerate(block.motion_vectors[:8]):
             direction = "前向 L0" if mv.list_idx == 0 else "后向 L1"
-            ref = "" if mv.ref_idx is None else f" ref={mv.ref_idx}"
+            ref = " ref=" + _or_unavailable(mv.ref_idx) + " POC=" + _or_unavailable(mv.ref_poc)
             rows.append(
                 (
                     f"MV[{i}] {direction}",
@@ -74,18 +98,86 @@ class BlockDetailPanel(QTableWidget):
         if len(block.motion_vectors) > 8:
             rows.append(("…", f"另有 {len(block.motion_vectors) - 8} 个矢量"))
 
+        for index, part in enumerate(block.partitions[:32]):
+            rows.append((f"分区[{index}]", f"({part.x}, {part.y}) {part.width}×{part.height} · {len(part.motion_vectors)} 个 MV"))
+        if len(block.partitions) > 32:
+            rows.append(('其余分区', f'{len(block.partitions) - 32} 个（图中保留全部边界）'))
+
         for name, stat in sorted(block.extra.items()):
             rows.append((f"[扩展] {name}", _extra_value(stat)))
 
-        self.setRowCount(len(rows))
+        self.table.setRowCount(len(rows))
         for r, (k, v) in enumerate(rows):
-            self.setItem(r, 0, QTableWidgetItem(k))
+            self.table.setItem(r, 0, QTableWidgetItem(k))
             item = QTableWidgetItem(v)
             item.setToolTip(v)
-            self.setItem(r, 1, item)
+            self.table.setItem(r, 1, item)
+
+        if image is not None and not image.isNull():
+            self.preview_image = block_preview(block, image)
+        if self.preview_image is not None:
+            self.preview.setPixmap(QPixmap.fromImage(self.preview_image))
+            self.preview.setToolTip('左：邻域及选块位置；右：选块放大、实际分区和 MV。最近邻缩放。')
+            self.preview.show()
+            self.preview_caption.setText(f'{component} · {stage} · ({block.x}, {block.y}) · {block.width}×{block.height} · QP {_or_unavailable(block.qp)}')
+        else:
+            self.preview_caption.setText('当前帧图像不可用；不生成示意像素')
+        self.preview_caption.show()
 
     def clear_block(self) -> None:
-        self.setRowCount(0)
+        self.table.setRowCount(0)
+        self.preview.clear()
+        self.preview.hide()
+        self.preview_caption.clear()
+        self.preview_caption.hide()
+        self.preview_image = None
+
+
+def block_preview(block, image):
+    """Bounded context and nearest-neighbour block crops from the displayed frame."""
+    rect = QRect(block.x, block.y, block.width, block.height).intersected(image.rect())
+    if rect.isEmpty():
+        return None
+    context = rect.adjusted(-max(16, rect.width()), -max(16, rect.height()),
+                            max(16, rect.width()), max(16, rect.height())).intersected(image.rect())
+    result = QImage(340, 170, QImage.Format.Format_RGB32)
+    result.fill(QColor('#111923'))
+    painter = QPainter(result)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
+    for area, source, title in ((QRectF(6, 24, 160, 140), context, '邻域 · 黄色为选块'),
+                                (QRectF(174, 24, 160, 140), rect, f'选块 · {block.width}×{block.height}')):
+        scale = min(area.width() / source.width(), area.height() / source.height())
+        target = QRectF(0, 0, source.width()*scale, source.height()*scale)
+        target.moveCenter(area.center())
+        painter.setPen(QColor('#dbeaff'))
+        painter.drawText(QRectF(area.left(), 2, area.width(), 20), Qt.AlignmentFlag.AlignCenter, title)
+        painter.drawImage(target, image, QRectF(source))
+        painter.save()
+        painter.setClipRect(target)
+        painter.translate(target.left(), target.top())
+        painter.scale(scale, scale)
+        painter.translate(-source.x(), -source.y())
+        pen = QPen(QColor('#ffdc6a'), 1)
+        pen.setCosmetic(True)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRect(QRectF(rect))
+        if source == rect:
+            for part in block.partitions:
+                painter.drawRect(QRectF(part.x, part.y, part.width, part.height))
+            from video_analyzer.gui.views.overlay_layer import _draw_arrow
+            from video_analyzer.models.blocks import Arrow
+            from video_analyzer.models import palette
+            for mv in block.motion_vectors:
+                x, y = mv.center
+                color = palette.MV_L0_COLOR if mv.list_idx == 0 else palette.MV_L1_COLOR
+                mv_pen = QPen(QColor(*color), 1)
+                mv_pen.setCosmetic(True)
+                _draw_arrow(painter, Arrow(x0=x, y0=y, x1=x+mv.pixel_dx, y1=y+mv.pixel_dy,
+                    rgba=color), 1, pen_cache={(color, 1): mv_pen})
+        painter.restore()
+    painter.end()
+    return result
 
 
 def _or_unavailable(value) -> str:

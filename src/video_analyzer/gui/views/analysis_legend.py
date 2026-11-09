@@ -18,7 +18,8 @@ class HeatScale(QWidget):
         gradient = QLinearGradient(1, 0, width, 0)
         for i in range(33):
             value = self.spec.min_value + (self.spec.max_value-self.spec.min_value)*i/32
-            gradient.setColorAt(i/32, QColor(*palette.qp_color(round(value))))
+            gradient.setColorAt(i/32, QColor(*palette.qp_color(round(value),
+                minimum=self.spec.min_value, maximum=self.spec.max_value)))
         painter.fillRect(1, 2, width, 13, gradient)
         painter.setPen(QColor('#b7cbdc'))
         painter.drawText(1, 32, f'{self.spec.min_value:g}')
@@ -76,7 +77,7 @@ class AnalysisLegendPanel(QScrollArea):
                 self._layout.addWidget(row)
             if legend.colormap:
                 self._layout.addWidget(HeatScale(legend.colormap))
-                note = QLabel('色标为显示范围；标题中的“实测”范围来自当前帧可用 QP。')
+                note = QLabel('蓝色为低值，红色为高值；范围按数据来源显示。放大后在可容纳文字的块内显示实际数值；缺失值留空。切片级值的粒度见标题和块详情。')
                 note.setWordWrap(True)
                 self._layout.addWidget(note)
         self._layout.addStretch()

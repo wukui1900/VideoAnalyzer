@@ -191,3 +191,30 @@ def test_replacing_a_probe_discards_the_old_failure(qtbot):
     finally:
         release.set()
         window.close()
+
+
+def test_closed_probe_keeps_pool_alive_until_native_worker_returns(qtbot, monkeypatch):
+    events = []
+    window = ProbeWindow(events)
+    qtbot.addWidget(window)
+    window.show()
+    entered, release, signal_sent = Event(), Event(), Event()
+    original_run = Worker.run
+
+    def run_with_delayed_return(worker):
+        original_run(worker)
+        signal_sent.set()
+        assert release.wait(3)
+
+    monkeypatch.setattr(Worker, 'run', run_with_delayed_return)
+    controller = start_capability_probe(window, probe_fn=lambda cancel: entered.set())
+    try:
+        qtbot.waitUntil(signal_sent.is_set)
+        window.close()
+        qtbot.wait(10)  # Deliver terminal signal while run() still owns the pool.
+        assert controller._worker is not None
+        release.set()
+        qtbot.waitUntil(lambda: controller._worker is None)
+    finally:
+        release.set()
+        window.close()

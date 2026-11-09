@@ -137,15 +137,27 @@ class Libde265BlockDataProvider:
             max_items=16, max_bytes=384 * 1024 * 1024, sizeof=block_set_sizeof
         )
         self._scanned = False
+        self._lib = None
+        self._decoder = None
+        self._next_index = 0
 
-    def get_blocks(self, es, frame_number: int) -> BlockInfoSet:
+    def get_blocks_cancellable(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
+        return self.get_blocks(es, frame_number, cancel=cancel)
+
+    def get_blocks(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
         """取指定帧的逐块信息。不可用时返回 unavailable 而非抛异常。"""
+        from video_analyzer.adapters.ffmpeg.runner import Cancelled
+        if cancel is not None:
+            cancel.raise_if_cancelled()
         hit = self._cache.get(frame_number)
         if hit is not None:
             return hit
         try:
-            self._scan_to(frame_number)
+            self._scan_to(frame_number, cancel=cancel)
+        except Cancelled:
+            raise
         except Exception as exc:  # noqa: BLE001
+            self.close()
             from video_analyzer.adapters.libde265.bindings import Libde265Error
 
             state = (
@@ -164,7 +176,17 @@ class Libde265BlockDataProvider:
 
     # ------------------------------------------------------------ 内部
 
-    def _scan_to(self, target: int) -> None:
+    def close(self):
+        if self._decoder is not None:
+            self._lib.free_decoder(self._decoder)
+            self._decoder = None
+        self._next_index = 0
+        self._scanned = False
+
+    def __del__(self):
+        self.close()
+
+    def _scan_to(self, target: int, *, cancel=None) -> None:
         """顺序解码到目标帧，途中所有帧都缓存。
 
         libde265 是顺序解码器，没有随机访问 —— 与 v0.1 的 PyAV
@@ -172,39 +194,42 @@ class Libde265BlockDataProvider:
         """
         if target in self._cache:
             return
-        # ⚠️ 不再用 `self._scanned` 短路（v0.5）：缓存现在是有界的，
-        # 全流扫过一遍后目标帧仍可能已被淘汰 —— 那时必须重扫，
-        # 否则会把「被淘汰」误报成「该帧无数据」。
-        # `_scanned` 保留仅作诊断用。
-
         from video_analyzer.adapters.libde265 import bindings
 
-        lib = bindings.load(self._library_path)
-        dec = lib.new_decoder()
-        try:
-            lib.push_data(dec, self._path.read_bytes())
-            lib.flush_data(dec)
+        # Retain decoder state between neighbouring frame requests. Previously
+        # every cache miss decoded the prefix again: N steps required O(N²)
+        # native work. A backwards miss after eviction still needs a restart.
+        if target < self._next_index:
+            self.close()
+        if self._scanned:
+            return
+        if self._decoder is None:
+            self._lib = bindings.load(self._library_path)
+            self._decoder = self._lib.new_decoder()
+            self._lib.push_data(self._decoder, self._path.read_bytes())
+            self._lib.flush_data(self._decoder)
+        lib, dec = self._lib, self._decoder
 
-            # libde265 需要若干轮预热才吐出第一张图（实测 7 轮）——
-            # 故「本轮无图」**不能**当作流结束，必须靠连续空轮计数判定。
-            frame_no = 0
-            empty_streak = 0
-            for _ in range(MAX_DECODE_ITERATIONS):
-                lib.decode(dec)
-                img = lib.next_picture(dec)
-                if not img:
-                    empty_streak += 1
-                    if empty_streak >= EMPTY_STREAK_LIMIT:
-                        self._scanned = True
-                        break
-                    continue
-                empty_streak = 0
-                self._cache.put(frame_no, self._extract(lib, img, frame_no))
-                frame_no += 1
-                if frame_no > target:
+        # libde265 needs warm-up rounds before the first output. One empty
+        # round is not EOF; preserve the existing empty-streak rule.
+        empty_streak = 0
+        for _ in range(MAX_DECODE_ITERATIONS):
+            if cancel is not None:
+                cancel.raise_if_cancelled()
+            lib.decode(dec)
+            img = lib.next_picture(dec)
+            if not img:
+                empty_streak += 1
+                if empty_streak >= EMPTY_STREAK_LIMIT:
+                    self._scanned = True
                     break
-        finally:
-            lib.free_decoder(dec)
+                continue
+            empty_streak = 0
+            frame_no = self._next_index
+            self._cache.put(frame_no, self._extract(lib, img, frame_no))
+            self._next_index += 1
+            if self._next_index > target:
+                return
 
     def _motion_by_cb(
         self, lib, img, coding_blocks: list[_CodingBlock]

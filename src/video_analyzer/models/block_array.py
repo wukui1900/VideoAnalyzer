@@ -222,6 +222,10 @@ class BlockArray:
     def column(self, name: str) -> np.ndarray:
         return self._data[name]
 
+    def partitions_at(self, index: int) -> tuple:
+        """Read sparse partitions without constructing a complete block view."""
+        return self._partitions.get(index, ())
+
     def extra_bytes(self) -> int:
         """旁路变长字段的内存估算。
 

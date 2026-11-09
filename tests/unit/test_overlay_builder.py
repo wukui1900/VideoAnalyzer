@@ -231,3 +231,21 @@ def test_native_cu_legend_does_not_report_legacy_16x16_bucket_as_actual_size():
     overlay = build_overlay(OverlayKind.MB_TYPE, blocks)
     assert overlay.legend.entries[0].label_zh == '帧内'
     assert overlay.primitives[0].width == 32
+
+
+def test_qp_display_range_preserves_vvc_and_av1_values_instead_of_clamping_to_avc():
+    from video_analyzer.models.enums import SourceKind
+    for source, values, maximum in ((SourceKind.VTM_TRACE, (51, 63), 63),
+                                    (SourceKind.LIBAOM_INSPECT, (63, 200), 255)):
+        data = _blocks(*(_mb(index*16, 0, qp=value, qp_granularity=QpGranularity.BLOCK)
+                         for index, value in enumerate(values))).model_copy(update={'source': source})
+        overlay = build_overlay(OverlayKind.QP_HEATMAP, data)
+        assert overlay.legend.colormap.max_value == maximum
+        assert overlay.primitives[0].rgba != overlay.primitives[1].rgba
+        if source == SourceKind.LIBAOM_INSPECT:
+            assert 'q_index' in overlay.legend.title_zh
+
+
+def test_slice_qp_fallback_is_labelled_as_slice_level():
+    data = _blocks(_mb(0, 0, qp=23, qp_granularity=QpGranularity.SLICE))
+    assert '切片级值（非块级测量）' in build_overlay(OverlayKind.QP_HEATMAP, data).legend.title_zh

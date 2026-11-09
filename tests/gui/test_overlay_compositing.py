@@ -81,3 +81,37 @@ def test_cached_arrow_pens_preserve_overlapping_alpha_and_style(qapp):
             _draw_arrow(painter, arrow, overlay.opacity)
     painter.end()
     assert actual == reference
+
+
+def test_batched_arrow_strokes_preserve_geometry_and_source_over_alpha(qapp):
+    from math import hypot
+    from PySide6.QtCore import QLineF, Qt
+    from PySide6.QtGui import QColor, QImage, QPainter, QPen
+    from video_analyzer.models.blocks import Arrow
+    arrows = (Arrow(x0=2, y0=2, x1=18, y1=17, rgba=(255, 80, 40, 160)),
+              Arrow(x0=18, y0=2, x1=2, y1=17, rgba=(30, 120, 255, 128)),
+              Arrow(x0=4, y0=4, x1=4.5, y1=4, rgba=(255, 255, 255, 200)))
+    overlay = BlockOverlay(kind=OverlayKind.MOTION_VECTOR, frame_decode_order=0,
+        opacity=.6, legend=OverlayLegend(title_zh='MV'), primitives=arrows)
+    actual = render_overlays([overlay], 24, 24)
+    reference = QImage(24, 24, QImage.Format.Format_ARGB32_Premultiplied)
+    reference.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(reference)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    for arrow in arrows:
+        pen = QPen(QColor(*arrow.rgba[:3], int(arrow.rgba[3]*.6)))
+        pen.setWidthF(1)
+        painter.setPen(pen)
+        painter.drawLine(QLineF(arrow.x0, arrow.y0, arrow.x1, arrow.y1))
+        dx, dy = arrow.x1-arrow.x0, arrow.y1-arrow.y0
+        length = hypot(dx, dy)
+        if length >= 1.5:
+            ux, uy = dx/length, dy/length
+            head = min(arrow.head_size, length*.3)
+            for sine in (.5, -.5):
+                bx = -ux*.8660254037844386 + uy*sine
+                by = -uy*.8660254037844386 - ux*sine
+                painter.drawLine(QLineF(arrow.x1, arrow.y1,
+                                       arrow.x1+bx*head, arrow.y1+by*head))
+    painter.end()
+    assert actual == reference

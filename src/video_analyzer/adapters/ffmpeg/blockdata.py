@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from video_analyzer.adapters.ffmpeg.runner import Cancelled
 
 from video_analyzer.models.cache import LruCache
 from video_analyzer.models.blocks import (
@@ -188,10 +189,17 @@ class FfmpegBlockDataProvider:
         self._frames = None
         self._next_index = 0
 
-    def get_blocks(self, es, frame_number: int) -> BlockInfoSet:
+    def get_blocks_cancellable(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
+        return self.get_blocks(es, frame_number, cancel=cancel)
+
+    def get_blocks(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
         """取指定帧的逐块信息。不可用时返回 unavailable 而非抛异常。"""
         try:
-            raw = self._frame_data(frame_number)
+            if cancel is not None:
+                cancel.raise_if_cancelled()
+            raw = self._frame_data(frame_number, cancel=cancel)
+        except Cancelled:
+            raise
         except BlockDataUnavailable as exc:
             return BlockInfoSet.unavailable(frame_number, exc.state, exc.message_zh)
         except Exception as exc:  # noqa: BLE001
@@ -207,15 +215,17 @@ class FfmpegBlockDataProvider:
                 AvailabilityState.UNAVAILABLE_NOT_LOADED,
                 "该帧未产出逐块 side data",
             )
+        if cancel is not None:
+            cancel.raise_if_cancelled()
         return _build_set(frame_number, raw)
 
     # ------------------------------------------------------------ 内部
 
-    def _frame_data(self, frame_number: int) -> _FrameBlocks | None:
+    def _frame_data(self, frame_number: int, *, cancel=None) -> _FrameBlocks | None:
         hit = self._cache.get(frame_number)
         if hit is not None:
             return hit
-        self._scan(upto=frame_number)
+        self._scan(upto=frame_number, cancel=cancel)
         return self._cache.get(frame_number)
 
     def _open_decoder(self):
@@ -255,7 +265,7 @@ class FfmpegBlockDataProvider:
     def __del__(self) -> None:
         self.close()
 
-    def _scan(self, *, upto: int) -> None:
+    def _scan(self, *, upto: int, cancel=None) -> None:
         """顺序解码到目标帧，缓存途中所有帧的 side data。
 
         **解码器跨调用常驻**（v0.6 修 O(n²)）：PyAV 无随机访问，
@@ -279,7 +289,15 @@ class FfmpegBlockDataProvider:
         if upto < self._next_index - 1 and upto not in self._cache:
             self._restart()
 
-        for frame in self._frames:
+        while True:
+            # Check before advancing the decoder so cancellation preserves the
+            # output ordinal and a new frame request can continue this stream.
+            if cancel is not None:
+                cancel.raise_if_cancelled()
+            try:
+                frame = next(self._frames)
+            except StopIteration:
+                break
             i = self._next_index
             self._next_index += 1
             if i not in self._cache:

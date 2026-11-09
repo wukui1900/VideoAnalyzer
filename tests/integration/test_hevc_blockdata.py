@@ -40,6 +40,33 @@ def _provider(fixture_path, name: str) -> Libde265BlockDataProvider:
     return Libde265BlockDataProvider(fixture_path(name))
 
 
+def test_sequential_blocks_reuse_decoder_and_match_independent_decode(fixture_path, monkeypatch):
+    from unittest.mock import Mock
+    library = bindings.load()
+    opened = Mock(wraps=library.new_decoder)
+    freed = Mock(wraps=library.free_decoder)
+    monkeypatch.setattr(library, 'new_decoder', opened)
+    monkeypatch.setattr(library, 'free_decoder', freed)
+    provider = _provider(fixture_path, 'hevc_basic.h265')
+    fresh = _provider(fixture_path, 'hevc_basic.h265')
+    try:
+        results = [provider.get_blocks(None, number) for number in range(6)]
+        assert all(result.ok and len(result.blocks) for result in results)
+        assert opened.call_count == 1
+        expected = fresh.get_blocks(None, 5)
+        assert list(results[5].blocks) == list(expected.blocks)
+        assert opened.call_count == 2
+        # A backwards miss restarts exactly once and preserves the output identity.
+        provider._cache.clear()
+        again = provider.get_blocks(None, 0)
+        assert list(again.blocks) == list(results[0].blocks)
+        assert opened.call_count == 3
+    finally:
+        provider.close()
+        fresh.close()
+    assert freed.call_count == 3
+
+
 # ============================================ 位域语义（最关键）
 
 

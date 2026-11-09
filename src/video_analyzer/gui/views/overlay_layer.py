@@ -30,6 +30,7 @@ def render_overlays(
     overlays: list[BlockOverlay],
     width: int,
     height: int,
+    *, cancel=None,
 ) -> QImage | None:
     """把多个叠加层合成为一张 RGBA 图。
 
@@ -44,12 +45,22 @@ def render_overlays(
     image = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(Qt.GlobalColor.transparent)
     painter = QPainter(image)
+    try:
+        _paint_overlays(painter, drawable, cancel=cancel)
+    finally:
+        painter.end()
+    return image
+
+
+def _paint_overlays(painter, drawable, *, cancel=None):
     colors = {}
     arrow_pens = {}
     vectors = []
     for overlay in drawable:
         layer_vectors = []
-        for prim in overlay.primitives:
+        for index, prim in enumerate(overlay.primitives):
+            if cancel is not None and index % 256 == 0:
+                cancel.raise_if_cancelled()
             if isinstance(prim, FilledRect):
                 key = (prim.rgba, overlay.opacity)
                 color = colors.get(key)
@@ -62,10 +73,10 @@ def render_overlays(
         vectors.append((overlay, layer_vectors))
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     for overlay, primitives in vectors:
-        for prim in primitives:
+        for index, prim in enumerate(primitives):
+            if cancel is not None and index % 256 == 0:
+                cancel.raise_if_cancelled()
             _draw_vector(painter, prim, overlay.opacity, arrow_pens=arrow_pens)
-    painter.end()
-    return image
 
 
 def _qcolor(rgba: tuple[int, int, int, int], opacity: float) -> QColor:
@@ -126,18 +137,19 @@ def _draw_arrow(painter: QPainter, arrow: Arrow, opacity: float, *, pen_cache=No
     dx = arrow.x1 - arrow.x0
     dy = arrow.y1 - arrow.y0
     length = (dx * dx + dy * dy) ** 0.5
-    painter.drawLine(QLineF(arrow.x0, arrow.y0, arrow.x1, arrow.y1))
+    shaft = QLineF(arrow.x0, arrow.y0, arrow.x1, arrow.y1)
     if length < 1.5:
+        painter.drawLine(shaft)
         return
 
     head = min(arrow.head_size, length * ARROW_HEAD_RATIO)
     ux, uy = dx / length, dy / length
-    # 箭头两翼：反方向 ±30°
-    for angle in (0.5236, -0.5236):
-        cos_a = 0.8660254037844386
-        sin_a = 0.5 if angle > 0 else -0.5
-        bx = -ux * cos_a + uy * sin_a
-        by = -uy * cos_a - ux * sin_a
-        painter.drawLine(
-            QLineF(arrow.x1, arrow.y1, arrow.x1 + bx * head, arrow.y1 + by * head)
-        )
+    # Preserve the same three independent source-over strokes while crossing
+    # the Python/Qt boundary once instead of three times per motion vector.
+    bx, by = -ux * 0.8660254037844386 * head, -uy * 0.8660254037844386 * head
+    sx, sy = uy * .5 * head, ux * .5 * head
+    painter.drawLines([
+        shaft,
+        QLineF(arrow.x1, arrow.y1, arrow.x1 + bx + sx, arrow.y1 + by - sy),
+        QLineF(arrow.x1, arrow.y1, arrow.x1 + bx - sx, arrow.y1 + by + sy),
+    ])
