@@ -92,6 +92,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._syncing_seek = False
         self._reference_samples = None
         self._reference_format = None
+        self._reference_context = None
         # Converted RGB images have an independent, bounded budget. Session identity
         # is part of the key: a late worker can never populate another file's image.
         self._image_cache = LruCache(max_items=12, max_bytes=64 * 1024**2,
@@ -223,6 +224,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         )
 
         self.blocks_panel = BlockDetailPanel(self)
+        self.blocks_panel.difference_requested.connect(self._jump_block_difference)
         self.blocks_dock = self._add_dock(
             labels.PANEL["blocks"], self.blocks_panel, Qt.DockWidgetArea.RightDockWidgetArea
         )
@@ -738,6 +740,8 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self.region_copy.setEnabled(False)
         self.region_values.clear()
         self._invalidate('reference')
+        self._reset_block_comparison()
+        self._reference_context = None
         self.reference_picture.clear()
         self._reference_samples = None
         if syntax_changed:
@@ -971,6 +975,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         if frame is not None and not (0 <= x < frame.width and 0 <= y < frame.height):
             self._clear_fixed_selection()
             return
+        self._reset_block_comparison()
         self._selected_pixel = (x, y)
         self._selected_block_summary = None
         self.samples_panel.set_position(x, y)
@@ -1005,6 +1010,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
                 blocks.unavailable_reason_zh if not blocks.ok else "当前位置无块数据"),
                 image=self.picture._base_item.pixmap().toImage(),
                 component=self.state.component, stage=self.state.stage)
+            self._refresh_block_comparison()
             self._on_pixel_hovered(x, y)
 
         self._load_current_blocks('detail', show)
@@ -1025,6 +1031,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
     def _on_chroma_tree_toggled(self, checked: bool) -> None:
         self.playback.pause()
         self._analysis_cancelled = False
+        self._reset_block_comparison()
         self.state.show_chroma_tree = checked
         self._selected_block_summary = None
         self._update_selection_summary()
@@ -1050,7 +1057,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._upgrading = True
         self.playback.pause()
         self._displayed_frame = None
-        for channel in ('frame', 'overlay', 'detail', 'blocks', 'reference', 'reference_scan'):
+        for channel in ('frame', 'overlay', 'detail', 'blocks', 'reference', 'reference_scan', 'block_compare'):
             self._invalidate(channel)
         self._reference_scanning = False
         self._reference_samples = None

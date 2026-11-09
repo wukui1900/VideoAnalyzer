@@ -143,6 +143,7 @@ class CanvasControlsMixin:
         self.picture.zoom_to_block(blocks.block_at(*self._selected_pixel))
 
     def _clear_fixed_selection(self):
+        self._reset_block_comparison()
         self._invalidate('detail')
         self._pending_click = None
         self.samples_panel.set_position(0, 0)

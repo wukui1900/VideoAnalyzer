@@ -85,6 +85,11 @@ class PictureView(QGraphicsView):
         self._region_item.setZValue(25)
         self._region_item.hide()
         self._scene.addItem(self._region_item)
+        self._difference_marker = QGraphicsRectItem()
+        self._difference_marker.setPen(QPen(QColor('#ff5656'), 0))
+        self._difference_marker.setZValue(30)
+        self._difference_marker.hide()
+        self._scene.addItem(self._difference_marker)
         self.region = None
         self._region_start = None
         self._sample_frame = None
@@ -110,6 +115,7 @@ class PictureView(QGraphicsView):
     # ------------------------------------------------------------ 内容
 
     def set_frame(self, frame: DecodedFrame, *, image: QImage | None = None) -> None:
+        self.set_difference_marker(None)
         if not frame.ok:
             self.clear()
             return
@@ -154,6 +160,7 @@ class PictureView(QGraphicsView):
         self.centerOn(block.x+block.width/2, block.y+block.height/2)
 
     def clear(self) -> None:
+        self.set_difference_marker(None)
         self._sample_frame = None
         self.set_pending(False)
         self.set_region(None)
@@ -303,6 +310,11 @@ class PictureView(QGraphicsView):
                     self.block_clicked.emit(*pos)
             self._press_pos = None
         super().mouseReleaseEvent(event)
+
+    def set_difference_marker(self, point):
+        self._difference_marker.setVisible(point is not None)
+        if point is not None:
+            self._difference_marker.setRect(point[0],point[1],1,1)
 
     def set_region(self, rect):
         self.region = tuple(rect) if rect is not None else None

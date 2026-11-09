@@ -11,6 +11,79 @@ from video_analyzer.gui.workers import Worker
 
 
 class ReferenceMixin:
+    def _reset_block_comparison(self, text='参考或选块已改变，等待当前数据'):
+        self._invalidate('block_compare')
+        self.blocks_panel.clear_comparison(text)
+        self.picture.set_difference_marker(None)
+        self.reference_picture.set_difference_marker(None)
+
+    def _refresh_block_comparison(self):
+        self._reset_block_comparison()
+        panel = self.blocks_panel
+        block = panel.block
+        if block is None:
+            panel.clear_comparison('请先选中当前帧的块')
+            return
+        if self.state.stage != 'final' or self.state.show_chroma_tree:
+            panel.clear_comparison('块 PSNR 当前仅支持最终重建的亮度树区域；色度树坐标域待核验')
+            return
+        frames = self._reference_samples
+        context = getattr(self, '_reference_context', None)
+        if frames is None or context is None:
+            panel.clear_comparison('请打开参考 YUV，并等待当前帧正确对齐')
+            return
+        actual, reference = frames
+        number = self.state.current_frame
+        session = self.session
+        if actual.decode_order != number or self._displayed_frame != number:
+            panel.clear_comparison('当前帧参考对齐尚未就绪')
+            return
+        index = session.index
+        entry = index.entry(number)
+        identity = dict(source=str(session.source.path),source_size_at_open=session.source.size_bytes,
+            track=session.track.index,codec=session.track.codec,
+            display_order=entry.display_order if entry is not None else None,
+            poc=entry.poc if entry is not None else None,stage='final',tree='luma',
+            block_source=block.source.value)
+        rect = (block.x,block.y,block.width,block.height)
+        panel.clear_comparison('正在计算选块原始分量 PSNR…')
+        from video_analyzer.core.block_comparison import compare_block
+        def work(*, cancel=None):
+            result = compare_block(actual,reference,rect,cancel=cancel).as_dict()
+            result['reference_context'] = dict(context)
+            result['identity'] = identity
+            result['schema_version'] = '1.0'
+            result['report_type'] = 'block_reference_comparison'
+            return result
+        def ready(report):
+            if (self.session is session and session.index is index and self._reference_samples is frames and panel.block is block
+                and self.state.current_frame == number and self.state.stage == 'final'
+                and not self.state.show_chroma_tree):
+                panel.show_comparison(report)
+                if not any(getattr(self,key,False) for key in ('_overlay_loading','_reference_scanning','_upgrading')):
+                    self.lbl_mode.setText('已完成选块参考比较')
+        self._submit(Worker(work),'block_compare',ready,
+            failed=lambda message: panel.clear_comparison(f'块比较不可用：{message}'),
+            cancelled=lambda: panel.clear_comparison('块比较已取消，可重新选块重试'))
+
+    def _jump_block_difference(self, point):
+        report = self.blocks_panel.comparison_report
+        if report is None or report['frame'] != self.state.current_frame or self._reference_samples is None:
+            return
+        x,y = point['luma_x'],point['luma_y']
+        self.samples_panel.component.setCurrentIndex('YUV'.index(point['component']))
+        self.samples_panel.set_position(x,y)
+        self._selected_pixel = (x,y)
+        self.picture.set_difference_marker((x,y))
+        self.reference_picture.set_difference_marker((x,y))
+        self.picture.set_scale(max(8,self.picture.scale_factor))
+        self.picture.centerOn(x+.5,y+.5)
+        self.samples_dock.show()
+        self.samples_dock.raise_()
+        self._reference_hovered(x,y)
+        self._update_selection_summary()
+        self.statusBar().showMessage(f"{point['component']} 首差 ({point['x']}, {point['y']})：{point['actual']} → {point['reference']}；画布 ({x}, {y})",8000)
+
     def start_full_reference_analysis(self):
         if self.session is None:
             self.reference_panel.summary.setText('请先打开码流')
@@ -41,6 +114,8 @@ class ReferenceMixin:
         self._reference_settings_changed()
 
     def close_reference(self):
+        self._reset_block_comparison('参考文件已关闭')
+        self._reference_context = None
         self._invalidate('reference')
         self._invalidate('reference_scan')
         if getattr(self, '_reference_scanning', False):
@@ -63,6 +138,8 @@ class ReferenceMixin:
         self._refresh_reference()
 
     def _refresh_reference(self):
+        self._reset_block_comparison('正在等待当前参考比较结果')
+        self._reference_context = None
         self._invalidate('reference')
         self.reference_picture.clear()
         self._reference_samples = None
@@ -93,6 +170,8 @@ class ReferenceMixin:
         def show(result):
             actual, reference, report, image = result
             self._reference_samples = actual, reference
+            self._reference_context = {key:report[key] for key in ('reference','reference_frame','order','layout')}
+            self._reference_context['offset'] = offset
             if self._reference_format is None:
                 self._reference_format = raw_format(actual)
             scale = self.picture.scale_factor
@@ -104,11 +183,14 @@ class ReferenceMixin:
                 self.reference_picture.set_scale(scale)
                 self.reference_picture.centerOn(center)
             panel.show_result(report)
+            self._refresh_block_comparison()
             if mode == 'difference' and component == 'YUV':
                 panel.summary.setText(panel.summary.text() + '\n差分预览当前显示 Y；选择 U/V 可查看色度差分。')
 
-        self._submit(Worker(compare), 'reference', show,
-                     failed=lambda message: panel.summary.setText(f'参考比较不可用：{message}'))
+        def failed(message):
+            panel.summary.setText(f'参考比较不可用：{message}')
+            self._reset_block_comparison(f'块比较不可用：{message}')
+        self._submit(Worker(compare), 'reference', show, failed=failed)
 
     def _reference_hovered(self, x, y):
         if self._reference_samples is not None:

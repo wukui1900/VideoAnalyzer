@@ -6,9 +6,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRect, QRectF, Qt
+from PySide6.QtCore import QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QHBoxLayout, QPushButton, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 from video_analyzer.gui.i18n import labels
 from video_analyzer.models.blocks import BlockInfo
@@ -26,6 +26,8 @@ QP_GRANULARITY_LABELS = {
 class BlockDetailPanel(QWidget):
     """Selected block crop, context and source-backed properties."""
 
+    difference_requested = Signal(object)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         layout = QVBoxLayout(self)
@@ -39,7 +41,23 @@ class BlockDetailPanel(QWidget):
         layout.addWidget(self.preview)
         layout.addWidget(self.preview_caption)
         self.table = QTableWidget(0, 2, self)
+        self.block = None
+        self._comparison_rows = 0
+        self.comparison_report = None
+        self.comparison_status = QLabel('选中块并打开参考 YUV，可查看块级 PSNR')
+        self.comparison_status.setWordWrap(True)
+        self.comparison_copy = QPushButton('复制块比较')
+        self.comparison_copy.clicked.connect(self._copy_comparison)
+        self.comparison_component = QComboBox()
+        self.comparison_jump = QPushButton('定位首差')
+        self.comparison_jump.clicked.connect(self._jump_difference)
+        controls = QHBoxLayout()
+        for widget in (self.comparison_copy,self.comparison_component,self.comparison_jump):
+            controls.addWidget(widget)
+        layout.addWidget(self.comparison_status)
+        layout.addLayout(controls)
         layout.addWidget(self.table, 1)
+        self.clear_comparison()
         self.table.setHorizontalHeaderLabels(labels.BLOCK_DETAIL_HEADERS)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
@@ -67,6 +85,7 @@ class BlockDetailPanel(QWidget):
             self.table.resizeRowToContents(0)
             return
 
+        self.block = block
         rows = block_rows(block)
 
         self.table.setRowCount(len(rows))
@@ -87,7 +106,53 @@ class BlockDetailPanel(QWidget):
             self.preview_caption.setText('当前帧图像不可用；不生成示意像素')
         self.preview_caption.show()
 
+    def clear_comparison(self, text='选中块并打开参考 YUV，可查看块级 PSNR'):
+        for _ in range(self._comparison_rows):
+            self.table.removeRow(0)
+        self._comparison_rows = 0
+        self.comparison_report = None
+        self.comparison_status.setText(text)
+        self.comparison_copy.setEnabled(False)
+        self.comparison_jump.setEnabled(False)
+        self.comparison_component.clear()
+        self.comparison_component.setEnabled(False)
+
+    def show_comparison(self, report):
+        self.clear_comparison()
+        self.comparison_report = report
+        context = report['reference_context']
+        self.comparison_status.setText(f"D{report['frame']} ↔ 参考帧 {context['reference_frame']} · 选块原始分量 PSNR" +
+            (' · 仅统计画面内有效区域' if report['clipped'] else ''))
+        self.comparison_status.setToolTip(f"参考快照：{context['reference']} · {context['order']} · {context['layout']}\n亮度区域 {report['luma_rect']}")
+        for row,plane in enumerate(report['planes']):
+            value = '∞ / exact' if plane['exact'] else f"{plane['psnr_db']:.4f} dB"
+            value += f" · MSE {plane['mse']:.6g} · 不同 {plane['mismatches']}/{plane['sample_count']}\n分量区域 {plane['rect']}"
+            self.table.insertRow(row)
+            self.table.setItem(row,0,QTableWidgetItem(f"{plane['component']} 块 PSNR"))
+            item = QTableWidgetItem(value)
+            item.setToolTip(value)
+            self.table.setItem(row,1,item)
+            self.table.resizeRowToContents(row)
+            if plane['first_difference'] is not None:
+                self.comparison_component.addItem(plane['component'],plane['first_difference'])
+        self._comparison_rows = len(report['planes'])
+        self.comparison_copy.setEnabled(True)
+        self.comparison_component.setEnabled(self.comparison_component.count()>0)
+        self.comparison_jump.setEnabled(self.comparison_component.count()>0)
+
+    def _copy_comparison(self):
+        if self.comparison_report is not None:
+            import json
+            QApplication.clipboard().setText(json.dumps(self.comparison_report,ensure_ascii=False,allow_nan=False,indent=2))
+
+    def _jump_difference(self):
+        point = self.comparison_component.currentData()
+        if point is not None:
+            self.difference_requested.emit(dict(point,component=self.comparison_component.currentText()))
+
     def clear_block(self) -> None:
+        self.clear_comparison()
+        self.block = None
         self.table.setRowCount(0)
         self.preview.clear()
         self.preview.hide()
