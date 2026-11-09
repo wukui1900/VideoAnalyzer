@@ -27,6 +27,7 @@ class ViewState:
     overlays: list[str] = field(default_factory=list)
     overlay_opacity: float = 0.6
     label_budget: int = 800
+    quantizer_style: dict = field(default_factory=lambda: {"preset": "sequential"})
     stage: str = 'final'
     component: str = 'YUV'
     color_matrix: str = 'bt601'

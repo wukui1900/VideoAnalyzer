@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import json
 import struct
 import zlib
 from pathlib import Path
@@ -93,7 +94,7 @@ def _draw_line(rgb, x0, y0, x1, y1, rgba, opacity, w, h) -> None:
     rgb[ys, xs] = np.clip(src * alpha + old * (1 - alpha), 0, 255).astype(np.uint8)
 
 
-def write_png(rgb: np.ndarray, out_path: Path) -> Path:
+def write_png(rgb: np.ndarray, out_path: Path, *, metadata=None) -> Path:
     """写 PNG。自己实现编码以避免引入 Pillow 依赖。"""
     h, w = rgb.shape[:2]
     raw = bytearray()
@@ -113,6 +114,7 @@ def write_png(rgb: np.ndarray, out_path: Path) -> Path:
     png = (
         b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", ihdr)
+        + (chunk(b"tEXt", b"VideoAnalyzer\x00" + json.dumps(metadata, ensure_ascii=True).encode("ascii")) if metadata is not None else b"")
         + chunk(b"IDAT", zlib.compress(bytes(raw), 6))
         + chunk(b"IEND", b"")
     )
@@ -125,18 +127,18 @@ def export_frame_png(
     frame: DecodedFrame,
     out_path: Path,
     overlays: list[BlockOverlay] | None = None,
-    *, component='YUV', matrix='bt601', full_range=False,
+    *, component='YUV', matrix='bt601', full_range=False, metadata=None,
 ) -> Path:
     """导出单帧（含叠加层）为 PNG。"""
     if not frame.ok:
         raise ValueError(f"该帧不可用：{frame.error_zh}")
     return write_png(compose(frame, overlays, component=component, matrix=matrix,
-                             full_range=full_range), out_path)
+                             full_range=full_range), out_path, metadata=metadata)
 
 
 def export_session_frame_png(session, frame_no, out_path, *, kinds=(),
                              chroma=False, opacity=0.6, component='YUV',
-                             matrix='bt601', full_range=False, stage='final', cancel=None):
+                             matrix='bt601', full_range=False, stage='final', quantizer_style=None, cancel=None):
     """后台导出入口：所有视图选项均为调用时快照，使用正确的几何/色度通道。"""
     from video_analyzer.core.overlay_builder import build_overlay
 
@@ -152,11 +154,17 @@ def export_session_frame_png(session, frame_no, out_path, *, kinds=(),
             cancel.raise_if_cancelled()
         blocks = (session.chroma_blocks(frame_no, cancel=cancel) if chroma else
                   session.blocks_for_overlay(frame_no, kind, cancel=cancel))
-        overlay = build_overlay(kind, blocks, opacity=opacity)
+        overlay = build_overlay(kind, blocks, opacity=opacity, quantizer_style=quantizer_style)
         if not overlay.ok:
             raise ValueError(f"所选叠加层不可用：{overlay.unavailable_reason_zh}")
         overlays.append(overlay)
     if cancel is not None:
         cancel.raise_if_cancelled()
+    metadata = None
+    if quantizer_style is not None:
+        metadata = dict(version=1, decode_order=frame_no, stage=stage,
+                        component=component, matrix=matrix, full_range=full_range,
+                        quantizer_style=quantizer_style.to_dict(),
+                        legends=[o.legend.model_dump(mode='json') for o in overlays])
     return export_frame_png(frame, out_path, overlays, component=component,
-                            matrix=matrix, full_range=full_range)
+                            matrix=matrix, full_range=full_range, metadata=metadata)

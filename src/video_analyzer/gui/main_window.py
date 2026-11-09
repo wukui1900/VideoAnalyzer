@@ -1093,8 +1093,10 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         frame_no = self.state.current_frame
         session, chroma, opacity = self.session, self.state.show_chroma_tree, self.state.overlay_opacity
         self._invalidate('overlay')
+        from video_analyzer.models.quantizer import QuantizerStyle
+        quantizer_style = QuantizerStyle.from_dict(self.state.quantizer_style)
         cache_key = (self.requests.generation, id(session), id(session.index), frame_no,
-                     tuple(kinds), chroma, opacity)
+                     tuple(kinds), chroma, opacity, quantizer_style)
         cached = self._overlay_cache.get(cache_key)
         if cached is not None:
             self._on_overlay_ready(cached)
@@ -1103,7 +1105,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         def render(base):
             worker = Worker(build_overlay_image, session, frame_no, tuple(kinds),
                             chroma, opacity, include_legends=True, base=base,
-                            screen_annotations=True)
+                            screen_annotations=True, quantizer_style=quantizer_style)
             self._set_busy(True, '正在生成当前帧叠加层，可取消…')
             self._overlay_loading = True
             def ready(result):
@@ -1250,11 +1252,14 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         component, matrix, full_range = self.state.component, self.state.color_matrix, self.state.full_range
 
         stage = self.state.stage
+        from video_analyzer.models.quantizer import QuantizerStyle
+        quantizer_style = QuantizerStyle.from_dict(self.state.quantizer_style)
 
         def export(*, cancel=None):
             return export_session_frame_png(session, frame_no, Path(path), kinds=kinds,
                                             chroma=chroma, opacity=opacity, component=component,
-                                            matrix=matrix, full_range=full_range, stage=stage, cancel=cancel)
+                                            matrix=matrix, full_range=full_range, stage=stage,
+                                            quantizer_style=quantizer_style, cancel=cancel)
 
         self._export_in_background(export)
 

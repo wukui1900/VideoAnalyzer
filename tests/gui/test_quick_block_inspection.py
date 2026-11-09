@@ -154,3 +154,20 @@ def test_quick_annotation_surface_stays_within_viewport_when_zoomed(qapp):
             root.close()
         engine.deleteLater()
         qapp.processEvents()
+
+
+def test_quantizer_style_repaints_cached_blocks_without_extraction(loaded):
+    bridge, getter, _ = loaded
+    bridge.setLayer('qp_heatmap', True)
+    bridge.runner.tasks[0].run()
+    bridge.runner.tasks[-1].run()
+    initial = bridge.images.get('overlay').copy()
+    bridge.setQuantizerStyle('heat', True, 0, 63)
+    bridge.runner.tasks[-1].run()
+    getter.assert_called_once()
+    assert bridge.images.get('overlay') != initial
+    assert '0–63' in bridge.quantizerSummary
+    assert '固定' in bridge.quantizerSummary
+    previous = bridge._quantizer_style
+    bridge.setQuantizerStyle('heat', True, 50, 10)
+    assert bridge._quantizer_style == previous

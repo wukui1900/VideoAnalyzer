@@ -163,3 +163,41 @@ def test_shift_drag_selects_source_pixels_and_measures_current_frame(window, qtb
     qtbot.waitUntil(lambda: window.region_copy.isEnabled(), timeout=5000)
     assert window.picture.region == (30, 30, 21, 31)
     assert '651 样本' in window.region_values.text()
+
+
+def test_quantizer_workspace_roundtrip_and_invalid_config(window, qtbot, tmp_path, monkeypatch):
+    from video_analyzer.models.quantizer import QuantizerStyle
+    from video_analyzer.gui.workspace import validate_workspace
+    style = QuantizerStyle('custom', True, -12, 63, (10, 20, 30), (200, 240, 255))
+    monkeypatch.setattr('video_analyzer.gui.views.quantizer_editor.edit_quantizer_style', lambda *args: style)
+    window._edit_quantizer_style()
+    assert window.state.quantizer_style == style.to_dict()
+    snapshot = window.workspace_snapshot()
+    path = tmp_path / 'palette.vawork'
+    write_workspace(path, snapshot)
+    assert read_workspace(path)['view']['quantizer_style']['minimum'] == -12
+    window.load_workspace(path)
+    wait_frame(window, qtbot, 0)
+    assert QuantizerStyle.from_dict(window.state.quantizer_style) == style
+    snapshot['view']['quantizer_style']['minimum'] = 255
+    with pytest.raises(ValueError):
+        validate_workspace(snapshot)
+
+
+def test_widgets_palette_edit_uses_existing_blocks_and_keeps_range(window, qtbot, monkeypatch):
+    from unittest.mock import Mock
+    from video_analyzer.models.quantizer import QuantizerStyle
+    window.overlay_actions[OverlayKind.QP_HEATMAP].setChecked(True)
+    wait_frame(window, qtbot, 0)
+    getter = Mock(wraps=window.session.blocks)
+    monkeypatch.setattr(window.session, 'blocks', getter)
+    style = QuantizerStyle('custom', True, -12, 63, (10, 20, 30), (200, 240, 255))
+    monkeypatch.setattr('video_analyzer.gui.views.quantizer_editor.edit_quantizer_style', lambda *args: style)
+    window._edit_quantizer_style()
+    wait_frame(window, qtbot, 0)
+    getter.assert_not_called()
+    assert window.legend_panel.quantizer_range == (-12, 63)
+    window.goto_frame(1)
+    wait_frame(window, qtbot, 1)
+    assert window.legend_panel.quantizer_range == (-12, 63)
+    assert QuantizerStyle.from_dict(window.state.quantizer_style) == style

@@ -161,13 +161,18 @@ def quantizer_range(source_or_codec, values=()) -> tuple[int, int]:
     return low, high
 
 
-def qp_color(qp: int, *, minimum: int = QP_MIN, maximum: int = QP_MAX) -> Rgba:
-    """QP → 颜色（蓝=低 QP 高质量，红=高 QP 低质量）。
+def qp_color(qp: int, *, minimum: int = QP_MIN, maximum: int = QP_MAX,
+             ramp_name="heat", low_color=(24, 24, 24), high_color=(255, 255, 255)) -> Rgba:
+    """Quantizer colour with clamped display range; raw values stay unchanged.
 
-    heat 色带的简化实现，与 YUView 的 ``defaultRange ... heat`` 语义一致。
+    The legacy heat default preserves the YUView contract. GUI callers pass
+    their explicit sequential/custom configuration.
     """
     span = maximum - minimum
     t = 0.0 if span == 0 else max(0.0, min(1.0, (qp - minimum) / span))
+    if ramp_name != "heat":
+        low, high = ((24, 24, 24), (255, 255, 255)) if ramp_name == "sequential" else (low_color, high_color)
+        return (*tuple(round(a + (b-a)*t) for a, b in zip(low, high)), 160)
     if t < 0.5:
         f = t * 2
         return (0, int(255 * f), int(255 * (1 - f)), 160)

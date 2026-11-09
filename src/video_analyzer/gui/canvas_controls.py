@@ -73,6 +73,7 @@ class CanvasControlsMixin:
         menu.addAction(self.act_stage_comparison)
         menu.addAction('放大原始采样表', self.samples_panel.open_large_view)
         menu.addAction('放大固定选块', self._zoom_selected_block)
+        menu.addAction('QP / QIndex 色标与范围…', self._edit_quantizer_style)
         density_menu = menu.addMenu('QP 数字密度')
         self._annotation_group = QActionGroup(self)
         self.annotation_actions = {}
@@ -118,6 +119,15 @@ class CanvasControlsMixin:
         self.canvas_opacity_label.setText(f'{self.opacity_control.value()}%')
         self.picture.set_label_budget(self.state.label_budget)
         self.annotation_actions[self.state.label_budget].setChecked(True)
+
+    def _edit_quantizer_style(self):
+        from video_analyzer.gui.views.quantizer_editor import edit_quantizer_style
+        from video_analyzer.models.quantizer import QuantizerStyle
+        style = QuantizerStyle.from_dict(self.state.quantizer_style)
+        result = edit_quantizer_style(self, style, getattr(self.legend_panel, 'quantizer_range', None))
+        if result is not None and result != style:
+            self.state.quantizer_style = result.to_dict()
+            self._refresh_overlays()
 
     def _set_label_budget(self, budget):
         self.picture.set_label_budget(budget)

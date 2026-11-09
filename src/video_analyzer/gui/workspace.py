@@ -62,6 +62,8 @@ def validate_workspace(data):
         any(not isinstance(item, str) or item not in {kind.value for kind in OverlayKind}
             for item in state['overlays'])):
         raise ValueError('工作区视图参数无效')
+    from video_analyzer.models.quantizer import QuantizerStyle
+    state["quantizer_style"] = QuantizerStyle.from_dict(state["quantizer_style"]).to_dict()
     marks = data.get('bookmarks', [])
     if not isinstance(marks, list) or len(marks) > 10000 or any(not _integer(n, 0, 2**31 - 1) for n in marks):
         raise ValueError('工作区帧标记无效')

@@ -73,6 +73,9 @@ class QuickBridge(QObject):
         self._width, self._height = 0, 0
         self.annotations = BlockAnnotations()
         self._label_budget = 800
+        from video_analyzer.models.quantizer import QuantizerStyle
+        self._quantizer_style = QuantizerStyle()
+        self._quantizer_summary = "QP / QIndex：顺序亮度，自动范围"
         self._detail_version = 0
         self._block_target = None
         self._block_waiters = {}
@@ -90,6 +93,20 @@ class QuickBridge(QObject):
     detail = Property(str, lambda self: self._detail, notify=changed)
     selected = Property('QVariantList', lambda self: self._selected, notify=selectionChanged)
     detailSource = Property(str, lambda self: f'image://frames/detail?{self._detail_version}' if not self.images.get('detail').isNull() else '', notify=selectionChanged)
+    quantizerSummary = Property(str, lambda self: self._quantizer_summary, notify=overlayChanged)
+
+    @Slot(str, bool, int, int)
+    def setQuantizerStyle(self, preset, locked, minimum, maximum):
+        from video_analyzer.models.quantizer import QuantizerStyle
+        try:
+            style = QuantizerStyle(preset, locked, minimum, maximum)
+        except ValueError as exc:
+            self._error(str(exc))
+            return
+        if style != self._quantizer_style:
+            self._quantizer_style = style
+            self._refresh_overlay()
+
     labelBudget = Property(int, lambda self: self._label_budget, notify=annotationsChanged)
 
     @Slot(int)
@@ -99,6 +116,7 @@ class QuickBridge(QObject):
             self.annotationsChanged.emit()
 
     def _clear_annotations(self):
+        self._quantizer_summary = 'QP / QIndex：图层未就绪'
         self.annotations = BlockAnnotations()
         self.images.put('overlay', None)
         self.overlayChanged.emit()
@@ -277,10 +295,16 @@ class QuickBridge(QObject):
         if self._shown != self._frame:
             return
         key = (self.requests.generation, id(self.session), id(self.session.index), self._frame,
-               tuple(self._layers), self._chroma, self._opacity)
+               tuple(self._layers), self._chroma, self._opacity, self._quantizer_style)
         def show(value):
             _, image, note, *blocks = value
             self.images.put('overlay', image)
+            self._quantizer_summary = 'QP / QIndex：无当前色标'
+            for kind, legend, *_ in value[4]:
+                if legend.colormap is not None:
+                    spec = legend.colormap
+                    unit = 'QIndex' if self.session.track.codec == 'av1' else 'QP'
+                    self._quantizer_summary = f'{unit} {spec.min_value:g}–{spec.max_value:g} · ' + ('蓝→绿→红' if spec.ramp_name == 'heat' else '低暗→高亮') + (' · 固定' if self._quantizer_style.locked else ' · 自动')
             self.annotations = value[5] if len(value) > 5 else BlockAnnotations()
             self._overlay_version += 1
             self.overlayChanged.emit()
@@ -293,12 +317,14 @@ class QuickBridge(QObject):
         self._error('正在提取块数据并生成叠加层…')
         session, number = self.session, self._frame
         layers, chroma, opacity = tuple(self._layers), self._chroma, self._opacity
+        quantizer_style = self._quantizer_style
         def render(base):
             def ready(value):
                 self._overlay_cache.put(key, value)
                 show(value)
             self._submit(Worker(build_overlay_image, session, number, layers, chroma, opacity,
-                include_legends=True, screen_annotations=True, base=base), 'overlay', ready)
+                include_legends=True, screen_annotations=True, base=base,
+                quantizer_style=quantizer_style), 'overlay', ready)
         self._with_blocks('overlay', render)
 
     def _with_blocks(self, consumer, ready, failed=None):

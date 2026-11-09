@@ -433,6 +433,8 @@ class ColorMapSpec(BaseModel):
     min_value: float
     max_value: float
     ramp_name: str = "heat"
+    low_color: tuple[int, int, int] = (24, 24, 24)
+    high_color: tuple[int, int, int] = (255, 255, 255)
 
 
 class OverlayLegend(BaseModel):

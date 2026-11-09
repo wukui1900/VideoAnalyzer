@@ -69,7 +69,7 @@ def _columns(blocks: BlockInfoSet, *names: str):
 
 
 def build_overlay(
-    kind: OverlayKind, blocks: BlockInfoSet, *, opacity: float = 0.6
+    kind: OverlayKind, blocks: BlockInfoSet, *, opacity: float = 0.6, quantizer_style=None
 ) -> BlockOverlay:
     """构造指定类型的叠加层。
 
@@ -96,7 +96,8 @@ def build_overlay(
         OverlayKind.GEO_PARTITION: _build_geo_partition,
         OverlayKind.AFFINE_CONTROL: _build_affine_control,
     }[kind]
-    primitives, legend = builder(blocks)
+    primitives, legend = (builder(blocks, quantizer_style) if kind == OverlayKind.QP_HEATMAP
+                          else builder(blocks))
 
     return BlockOverlay(
         kind=kind,
@@ -145,15 +146,18 @@ def _build_mb_type(blocks: BlockInfoSet):
 
 
 
-def _build_qp_heatmap(blocks: BlockInfoSet):
+def _build_qp_heatmap(blocks: BlockInfoSet, style=None):
     payload = []
     rows = [row for row in _columns(blocks, 'x', 'y', 'width', 'height', 'qp') if row[4] is not None]
     values = [row[4] for row in rows]
     minimum, maximum = palette.quantizer_range(blocks.source, values)
+    if style is not None and style.locked:
+        minimum, maximum = style.minimum, style.maximum
+    colors = style.color_options() if style is not None else {}
     # 按列批量取（v0.6，理由见 `_columns`）
     for x, y, w, h, qp in rows:
         payload.append(dict(x=x, y=y, width=w, height=h,
-                            rgba=palette.qp_color(qp, minimum=minimum, maximum=maximum)))
+                            rgba=palette.qp_color(qp, minimum=minimum, maximum=maximum, **colors)))
 
     subtitle = ""
     if values:
@@ -165,7 +169,7 @@ def _build_qp_heatmap(blocks: BlockInfoSet):
         subtitle += ' · AV1 q_index'
     legend = OverlayLegend(
         title_zh=f"{palette.OVERLAY_LABELS[OverlayKind.QP_HEATMAP]}{subtitle}",
-        colormap=ColorMapSpec(min_value=minimum, max_value=maximum, ramp_name="heat"),
+        colormap=ColorMapSpec(min_value=minimum, max_value=maximum, **(colors or {"ramp_name": "heat"})),
     )
     return _RECTANGLES.validate_python(payload), legend
 

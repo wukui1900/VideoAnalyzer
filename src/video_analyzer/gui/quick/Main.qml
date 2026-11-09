@@ -9,6 +9,10 @@ ApplicationWindow {
     width: 1400; height: 900; visible: true
     title: "Video Analyzer · Qt Quick 验证版"
     property real zoom: 1.0
+    function applyQuantizer() {
+        analysis.setQuantizerStyle(qpPreset.currentIndex === 0 ? "sequential" : "heat",
+                                   qpLock.checked, qpLow.value, qpHigh.value)
+    }
     FileDialog { id: fileDialog; title: "打开码流"; onAccepted: analysis.openUrl(selectedFile) }
     header: ToolBar {
         RowLayout {
@@ -92,6 +96,18 @@ ApplicationWindow {
             CheckBox { text: "色度树"; onToggled: analysis.setChroma(checked) }
             Label { text: "图层透明度" }
             Slider { from: 0; to: 1; value: 0.6; onMoved: analysis.setOpacity(value) }
+            Label { text: analysis.quantizerSummary; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            ComboBox {
+                id: qpPreset
+                model: ["顺序亮度", "蓝→绿→红"]
+                onActivated: applyQuantizer()
+            }
+            CheckBox { id: qpLock; text: "固定 QP / QIndex 范围"; onToggled: applyQuantizer() }
+            RowLayout {
+                SpinBox { id: qpLow; from: -128; to: 254; value: 0; enabled: qpLock.checked; editable: true; onValueModified: applyQuantizer() }
+                Label { text: "至" }
+                SpinBox { id: qpHigh; from: -127; to: 255; value: 51; enabled: qpLock.checked; editable: true; onValueModified: applyQuantizer() }
+            }
             Label { text: "QP 数字密度（不重新提取数据）" }
             ComboBox {
                 model: ["关闭", "稀疏", "标准", "密集"]

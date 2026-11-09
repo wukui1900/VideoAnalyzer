@@ -19,7 +19,8 @@ class HeatScale(QWidget):
         for i in range(33):
             value = self.spec.min_value + (self.spec.max_value-self.spec.min_value)*i/32
             gradient.setColorAt(i/32, QColor(*palette.qp_color(round(value),
-                minimum=self.spec.min_value, maximum=self.spec.max_value)))
+                minimum=self.spec.min_value, maximum=self.spec.max_value, ramp_name=self.spec.ramp_name,
+                low_color=self.spec.low_color, high_color=self.spec.high_color)))
         painter.fillRect(1, 2, width, 13, gradient)
         painter.setPen(QColor('#b7cbdc'))
         painter.drawText(1, 32, f'{self.spec.min_value:g}')
@@ -38,6 +39,7 @@ class AnalysisLegendPanel(QScrollArea):
         self.clear()
 
     def clear(self, text='选择分析模式，查看对应颜色、数值范围和数据来源。'):
+        self.quantizer_range = None
         while self._layout.count():
             item = self._layout.takeAt(0)
             if item.widget():
@@ -77,7 +79,9 @@ class AnalysisLegendPanel(QScrollArea):
                 self._layout.addWidget(row)
             if legend.colormap:
                 self._layout.addWidget(HeatScale(legend.colormap))
-                note = QLabel('蓝色为低值，红色为高值；范围按数据来源显示。放大后在可容纳文字的块内显示实际数值；缺失值留空。切片级值的粒度见标题和块详情。')
+                self.quantizer_range = (int(legend.colormap.min_value), int(legend.colormap.max_value))
+                description = {'heat': '蓝色为低值，红色为高值', 'sequential': '数值越大越亮', 'custom': '自定义低值→高值渐变'}[legend.colormap.ramp_name]
+                note = QLabel(description + '；范围见色标。详情菜单可调色或锁定范围；超范围颜色饱和，数字保留原值，缺失值留空。切片级粒度见标题和块详情。')
                 note.setWordWrap(True)
                 self._layout.addWidget(note)
         self._layout.addStretch()

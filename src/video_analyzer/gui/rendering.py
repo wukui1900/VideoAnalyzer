@@ -14,7 +14,7 @@ def overlay_result_bytes(result):
     return size
 
 
-def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, include_legends=False, base=None, screen_annotations=False, cancel=None):
+def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, include_legends=False, base=None, screen_annotations=False, quantizer_style=None, cancel=None):
     """All worker inputs are snapshots; never read mutable window state."""
     if cancel is not None:
         cancel.raise_if_cancelled()
@@ -43,7 +43,7 @@ def build_overlay_image(session, frame_no, kinds, chroma, opacity, *, include_le
         if not chroma and k in (OverlayKind.GEO_PARTITION, OverlayKind.AFFINE_CONTROL):
             got = session.blocks_for_overlay(frame_no, k, cancel=cancel)
             blocks = got
-        overlay = build_overlay(k, blocks, opacity=opacity)
+        overlay = build_overlay(k, blocks, opacity=opacity, quantizer_style=quantizer_style)
         overlays.append(overlay)
         layer_sources.append(blocks.source.value)
         title = palette.OVERLAY_LABELS[k]
