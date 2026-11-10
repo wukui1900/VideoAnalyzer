@@ -2,6 +2,8 @@
 
 2026-11-10。用户反馈 `python analyze.py` 启动后尚未打开视频，空窗口就很卡。本批以 `3c7d3cb` 为修改前基线，处理空窗口的初始化与布局开销；不将它表述为视频提取、解码、播放或 Windows GPU 性能已经完成验收。
 
+后续已收到 [用户 Windows 本地诊断与排期](reviews/2026-11-10-local-windows-startup-plan.md)：该用例约 5–6 秒后出窗，主要构造开销指向 `_build_docks`，另有 FFmpeg git 版本登记失败及错误 Python 环境。现行计划新增 ENV1/FFM1、细化 WIN1a；本页下方保留 `5806e8b` 的既有实现和 Linux 对比，不代表这些新问题已经修复。用户计时摘要需要统一同轮/嵌套口径，不能与 Linux 数据直接合并。
+
 ## 改动与依据
 
 1. **统计图表按需加载**。原先主窗口导入时即加载 pyqtgraph，并为默认隐藏的统计停靠面板创建两套图表。现在空窗口不加载图库；数据/摘要先保存，面板实际显示数据时才创建、绘制图表。隐藏期间的多次数据更新合并为最新版本，当前帧游标同步保留；隐藏后清空再打开不会显示旧图。长流曲线启用可见范围裁剪和峰值降采样，导出数据不受影响。
@@ -16,6 +18,8 @@
 ## Windows 实机诊断
 
 在项目根目录、使用启动程序的同一个 Python 环境执行：
+
+如果 PATH 首个 `python` 是另一个项目的 venv，先显式选择已安装 VideoAnalyzer 的解释器并确认包来源；本机 Miniforge 示例及同解释器复测命令见 [环境定位](reviews/2026-11-10-local-windows-startup-plan.md#本机立即可用的启动与复测方式)。不要将错误环境的 exit 5 计入慢启动样本。
 
 ```powershell
 python scripts/benchmark_gui_startup.py --runs 1 --seconds 5 --output artifacts/windows-startup.json
@@ -36,7 +40,7 @@ python scripts/benchmark_gui_startup.py --runs 1 --seconds 5 --fresh-layout --no
 
 `first_window_paint` 指 Qt 向主窗口投递 Paint 事件的时间，不是 GPU 呈现完成时间。短时间内首次字体渲染/建窗事件也包含在计数中；较多事件并不单独证明存在无限重绘。采样 CPU 不包含独立探测进程和外部工具，不能当作系统总 CPU。
 
-## 当前测量证据
+## 云环境测量证据（已有 Linux 对比）
 
 [原始对比报告](benchmarks/gui-startup-2026-11-10.json)随实现提交保存。同一 Linux/offscreen 环境串行运行；基线代码从 `3c7d3cb` 提取到临时目录，指向相同后端资源。两版本各 3 个新 Python 进程、默认新布局、显示后采样 2 秒，未清 OS 磁盘/字体/DLL 缓存；两组都出现 Fontconfig 缓存不可写提示。对应命令：
 
@@ -52,7 +56,7 @@ QT_QPA_PLATFORM=offscreen python scripts/benchmark_gui_startup.py --runs 3 --sec
 | 三次采样中最大的心跳间隔 | 83.8ms | 88.0ms |
 | 空窗口 GUI 进程加载 pyqtgraph / PyAV / libde265 | 是 / 是 / 是 | 否 / 否 / 否 |
 
-显示窗口约减少 30.5%，首次 Paint 约减少 25.5%。心跳间隔没有改善，不能将少量 Linux 样本外推为 Windows 持续交互延迟改善；GUI CPU 降低也包含探测工作转移到子进程的影响。Linux 未复现持续的空窗口高 CPU，Windows DPI/驱动、已保存布局和本机后端探测仍需用上面的原生报告核实。
+显示窗口约减少 30.5%，首次 Paint 约减少 25.5%。心跳间隔没有改善，不能将少量 Linux 样本外推为 Windows 持续交互延迟改善；GUI CPU 降低也包含探测工作转移到子进程的影响。Linux 未复现持续的空窗口高 CPU；用户已补充本地启动摘要，准确归因与修复后对比仍需同机、同环境的原生报告，见上方本地诊断。
 
 ## 回归范围
 

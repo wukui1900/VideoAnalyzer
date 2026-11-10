@@ -29,6 +29,7 @@ v0.2–v0.4 的 plan 已包含架构增量、Constitution Check、Phase 0 待验
 
 Windows 重构进展见 [实施状态](docs/windows-gui-status.md)，执行顺序见 [实施计划](docs/windows-gui-implementation-plan.md)，测试与基准命令见 [测试指南](docs/testing.md)。
 `python analyze.py` 空窗口启动优化和 Windows 原生诊断命令见 [启动性能说明](docs/windows-startup-performance.md)。
+PATH 含多个 Python/项目虚拟环境时，先确认解释器与 `video_analyzer` 包来源；用户本地慢启动、git 版 FFmpeg 及环境定位的后续排期见 [Windows 本地诊断](docs/reviews/2026-11-10-local-windows-startup-plan.md)。
 
 ---
 
