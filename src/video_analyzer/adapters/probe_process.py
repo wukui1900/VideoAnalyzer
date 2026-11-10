@@ -12,23 +12,30 @@ import time
 
 from video_analyzer.adapters.ffmpeg.runner import Cancelled, CancelToken, run
 from video_analyzer.adapters.registry import Availability, Capability, CapabilityStatus, Registry, ToolInfo
+from video_analyzer.adapters.ffmpeg.version import FfmpegVersion
 
 
 def registry_payload(registry):
-    return dict(version=1, tools={key:asdict(value) for key,value in registry.tools.items()},
+    return dict(version=2, tools={key:asdict(value) for key,value in registry.tools.items()},
                 capabilities={key.value:asdict(value) for key,value in registry.capabilities.items()})
 
 
 def registry_from_payload(payload):
     try:
-        if type(payload) is not dict or payload['version']!=1:
+        if type(payload) is not dict or type(payload.get('version')) is not int or payload['version'] not in (1,2):
             raise ValueError('不支持的能力报告版本')
         if set(payload['capabilities'])!={cap.value for cap in Capability}:
             raise ValueError('能力报告不完整')
         tools={}
         for key,row in payload['tools'].items():
             if row['name']!=key:raise ValueError('工具身份不匹配')
-            tools[key]=ToolInfo(**{**row,'availability':Availability(row['availability'])})
+            details=row.get('version_details')
+            features=row.get('verified_features',())
+            if not isinstance(features,(tuple,list)) or any(not isinstance(value,str) for value in features):
+                raise ValueError('构建能力元数据无效')
+            tools[key]=ToolInfo(**{**row,'availability':Availability(row['availability']),
+                'version_details':FfmpegVersion.from_contract(details) if details is not None else None,
+                'verified_features':tuple(features)})
         caps={}
         for key,row in payload['capabilities'].items():
             cap=Capability(key)

@@ -240,6 +240,7 @@ class QuickBridge(QObject):
             self._block_waiters = {}
         elif channel in ('overlay', 'detail', 'statistics'):
             self._block_waiters.pop(channel, None)
+            if channel=='overlay':self._overlay_target=None
         self.requests.issue(channel)
         cancel = getattr(self.runner, 'cancel_key', None)
         if cancel is not None:
@@ -334,6 +335,7 @@ class QuickBridge(QObject):
                 self._pending_selection = None
                 self.selectBlock(pending[1], pending[2])
         def failed(message):
+            self._invalidate('overlay');self._invalidate('blocks')
             self._clear_statistics()
             self._statistics_summary=f'统计不可用：{message}'
             self.statisticsChanged.emit()
@@ -341,6 +343,7 @@ class QuickBridge(QObject):
             self._detail = f'图像解码失败，无法匹配块信息：{message}'
             self._error(message)
         self._submit(Worker(decode), 'frame', show, failed=failed)
+        if not session.index.is_light:self._refresh_overlay(allow_pending=True)
 
     @Slot(str, bool)
     def setLayer(self, name, enabled):
@@ -406,20 +409,26 @@ class QuickBridge(QObject):
             progress=lambda p: self._error(f'{p.stage_zh} {p.done}/{p.total}'), failed=failed)
         return True
 
-    def _refresh_overlay(self):
-        self._invalidate('overlay')
+    def _refresh_overlay(self, *, allow_pending=False):
         self._quantizer_spec = None
         self.quantizerChanged.emit()
         if not self._layers:
+            self._invalidate('overlay')
             self._clear_annotations()
             return
         if self._request_full_analysis():
             return
-        if self._shown != self._frame:
+        if self._shown != self._frame and not allow_pending:
             return
         key = (self.requests.generation, id(self.session), id(self.session.index), self._frame,
                tuple(self._layers), self._chroma, self._opacity, self._quantizer_style)
+        if getattr(self,'_overlay_target',None)==key:return
+        self._invalidate('overlay')
         def show(value):
+            self._overlay_target=None
+            if self._shown!=self._frame:
+                self._error('当前帧图层已就绪，正在等待图像…')
+                return
             _, image, note, *blocks = value
             self.images.put('overlay', image)
             self._quantizer_summary = 'QP / QIndex：无当前色标'
@@ -447,18 +456,22 @@ class QuickBridge(QObject):
         if cached is not None:
             show(cached)
             return
+        self._overlay_target=key
         self._error('正在提取块数据并生成叠加层…')
         session, number = self.session, self._frame
         layers, chroma, opacity = tuple(self._layers), self._chroma, self._opacity
         quantizer_style = self._quantizer_style
+        def failed(message):
+            self._overlay_target=None
+            self._error(message)
         def render(base):
             def ready(value):
                 self._overlay_cache.put(key, value)
                 show(value)
             self._submit(Worker(build_overlay_image, session, number, layers, chroma, opacity,
                 include_legends=True, screen_annotations=True, base=base,
-                quantizer_style=quantizer_style), 'overlay', ready)
-        self._with_blocks('overlay', render)
+                quantizer_style=quantizer_style), 'overlay', ready,failed=failed)
+        self._with_blocks('overlay', render,failed=failed)
 
     def _with_blocks(self, consumer, ready, failed=None):
         """Layer toggles and clicks share one cancellable frame extraction."""

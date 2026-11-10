@@ -73,8 +73,9 @@ from video_analyzer.models.enums import OverlayKind, SourceKind
 class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, WorkbenchMixin, WorkspaceMixin, RegionMixin, FilmstripMixin, LayoutMixin, NavigationMixin, CapabilitiesMixin, CanvasControlsMixin, QMainWindow):
     """主窗口。"""
 
-    def __init__(self, registry=None) -> None:
+    def __init__(self, registry=None, *, startup_timing=None) -> None:
         super().__init__()
+        self._startup_timing=startup_timing
         self.setWindowTitle(labels.APP_TITLE)
         self.resize(1500, 950)
 
@@ -132,12 +133,17 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             on_state_change=_chg, sleep_then=_slp,
         )
 
-        self._build_central()
-        self._build_docks()
-        self._build_menus()
-        self._build_status_bar()
-        self._build_workbench()
-        self._report_capabilities()
+        for name in ('_build_central','_build_docks','_build_menus','_build_status_bar','_build_workbench','_report_capabilities'):
+            with self._startup_span(name):getattr(self,name)()
+
+    def _startup_span(self,label):
+        if self._startup_timing is not None:return self._startup_timing.span(label)
+        from contextlib import nullcontext
+        return nullcontext()
+
+    def _startup_construct(self,label,factory,*args):
+        if self._startup_timing is None:return factory(*args)
+        with self._startup_span('panel:'+label):return factory(*args)
 
     # ------------------------------------------------------------ 构建
 
@@ -197,7 +203,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
 
     def _build_docks(self) -> None:
         # 缩略图条（底部，横向滚动）
-        self.thumbnails = ThumbnailBar(self)
+        self.thumbnails = self._startup_construct('ThumbnailBar',ThumbnailBar,self)
         self.thumbnails.frame_selected.connect(self.goto_frame)
         thumb_scroll = QScrollArea(self)
         self.thumb_scroll = thumb_scroll
@@ -211,7 +217,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             labels.PANEL["thumbnails"], thumb_scroll, Qt.DockWidgetArea.BottomDockWidgetArea
         )
 
-        self.syntax = SyntaxTreePanel(self)
+        self.syntax = self._startup_construct('SyntaxTreePanel',SyntaxTreePanel,self)
         self.syntax.node_selected.connect(self._on_syntax_selected)
         self.syntax.nal_table.nal_selected.connect(self._on_nal_selected)
         self.syntax.nal_table.export_requested.connect(self._export_selected_nals)
@@ -219,38 +225,38 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             labels.PANEL["syntax"], self.syntax, Qt.DockWidgetArea.RightDockWidgetArea
         )
 
-        self.tools = ToolsPanel(self)
+        self.tools = self._startup_construct('ToolsPanel',ToolsPanel,self)
         self.tools_dock = self._add_dock(
             labels.PANEL["tools"], self.tools, Qt.DockWidgetArea.RightDockWidgetArea
         )
 
-        self.blocks_panel = BlockDetailPanel(self)
+        self.blocks_panel = self._startup_construct('BlockDetailPanel',BlockDetailPanel,self)
         self.blocks_panel.difference_requested.connect(self._jump_block_difference)
         self.blocks_dock = self._add_dock(
             labels.PANEL["blocks"], self.blocks_panel, Qt.DockWidgetArea.RightDockWidgetArea
         )
 
-        self.stats = StatsView(self)
+        self.stats = self._startup_construct('StatsView',StatsView,self)
         self.stats.frame_selected.connect(self.goto_frame)
         self.stats_dock = self._add_dock(
             labels.PANEL["stats"], self.stats, Qt.DockWidgetArea.BottomDockWidgetArea
         )
 
-        self.issues = IssuesPanel(self)
+        self.issues = self._startup_construct('IssuesPanel',IssuesPanel,self)
         self.issues.issue_activated.connect(self._on_issue_activated)
         self.issues_dock = self._add_dock(
             labels.PANEL["issues"], self.issues, Qt.DockWidgetArea.BottomDockWidgetArea
         )
 
-        self.frame_table = FrameTablePanel(self)
+        self.frame_table = self._startup_construct('FrameTablePanel',FrameTablePanel,self)
         self.frame_table.frame_selected.connect(self._jump_to)
         self.frames_dock = self._add_dock("帧列表", self.frame_table, Qt.DockWidgetArea.BottomDockWidgetArea)
-        self.hex_panel = HexPanel(self)
+        self.hex_panel = self._startup_construct('HexPanel',HexPanel,self)
         self.hex_panel.offset_requested.connect(self._show_byte_window)
         self.hex_dock = self._add_dock("原始字节", self.hex_panel, Qt.DockWidgetArea.BottomDockWidgetArea)
-        self.samples_panel = SamplePanel(self)
+        self.samples_panel = self._startup_construct('SamplePanel',SamplePanel,self)
         self.samples_dock = self._add_dock('原始采样值', self.samples_panel, Qt.DockWidgetArea.RightDockWidgetArea)
-        self.reference_panel = ReferencePanel(self)
+        self.reference_panel = self._startup_construct('ReferencePanel',ReferencePanel,self)
         self.reference_panel.open_requested.connect(self.open_reference_dialog)
         self.reference_panel.close_requested.connect(self.close_reference)
         self.reference_panel.changed.connect(self._reference_settings_changed)
@@ -258,7 +264,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.reference_panel.full_analysis_requested.connect(self.start_full_reference_analysis)
         self.reference_dock = self._add_dock('参考 YUV 比较', self.reference_panel, Qt.DockWidgetArea.BottomDockWidgetArea)
 
-        self.flow_panel = DecodeFlowPanel(self)
+        self.flow_panel = self._startup_construct('DecodeFlowPanel',DecodeFlowPanel,self)
         self.flow_panel.stage_requested.connect(self._select_stage)
         self.flow_panel.full_mapping_requested.connect(self._prepare_feature_index)
         self.flow_panel.probe_requested.connect(self._retry_stage_probe)
@@ -266,30 +272,27 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.flow_panel.comparison_requested.connect(self._open_stage_comparison)
         self.flow_dock = self._add_dock('阶段导航', self.flow_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         self.flow_dock.setObjectName('dock_解码流程')  # Preserve existing saved dock layouts.
-        self._build_region_panel()
-        self._build_block_statistics()
-        self.legend_panel = AnalysisLegendPanel(self)
+        self._startup_construct('RegionPanel',self._build_region_panel)
+        self._startup_construct('BlockStatisticsPanel',self._build_block_statistics)
+        self.legend_panel = self._startup_construct('AnalysisLegendPanel',AnalysisLegendPanel,self)
         self.legend_dock = self._add_dock('分析图例', self.legend_panel, Qt.DockWidgetArea.RightDockWidgetArea)
-        self.tabifyDockWidget(self.flow_dock, self.legend_dock)
-        self.tabifyDockWidget(self.samples_dock, self.flow_dock)
-        self.tabifyDockWidget(self.samples_dock, self.region_dock)
-        self.tabifyDockWidget(self.syntax_dock, self.tools_dock)
-        self.tabifyDockWidget(self.tools_dock, self.blocks_dock)
-        self.tabifyDockWidget(self.blocks_dock, self.samples_dock)
+        for first,second in ((self.flow_dock,self.legend_dock),(self.samples_dock,self.flow_dock),
+            (self.samples_dock,self.region_dock),(self.syntax_dock,self.tools_dock),
+            (self.tools_dock,self.blocks_dock),(self.blocks_dock,self.samples_dock)):
+            with self._startup_span('tabify:'+first.objectName()+'->'+second.objectName()):self.tabifyDockWidget(first,second)
         self.syntax_dock.raise_()
-        self.tabifyDockWidget(self.thumb_dock, self.stats_dock)
-        self.tabifyDockWidget(self.stats_dock, self.issues_dock)
-        self.tabifyDockWidget(self.issues_dock, self.frames_dock)
-        self.tabifyDockWidget(self.frames_dock, self.hex_dock)
-        self.tabifyDockWidget(self.hex_dock, self.reference_dock)
+        for first,second in ((self.thumb_dock,self.stats_dock),(self.stats_dock,self.issues_dock),
+            (self.issues_dock,self.frames_dock),(self.frames_dock,self.hex_dock),(self.hex_dock,self.reference_dock)):
+            with self._startup_span('tabify:'+first.objectName()+'->'+second.objectName()):self.tabifyDockWidget(first,second)
         self.thumb_dock.raise_()
 
     def _add_dock(self, title: str, widget: QWidget, area) -> QDockWidget:
-        dock = QDockWidget(title, self)
-        dock.setWidget(widget)
-        dock.setObjectName(f"dock_{title}")
-        self.addDockWidget(area, dock)
-        return dock
+        with self._startup_span('dock:'+title):
+            dock = QDockWidget(title, self)
+            dock.setWidget(widget)
+            dock.setObjectName(f"dock_{title}")
+            self.addDockWidget(area, dock)
+            return dock
 
     def _build_menus(self) -> None:
         m = labels.MENU
@@ -457,6 +460,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             self._reset_block_requests()
         elif channel in ('overlay', 'detail', 'statistics'):
             self._block_waiters.pop(channel, None)
+            if channel == 'overlay':self._overlay_request_target=None
             if channel == 'overlay' and getattr(self, '_overlay_loading', False):
                 self._overlay_loading = False
                 self._set_busy(False)
@@ -816,8 +820,14 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             return frame, image
 
         self._submit(Worker(decode), 'frame', self._on_frame_decoded, failed=self._on_frame_display_failed, cancelled=self._cancel_stage_frame)
+        # Pixel and metadata providers are independently serialized. Start only
+        # the explicitly requested frame; a light index must finish its normal
+        # mapping upgrade before native block identities can be used.
+        if stage=='final' and not session.index.is_light:
+            self._refresh_overlays(allow_pending=True)
 
     def _on_frame_display_failed(self, message):
+        self._invalidate('overlay');self._invalidate('blocks')
         self._clear_block_statistics()
         self.block_stats_panel.clear(f'块统计不可用：{message}')
         self._record_stage_status(FeatureStatus(FeatureState.UNAVAILABLE, message, retry_allowed=True))
@@ -850,6 +860,9 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             evidence if frame.ok else frame.error_zh, retry_allowed=not frame.ok))
         self.flow_panel.show_frame(frame)
         if not frame.ok:
+            self._invalidate('overlay');self._invalidate('blocks')
+            self._set_busy(False)
+            self.legend_panel.clear(frame.error_zh)
             # 解码失败：清画面并标注，语法层信息保持可见（FR-025、章程 II.2）
             self.picture.clear()
             self.playback.pause()
@@ -1103,7 +1116,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self._submit(worker, 'analysis', ready, progress=self._on_index_progress, failed=failed)
         return True
 
-    def _refresh_overlays(self) -> None:
+    def _refresh_overlays(self, *, allow_pending=False) -> None:
         """重建当前帧的叠加层。在后台线程构造，UI 线程只做贴图。"""
         if self.session is None or self.session.index is None:
             self.picture.set_overlay(None)
@@ -1119,19 +1132,30 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
 
         if self._request_full_analysis():
             return
-        if self._displayed_frame != self.state.current_frame:
+        if self._displayed_frame != self.state.current_frame and not allow_pending:
             return
         frame_no = self.state.current_frame
         session, chroma, opacity = self.session, self.state.show_chroma_tree, self.state.overlay_opacity
-        self._invalidate('overlay')
         from video_analyzer.models.quantizer import QuantizerStyle
         quantizer_style = QuantizerStyle.from_dict(self.state.quantizer_style)
         cache_key = (self.requests.generation, id(session), id(session.index), frame_no,
                      tuple(kinds), chroma, opacity, quantizer_style)
+        if getattr(self,'_overlay_request_target',None)==cache_key:
+            return
+        self._invalidate('overlay')
         cached = self._overlay_cache.get(cache_key)
         if cached is not None:
             self._on_overlay_ready(cached)
             return
+        self._overlay_request_target=cache_key
+
+        def failed(message):
+            self._overlay_request_target=None;self._overlay_loading=False
+            self._on_task_failed(message)
+
+        def cancelled():
+            self._overlay_request_target=None;self._overlay_loading=False
+            self._on_task_cancelled()
 
         def render(base):
             worker = Worker(build_overlay_image, session, frame_no, tuple(kinds),
@@ -1144,9 +1168,9 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
                 # cannot repopulate a new file's cache after open/close.
                 self._overlay_cache.put(cache_key, result)
                 self._on_overlay_ready(result)
-            self._submit(worker, 'overlay', ready)
+            self._submit(worker, 'overlay', ready,failed=failed,cancelled=cancelled)
 
-        self._load_current_blocks('overlay', render)
+        self._load_current_blocks('overlay', render,failure=failed)
 
     def _on_overlay_ready(self, result) -> None:
         if result is None:
@@ -1155,7 +1179,13 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         # 用户可能已切帧 —— 丢弃过期结果
         if frame_no != self.state.current_frame:
             return
+        self._overlay_request_target=None
         self._overlay_loading = False
+        if self._displayed_frame!=frame_no:
+            # The matching raster is already cached. Publish it only after the
+            # matching pixels exist; _on_frame_decoded reuses that exact cache.
+            self._set_busy(True,'当前帧图层已就绪，正在等待图像…')
+            return
         self._set_busy(False)
         self.picture.set_overlay(image)
         self.picture.set_annotations(blocks[2] if len(blocks) > 2 else None)

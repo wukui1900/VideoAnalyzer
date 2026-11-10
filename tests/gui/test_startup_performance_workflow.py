@@ -68,3 +68,14 @@ def test_fresh_gui_entry_report_does_not_load_native_libraries_or_plots(tmp_path
     assert not row['pyqtgraph_loaded'] and not row['stats_plots_created']
     assert not row['pyav_loaded'] and not row['libde265_loaded']
     assert row['capability_probe_module']==('video_analyzer.adapters.probe_process' if probe else None)
+    assert row['executable']==sys.executable and row['package_from_checkout']
+    assert row['module_paths']['video_analyzer.gui.views.decode_flow']
+    spans=row['startup_timing']['spans']
+    assert len([span for span in spans if span['label'].startswith('tabify:')])==11
+    assert {'application.construct','_build_docks','panel:SyntaxTreePanel','panel:DecodeFlowPanel'}<={span['label'] for span in spans}
+    assert type(row['checkout_dirty']) is bool
+    for span in spans:
+        if span['state']=='completed':assert 0<=span['exclusive_ms']<=span['inclusive_ms']
+    if probe:
+        span=next(span for span in spans if span['label']=='probe.run')
+        assert span['parent_id'] is None and span['thread_id']!=row['startup_timing']['gui_thread_id']

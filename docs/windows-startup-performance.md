@@ -2,7 +2,7 @@
 
 2026-11-10。用户反馈 `python analyze.py` 启动后尚未打开视频，空窗口就很卡。本批以 `3c7d3cb` 为修改前基线，处理空窗口的初始化与布局开销；不将它表述为视频提取、解码、播放或 Windows GPU 性能已经完成验收。
 
-后续已收到 [用户 Windows 本地诊断与排期](reviews/2026-11-10-local-windows-startup-plan.md)：该用例约 5–6 秒后出窗，主要构造开销指向 `_build_docks`，另有 FFmpeg git 版本登记失败及错误 Python 环境。现行计划新增 ENV1/FFM1、细化 WIN1a；本页下方保留 `5806e8b` 的既有实现和 Linux 对比，不代表这些新问题已经修复。用户计时摘要需要统一同轮/嵌套口径，不能与 Linux 数据直接合并。
+后续已收到 [用户 Windows 本地诊断与排期](reviews/2026-11-10-local-windows-startup-plan.md)：该用例约 5–6 秒后出窗，主要构造开销指向 `_build_docks`，另有 FFmpeg git 版本登记失败及错误 Python 环境。ENV1/FFM1 及 WIN1a.1 诊断输出现已实现，见 [后续交付](reviews/2026-11-10-startup-and-overlay-fixes.md)。本页下方保留 `5806e8b` 的既有实现和 Linux 对比，不代表 WIN1a.2 面板延迟构建或 Windows 实机性能已验收。用户摘要需统一同轮/嵌套口径，不能与 Linux 数据直接合并。
 
 ## 改动与依据
 
@@ -37,6 +37,8 @@ python scripts/benchmark_gui_startup.py --runs 1 --seconds 5 --fresh-layout --no
 `--fresh-layout` 不恢复或保存个人偏好；`--no-probe` 仅在该诊断进程跳过启动能力检查，不修改日常启动配置。重复比较可增加 `--runs 3`。使用相同 DPI、屏幕、显示驱动、桌面/远程会话、Python 与依赖版本，不同时运行编译或重负载任务。
 
 报告包含 Qt/Python/系统版本、Qt 平台和 DPI 比率、导入/建窗/恢复布局/show/首次窗口 Paint 事件时间、采样期间 GUI 进程 CPU、50ms 心跳最大/p95 间隔、Paint/Resize/LayoutRequest 数量、可选库是否进入 GUI 进程及检查是否仍在等待。正常启动不会安装这些诊断计数器或心跳定时器。
+
+新报告另有 `startup_timing.spans`：`run_id/span_id/parent_id`、线程、开始/结束、包含/独占时长、完成状态和导入模块增量；覆盖 QApplication、各构建阶段、逐面板、Dock、tabify、布局恢复和后台探测。父项包含子项，后台线程可以重叠，不能把它们全部相加。解释器/prefix、模块路径、导入钩子、相关 flags、checkout SHA 与 `checkout_dirty` 用于核对本机实际运行的代码；导入增量不是 CPU 归因。诊断有观测开销，不应用这些值直接替代未插桩启动基线。
 
 `first_window_paint` 指 Qt 向主窗口投递 Paint 事件的时间，不是 GPU 呈现完成时间。短时间内首次字体渲染/建窗事件也包含在计数中；较多事件并不单独证明存在无限重绘。采样 CPU 不包含独立探测进程和外部工具，不能当作系统总 CPU。
 

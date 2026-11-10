@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import asdict
 from typing import Sequence
 
 # 退出码（cli-contract.md 退出码表）
@@ -42,6 +43,9 @@ def cmd_doctor(args: argparse.Namespace) -> int:
                     "version": t.version,
                     "availability": t.availability.value,
                     "detail_zh": t.detail_zh,
+                    "version_details": asdict(t.version_details) if t.version_details is not None else None,
+                    "verified_features": list(t.verified_features),
+                    "compatibility_basis": t.compatibility_basis,
                 }
                 for name, t in reg.tools.items()
             },
@@ -65,6 +69,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             mark = "✓" if t.ok else "✗"
             ver = t.version or "-"
             where = t.path or t.detail_zh
+            if t.path and t.detail_zh:where += ' · ' + t.detail_zh
             print(f"  {t.name:{name_w}} {mark}  {ver:12} {where}")
 
         print("\n能力可用性:")

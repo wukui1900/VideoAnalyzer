@@ -31,6 +31,8 @@ Windows 重构进展见 [实施状态](docs/windows-gui-status.md)，执行顺�
 `python analyze.py` 空窗口启动优化和 Windows 原生诊断命令见 [启动性能说明](docs/windows-startup-performance.md)。
 PATH 含多个 Python/项目虚拟环境时，先确认解释器与 `video_analyzer` 包来源；用户本地慢启动、git 版 FFmpeg 及环境定位的后续排期见 [Windows 本地诊断](docs/reviews/2026-11-10-local-windows-startup-plan.md)。
 
+入口错误现会显示实际解释器并区分缺项目/GUI 依赖与内部导入错误；FFmpeg git/N/vendor 构建按库 API 和必要特性核验，不把日期当发布版本。逐面板启动计时和本批验证见 [交付记录](docs/reviews/2026-11-10-startup-and-overlay-fixes.md)；叠加层切帧的并行调度与原生冷请求限制见 [切帧性能记录](docs/overlay-frame-performance.md)。
+
 ---
 
 ## 设计概要

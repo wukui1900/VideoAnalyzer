@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from video_analyzer.adapters.ffmpeg.runner import ExternalToolError, run as run_process
+from video_analyzer.adapters.ffmpeg.version import FfmpegVersion, parse_version, check_library_api
 
 MIN_FFMPEG_MAJOR = 6
 """低于此主版本的 ffmpeg 视为不满足要求。
@@ -93,6 +94,8 @@ class Availability(str, Enum):
     TOOL_MISSING = "tool_missing"
     VERSION_TOO_OLD = "version_too_old"
     PROBE_FAILED = "probe_failed"
+    VERSION_UNVERIFIED = "version_unverified"
+    FEATURE_MISSING = "feature_missing"
 
 
 def block_capability(codec, kind=None):
@@ -122,6 +125,9 @@ class ToolInfo:
     version: str | None
     availability: Availability
     detail_zh: str = ""
+    version_details: FfmpegVersion | None = None
+    verified_features: tuple[str, ...] = ()
+    compatibility_basis: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -167,9 +173,6 @@ class Registry:
         return [s for s in self.capabilities.values() if not s.ok]
 
 
-_VERSION_RE = re.compile(r"version\s+n?(\d+)\.(\d+)(?:\.(\d+))?")
-
-
 def _check_cancel(cancel):
     if cancel is not None:
         cancel.raise_if_cancelled()
@@ -182,21 +185,21 @@ def _run_probe(argv, *, timeout, cancel=None):
     return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, check=False)
 
 
-def _run_version(path: str, *, cancel=None) -> tuple[str | None, str]:
-    """取 ``<tool> -version`` 首行的版本号。返回 (版本串, 诊断信息)。"""
+def _run_version(path: str, *, tool, cancel=None) -> tuple[FfmpegVersion | None, str]:
+    """Preserve build identity and loaded library evidence, not a guessed major."""
     try:
         proc = _run_probe([path, "-version"], timeout=10, cancel=cancel)
     except (OSError, subprocess.SubprocessError, ExternalToolError) as exc:
         return None, f"执行失败：{exc}"
     if proc.returncode != 0:
         return None, f"退出码 {proc.returncode}"
-    first = (proc.stdout or proc.stderr).splitlines()
-    if not first:
+    banner='\n'.join(part for part in (proc.stdout,proc.stderr) if part)
+    if not banner.strip():
         return None, "无输出"
-    m = _VERSION_RE.search(first[0])
-    if not m:
-        return None, f"无法解析版本：{first[0][:60]}"
-    return ".".join(p for p in m.groups() if p), ""
+    try:
+        return parse_version(banner,tool=tool), ''
+    except ValueError as exc:
+        return None,f'{exc}：{banner[:100]}'
 
 
 def _probe_pyav(*, cancel=None) -> ToolInfo:
@@ -388,6 +391,44 @@ def _probe_vtm(*, cancel=None) -> ToolInfo:
     )
 
 
+def _verify_git_features(name, path, *, cancel=None):
+    """Bounded CLI checks for builds without a trustworthy release version."""
+    def output(flag):
+        proc=_run_probe([path,'-hide_banner',flag],timeout=5,cancel=cancel)
+        if proc.returncode!=0:
+            raise ValueError(f'{flag} 不可用（退出码 {proc.returncode}）：{proc.stderr[:200]}')
+        return '\n'.join((proc.stdout,proc.stderr))
+    if name=='ffprobe':
+        help_text=output('-h')
+        required=('-show_entries','-show_packets','-select_streams','-of')
+        missing=[flag for flag in required if re.search(r'(?m)^\s*'+re.escape(flag)+r'(?:\s|$)',help_text) is None]
+        if missing:raise ValueError('缺少 packet/JSON 查询选项：'+', '.join(missing))
+        return ('packet_probe',)
+    decoder_text=output('-decoders');bsf_text=output('-bsfs');muxer_text=output('-muxers')
+    if ('Decoders:' not in decoder_text or 'Bitstream filters:' not in bsf_text or
+        not any(header in muxer_text for header in ('Muxers:','Formats:'))):
+        raise ValueError('无法核对解码器、BSF 或输出格式清单')
+    decoders=set();muxers=set()
+    for line in decoder_text.splitlines():
+        fields=line.split()
+        if len(fields)>1 and len(fields[0])==6 and fields[0].startswith('V') and fields[1]!='=':
+            decoders.add(fields[1])
+    for line in muxer_text.splitlines():
+        fields=line.split()
+        if len(fields)>1 and 'E' in fields[0] and set(fields[0])<=set('DE.d') and fields[1]!='=':
+            muxers.update(fields[1].split(','))
+    filters={line.strip() for line in bsf_text.splitlines() if re.fullmatch(r'[a-zA-Z0-9_]+',line.strip())}
+    features=[]
+    aliases={'h264':('h264','libopenh264'),'hevc':('hevc',),'av1':('av1','libdav1d','libaom-av1'),'vvc':('vvc','libvvdec')}
+    for codec,names in aliases.items():
+        if decoders.intersection(names):features.append('decode:'+codec)
+    for codec in ('h264','hevc','vvc'):
+        if codec in muxers and codec+'_mp4toannexb' in filters:features.append('demux:'+codec)
+    if 'obu' in muxers:features.append('demux:av1')
+    if not features:raise ValueError('构建未列出本项目支持的像素解码或 ES 抽取能力')
+    return tuple(features)
+
+
 def _probe_ffmpeg_tool(name: str, *, cancel=None) -> ToolInfo:
     _check_cancel(cancel)
     path = shutil.which(name)
@@ -399,7 +440,7 @@ def _probe_ffmpeg_tool(name: str, *, cancel=None) -> ToolInfo:
             availability=Availability.TOOL_MISSING,
             detail_zh=f"PATH 中未找到 {name}",
         )
-    version, err = (_run_version(path, cancel=cancel) if cancel is not None else _run_version(path))
+    version, err = _run_version(path,tool=name,cancel=cancel)
     if version is None:
         return ToolInfo(
             name=name,
@@ -408,16 +449,35 @@ def _probe_ffmpeg_tool(name: str, *, cancel=None) -> ToolInfo:
             availability=Availability.PROBE_FAILED,
             detail_zh=err,
         )
-    major = int(version.split(".")[0])
-    if major < MIN_FFMPEG_MAJOR:
-        return ToolInfo(
-            name=name,
-            path=path,
-            version=version,
-            availability=Availability.VERSION_TOO_OLD,
-            detail_zh=f"需要 {MIN_FFMPEG_MAJOR}.x 或更高，实测 {version}",
-        )
-    return ToolInfo(name=name, path=path, version=version, availability=Availability.AVAILABLE)
+    def report(state,detail='',*,features=(),basis=None):
+        return ToolInfo(name,path,version.display,state,detail,version,features,basis)
+    major=version.release_major
+    if major is not None:
+        if major<MIN_FFMPEG_MAJOR:
+            return report(Availability.VERSION_TOO_OLD,f'需要 {MIN_FFMPEG_MAJOR}.x 或更高，实测 {version.display}')
+        # A declared release does not override contradictory loaded-library data.
+        if version.libraries:
+            api,reason=check_library_api(version,MIN_FFMPEG_MAJOR)
+            if api=='old':return report(Availability.VERSION_TOO_OLD,reason)
+            if any(compiled.split('.')[0]!=loaded.split('.')[0] for _,compiled,loaded in version.libraries):
+                return report(Availability.VERSION_UNVERIFIED,reason)
+        return report(Availability.AVAILABLE,basis='release_version')
+    api,reason=check_library_api(version,MIN_FFMPEG_MAJOR)
+    if api=='old':return report(Availability.VERSION_TOO_OLD,reason)
+    if api!='compatible':return report(Availability.VERSION_UNVERIFIED,reason)
+    try:
+        features=_verify_git_features(name,path,cancel=cancel)
+    except (OSError,subprocess.SubprocessError,ExternalToolError) as exc:
+        return report(Availability.PROBE_FAILED,f'构建能力检查执行失败：{exc}')
+    except ValueError as exc:
+        return report(Availability.FEATURE_MISSING,str(exc))
+    return report(Availability.AVAILABLE,reason,features=features,basis='library_api+cli_features')
+
+
+def _supports_cli_kind(tool,kind):
+    if not tool.ok:return False
+    if tool.compatibility_basis!='library_api+cli_features':return True
+    return any(feature.startswith(kind+':') for feature in tool.verified_features)
 
 
 def probe(*, cancel=None) -> Registry:
@@ -447,18 +507,20 @@ def probe(*, cancel=None) -> Registry:
 
     # 容器解封装与像素解码只需 ffmpeg
     for cap in (Capability.DEMUX, Capability.DECODE):
+        kind='demux' if cap is Capability.DEMUX else 'decode'
+        present=ffmpeg_ok and _supports_cli_kind(ff,kind)
         caps[cap] = (
             CapabilityStatus(
                 capability=cap,
                 availability=Availability.AVAILABLE,
                 provider=f"ffmpeg {ff.version}",
             )
-            if ffmpeg_ok
+            if present
             else CapabilityStatus(
                 capability=cap,
-                availability=ffmpeg_broken.availability,
+                availability=Availability.FEATURE_MISSING if ffmpeg_ok else ffmpeg_broken.availability,
                 provider=None,
-                reason_zh=f"{ffmpeg_broken.name}：{ffmpeg_broken.detail_zh}",
+                reason_zh=f'当前构建未验证 {kind} 能力' if ffmpeg_ok else f"{ffmpeg_broken.name}：{ffmpeg_broken.detail_zh}",
             )
         )
 

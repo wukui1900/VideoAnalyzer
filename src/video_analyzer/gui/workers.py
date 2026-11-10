@@ -149,6 +149,10 @@ class TaskRunner:
         self._pool.setMaxThreadCount(max_threads)
         self._background_pool = QThreadPool()
         self._background_pool.setMaxThreadCount(1)
+        # Native extraction and rasterization have different resources. A slow
+        # obsolete raster must not hold up the next frame's block request.
+        self._render_pool = QThreadPool()
+        self._render_pool.setMaxThreadCount(1)
         self._pending: set[Worker | IterWorker] = set()
         self._lock = Lock()
         self._channels: dict[str, Worker | IterWorker] = {}
@@ -174,7 +178,8 @@ class TaskRunner:
         ):
             sig.connect(lambda *_, w=worker: self._retire(w))
 
-        pool = self._background_pool if key in ("overlay", "detail", "blocks") else self._pool
+        pool = (self._render_pool if key == 'overlay' else
+                self._background_pool if key in ('detail','blocks') else self._pool)
         pool.start(worker)
 
     def _retire(self, worker: Worker | IterWorker) -> None:
@@ -240,6 +245,9 @@ class TaskRunner:
     def wait(self, timeout_ms: int = 5000) -> bool:
         from time import monotonic
         start = monotonic()
-        foreground = self._pool.waitForDone(timeout_ms)
-        remaining = max(0, timeout_ms - int((monotonic() - start) * 1000))
-        return self._background_pool.waitForDone(remaining) and foreground
+        completed=True
+        for pool in (self._pool,self._background_pool,self._render_pool):
+            remaining=max(0,timeout_ms-int((monotonic()-start)*1000))
+            done=pool.waitForDone(remaining)
+            completed=done and completed
+        return completed

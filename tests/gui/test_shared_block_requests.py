@@ -124,7 +124,8 @@ def test_changed_frame_rejects_old_block_completion(loaded):
     assert window.blocks_panel.rowCount() == 0
 
 
-def test_returning_to_a_frame_reuses_rendered_overlay_and_matching_annotations(loaded, monkeypatch):
+@pytest.mark.parametrize('raster_first',[False,True])
+def test_returning_to_a_frame_reuses_rendered_overlay_and_matching_annotations(loaded, monkeypatch,raster_first):
     from video_analyzer.gui import main_window
     original = main_window.build_overlay_image
     builder = Mock(wraps=original)
@@ -135,10 +136,15 @@ def test_returning_to_a_frame_reuses_rendered_overlay_and_matching_annotations(l
     window.runner.tasks[-1].run()  # render
     first = window.picture._annotations.annotations
     assert first.paths
+    before=len(window.runner.tasks)
     window.goto_frame(1)
-    window.runner.tasks[-1].run()  # pixels
-    window.runner.tasks[-1].run()  # blocks
-    window.runner.tasks[-1].run()  # render
+    pixels,blocks=window.runner.tasks[before:]
+    if not raster_first:pixels.run()
+    blocks.run()
+    window.runner.tasks[-1].run()  # render from the one shared block snapshot
+    if raster_first:
+        assert window.picture._overlay_item.pixmap().isNull()
+        pixels.run()  # reuse the raster already cached for this request
     assert builder.call_count == 2
     window.goto_frame(0)
     task_count = len(window.runner.tasks)

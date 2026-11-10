@@ -16,19 +16,33 @@ import subprocess
 import sys
 import tempfile
 import time
+from functools import wraps
+from inspect import signature
 
 
 def sample(args):
-    started=time.perf_counter();cpu_started=time.process_time();milestones={}
+    started_ns=time.perf_counter_ns();started=started_ns/1e9
+    cpu_started=time.process_time();milestones={}
+    from video_analyzer.core.timing import TimingRecorder
+    timing=TimingRecorder(started_ns=started_ns,capture_imports=True)
     def mark(name):milestones.setdefault(name,(time.perf_counter()-started)*1000)
-    from PySide6 import __version__ as qt_binding
-    from PySide6.QtCore import QEvent,QObject,QTimer,Qt,qVersion
-    from PySide6.QtWidgets import QApplication,QWidget
+    with timing.span('imports.qt'):
+        from PySide6 import QtWidgets
+        from PySide6 import __version__ as qt_binding
+        from PySide6.QtCore import QEvent,QObject,QTimer,Qt,qVersion
+        from PySide6.QtWidgets import QApplication,QWidget
     mark('qt_imported')
-    from video_analyzer.gui import app as entry,main_window,startup
+    with timing.span('imports.workbench'):
+        from video_analyzer.gui import app as entry,main_window,startup
     mark('workbench_imported')
     original=main_window.MainWindow
     result={};windows=[]
+
+    class MeasuredApplication(QApplication):
+        def __init__(self,*a,**kw):
+            with timing.span('application.construct'):super().__init__(*a,**kw)
+
+    QtWidgets.QApplication=MeasuredApplication
 
     class Monitor(QObject):
         def __init__(self,window):
@@ -83,20 +97,56 @@ def sample(args):
     class MeasuredWindow(original):
         def __init__(self):
             mark('application_created')
-            super().__init__();mark('window_built')
+            options={'startup_timing':timing} if 'startup_timing' in signature(original).parameters else {}
+            with timing.span('window.construct'):super().__init__(**options)
+            mark('window_built')
             windows.append(self)
             self.monitor=Monitor(self)
 
         def restore_preferences(self):
-            if not args.fresh_layout:super().restore_preferences()
+            with timing.span('window.preferences'):
+                if not args.fresh_layout:super().restore_preferences()
             mark('preferences_restored')
 
         def show(self):
-            super().show();mark('show_requested');self.monitor.start()
+            with timing.span('window.show'):super().show()
+            mark('show_requested');self.monitor.start()
 
     main_window.MainWindow=MeasuredWindow
     if args.no_probe:startup.start_capability_probe=lambda window:None
+    else:
+        start_probe=startup.start_capability_probe
+        def schedule_probe(window):
+            with timing.span('probe.schedule'):
+                controller=start_probe(window)
+                probe=controller._probe
+                @wraps(probe)
+                def measured_probe(*a,**kw):
+                    with timing.span('probe.run'):return probe(*a,**kw)
+                controller._probe=measured_probe
+                return controller
+        startup.start_capability_probe=schedule_probe
     code=entry.main([args.source] if args.source else [])
+    result['startup_timing']=timing.snapshot()
+    result.update(executable=sys.executable,prefix=sys.prefix,base_prefix=sys.base_prefix,
+        module_paths={name:getattr(sys.modules.get(name),'__file__',None) for name in
+            ('video_analyzer','video_analyzer.gui.main_window','video_analyzer.models.syntax',
+             'video_analyzer.gui.views.syntax_tree','video_analyzer.gui.views.decode_flow','video_analyzer.core.stages')},
+        import_hooks=[type(hook).__module__+'.'+type(hook).__qualname__ for hook in sys.meta_path],
+        python_flags={name:getattr(sys.flags,name,None) for name in ('isolated','no_site','ignore_environment','safe_path','lazy_imports')})
+    root=Path(__file__).resolve().parents[1]
+    result['checkout_dirty']=None
+    try:
+        revision=subprocess.run(['git','-C',str(root),'rev-parse','HEAD'],capture_output=True,text=True,
+            timeout=3,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        result['checkout_commit']=revision.stdout.strip() if revision.returncode==0 else None
+        changes=subprocess.run(['git','-C',str(root),'status','--porcelain'],capture_output=True,text=True,
+            timeout=3,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        result['checkout_dirty']=bool(changes.stdout.strip()) if changes.returncode==0 else None
+    except (OSError,subprocess.SubprocessError):result['checkout_commit']=None
+    result['checkout_root']=str(root)
+    package=Path(result['module_paths']['video_analyzer']).resolve()
+    result['package_from_checkout']=package.is_relative_to(root/'src')
     args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
     return code
 
@@ -125,7 +175,7 @@ def main(argv=None):
             if args.source:command.extend(['--source',args.source])
             subprocess.run(command,check=True,timeout=args.seconds+90,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             rows.append(json.loads(output.read_text(encoding='utf-8')))
-    report=dict(schema_version='1.0',report_type='widgets_startup_benchmark',runs=rows,
+    report=dict(schema_version='1.1',report_type='widgets_startup_benchmark',runs=rows,
         fresh_layout=args.fresh_layout,probe_enabled=not args.no_probe,source_provided=bool(args.source),
         median_show_ms=statistics.median(row['milestones_ms']['show_requested'] for row in rows),
         note='Fresh Python processes; OS disk/font/DLL caches are not cleared. Diagnostic counters add overhead. CPU is for the GUI process, not probe/tool children. Offscreen results do not validate Windows GPU/DPI.')
