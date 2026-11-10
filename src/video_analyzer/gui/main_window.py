@@ -64,12 +64,13 @@ from video_analyzer.gui.views.hex_view import HexPanel
 from video_analyzer.gui.views.sample_view import SamplePanel
 from video_analyzer.gui.views.reference_panel import ReferencePanel
 from video_analyzer.gui.reference import ReferenceMixin
+from video_analyzer.gui.block_statistics import BlockStatisticsMixin
 from video_analyzer.models.cache import LruCache
 from video_analyzer.models import palette
 from video_analyzer.models.enums import OverlayKind, SourceKind
 
 
-class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, WorkbenchMixin, WorkspaceMixin, RegionMixin, FilmstripMixin, LayoutMixin, NavigationMixin, CapabilitiesMixin, CanvasControlsMixin, QMainWindow):
+class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, WorkbenchMixin, WorkspaceMixin, RegionMixin, FilmstripMixin, LayoutMixin, NavigationMixin, CapabilitiesMixin, CanvasControlsMixin, QMainWindow):
     """主窗口。"""
 
     def __init__(self, registry=None) -> None:
@@ -266,6 +267,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self.flow_dock = self._add_dock('阶段导航', self.flow_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         self.flow_dock.setObjectName('dock_解码流程')  # Preserve existing saved dock layouts.
         self._build_region_panel()
+        self._build_block_statistics()
         self.legend_panel = AnalysisLegendPanel(self)
         self.legend_dock = self._add_dock('分析图例', self.legend_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         self.tabifyDockWidget(self.flow_dock, self.legend_dock)
@@ -453,7 +455,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
             if self._block_load_target is not None:
                 self._set_busy(False)
             self._reset_block_requests()
-        elif channel in ('overlay', 'detail'):
+        elif channel in ('overlay', 'detail', 'statistics'):
             self._block_waiters.pop(channel, None)
             if channel == 'overlay' and getattr(self, '_overlay_loading', False):
                 self._overlay_loading = False
@@ -514,6 +516,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
             session, stats, tools = value.session, value.statistics, value.tools
             self.runner.cancel_current()
             self.requests.reset()
+            self._clear_block_statistics()
             old_session = self.session
             self.session = session
             self._reset_stage_comparison()
@@ -586,7 +589,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         if stats is None:
             self._update_stats(index)
         else:
-            self.stats.set_data(list(index.entries), stats)
+            self.stats.set_data(list(index.entries), stats, codec=self.session.track.codec if self.session else None)
         self.issues.set_issues(list(index.issues))
 
         # 轻量索引下工具识别不可用 —— 明确告知而非静默空白（章程 I.1）
@@ -615,7 +618,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         stats = compute_statistics(
             index, frame_rate=self.session.track.frame_rate if self.session else None
         )
-        self.stats.set_data(list(index.entries), stats)
+        self.stats.set_data(list(index.entries), stats, codec=self.session.track.codec if self.session else None)
 
     def _on_task_failed(self, message: str) -> None:
         self.playback.pause()
@@ -630,14 +633,18 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self.playback.pause()
         was_upgrading = self._upgrading
         self._upgrading = False
+        pending_stats = self._pending_block_statistics is not None
         if was_upgrading:
             self._analysis_cancelled = True
+            self._pending_block_statistics = None
         self._pending_click = None
         self._set_busy(False)
         self.blocks_panel.show_block(None, reason_zh="块信息加载已取消")
         self.lbl_mode.setText(labels.STATUS["cancelled"])
         if was_upgrading and self.session is not None:
             self.goto_frame(self.state.current_frame)
+            if pending_stats:
+                self.block_stats_panel.clear('块统计已取消：完整帧映射尚未就绪，可手动重试')
 
     def _set_busy(self, busy: bool, text: str = "") -> None:
         self.progress.setVisible(busy)
@@ -722,6 +729,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         if not (0 <= decode_order < total):
             return
 
+        self._clear_block_statistics(preserve_pending=decode_order==self.state.current_frame)
         self._stage_comparison_frame_changing(decode_order)
         if decode_order != self.state.current_frame:
             self._pending_click = None
@@ -810,6 +818,8 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._submit(Worker(decode), 'frame', self._on_frame_decoded, failed=self._on_frame_display_failed, cancelled=self._cancel_stage_frame)
 
     def _on_frame_display_failed(self, message):
+        self._clear_block_statistics()
+        self.block_stats_panel.clear(f'块统计不可用：{message}')
         self._record_stage_status(FeatureStatus(FeatureState.UNAVAILABLE, message, retry_allowed=True))
         self.picture.clear()
         self.samples_panel.set_frame(None)
@@ -868,6 +878,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._sync_workbench()
         self.lbl_pixel.setText("")
         self._refresh_overlays()
+        self._resume_block_statistics()
         pending = self._pending_click
         if pending and pending[0] == frame.decode_order and pending[3] == self.state.show_chroma_tree:
             self._pending_click = None
@@ -1032,6 +1043,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self.playback.pause()
         self._analysis_cancelled = False
         self._reset_block_comparison()
+        self._clear_block_statistics()
         self.state.show_chroma_tree = checked
         self._selected_block_summary = None
         self._update_selection_summary()
@@ -1057,7 +1069,7 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
         self._upgrading = True
         self.playback.pause()
         self._displayed_frame = None
-        for channel in ('frame', 'overlay', 'detail', 'blocks', 'reference', 'reference_scan', 'block_compare'):
+        for channel in ('frame', 'overlay', 'detail', 'blocks', 'reference', 'reference_scan', 'block_compare', 'statistics'):
             self._invalidate(channel)
         self._reference_scanning = False
         self._reference_samples = None
@@ -1080,7 +1092,11 @@ class MainWindow(BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, Re
             self._upgrading = False
             self._analysis_cancelled = True
             self._pending_click = None
+            pending_stats = self._pending_block_statistics is not None
+            self._pending_block_statistics = None
             self.goto_frame(self.state.current_frame)
+            if pending_stats:
+                self.block_stats_panel.clear(f'块统计未完成：完整帧映射失败，{message}')
             self.blocks_panel.show_block(None, reason_zh=message)
             self._on_task_failed(message)
         worker = Worker(work)

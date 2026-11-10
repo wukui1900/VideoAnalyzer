@@ -291,3 +291,24 @@ def test_new_motion_layers_share_extraction_and_reference_annotations(loaded):
     bridge.setLabelBudget(0)
     getter.assert_called_once()
     assert bridge.detailSource
+
+
+def test_quick_statistics_share_extraction_and_reset_on_seek(loaded):
+    bridge,getter,_=loaded
+    entry=bridge.session.index.entry(0)
+    bridge._width,bridge._height=bridge.session._dimensions(entry)
+    bridge.setLayer('mb_partition',True)
+    bridge.requestBlockStatistics()
+    bridge.selectBlock(8,8)
+    assert len(bridge.runner.tasks)==1
+    bridge.runner.tasks[0].run()
+    for task in bridge.runner.tasks[1:]:task.run()
+    getter.assert_called_once()
+    assert bridge.blockStatistics['frame']==0
+    assert bridge.blockStatistics['coverage_percent']==100
+    assert '非块均值' in bridge.statisticsSummary
+    bridge.requestBlockStatistics()
+    obsolete=bridge.runner.tasks[-1]
+    bridge.seek(1)
+    obsolete.run()
+    assert not bridge.blockStatistics

@@ -72,6 +72,7 @@ class CanvasControlsMixin:
         menu = QMenu(self.drawer_button)
         menu.addAction(self.act_stage_comparison)
         menu.addAction('放大原始采样表', self.samples_panel.open_large_view)
+        menu.addAction('统计当前帧编码块', self.request_block_statistics)
         menu.addAction('放大固定选块', self._zoom_selected_block)
         menu.addAction('QP / QIndex 色标与范围…', self._edit_quantizer_style)
         density_menu = menu.addMenu('数值标注密度（QP / 引用）')

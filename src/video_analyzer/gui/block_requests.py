@@ -9,7 +9,7 @@ class BlockRequestsMixin:
         self._block_snapshot_target = None
         self._block_snapshot = None
 
-    def _load_current_blocks(self, consumer, ready):
+    def _load_current_blocks(self, consumer, ready, *, failure=None):
         session = self.session
         number = self.state.current_frame
         chroma = self.state.show_chroma_tree
@@ -20,7 +20,7 @@ class BlockRequestsMixin:
         if getattr(self, '_block_load_target', None) == target:
             # The session cache may already be filled while the finished signal
             # is still queued. Replace the waiter before considering that cache.
-            self._block_waiters[consumer] = ready
+            self._block_waiters[consumer] = (ready,failure)
             return
         cached = None if chroma else session.cached_blocks(number)
         if cached is not None:
@@ -29,7 +29,7 @@ class BlockRequestsMixin:
             return
         self._invalidate('blocks')
         self._block_load_target = target
-        self._block_waiters = {consumer: ready}
+        self._block_waiters = {consumer: (ready,failure)}
         self._set_busy(True, f'正在提取帧 {number} 的块数据，可取消…')
 
         def fetch(*, cancel=None):
@@ -41,18 +41,24 @@ class BlockRequestsMixin:
             self._block_load_target = None
             callbacks, self._block_waiters = self._block_waiters, {}
             self._set_busy(False)
-            for callback in callbacks.values():
+            for callback,_ in callbacks.values():
                 callback(blocks)
 
         def failed(message):
+            callbacks=self._block_waiters
             self._reset_block_requests()
             self.blocks_panel.show_block(None, reason_zh=message)
             self.legend_panel.clear(message)
             self._on_task_failed(message)
+            for _,failure in callbacks.values():
+                if failure is not None:failure(message)
 
         def cancelled():
+            callbacks=self._block_waiters
             self._reset_block_requests()
             self.legend_panel.clear('块数据提取已取消，可重新选择分析图层重试')
             self._on_task_cancelled()
+            for _,failure in callbacks.values():
+                if failure is not None:failure('块数据提取已取消，可重试')
 
         self._submit(Worker(fetch), 'blocks', finished, failed=failed, cancelled=cancelled)

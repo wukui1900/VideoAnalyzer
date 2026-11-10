@@ -20,6 +20,14 @@ ApplicationWindow {
         onAccepted: analysis.setQuantizerColor(endpoint, selectedColor)
     }
     FileDialog { id: fileDialog; title: "打开码流"; onAccepted: analysis.openUrl(selectedFile) }
+    FileDialog {
+        id: statisticsExport
+        title: "导出当前帧块统计"
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["JSON (*.json)", "统计 CSV (*.csv)"]
+        defaultSuffix: selectedNameFilter.index === 1 ? "csv" : "json"
+        onAccepted: analysis.exportBlockStatistics(selectedFile)
+    }
     header: ToolBar {
         RowLayout {
             anchors.fill: parent
@@ -210,6 +218,38 @@ ApplicationWindow {
                         (analysis.selected[0]+analysis.selected[2]/2)*root.zoom-viewport.width/2))
                     viewport.contentY = Math.max(0, Math.min(viewport.contentHeight-viewport.height,
                         (analysis.selected[1]+analysis.selected[3]/2)*root.zoom-viewport.height/2))
+                }
+            }
+            Button {
+                objectName: "requestBlockStatistics"
+                text: "统计当前帧编码块（按需）"
+                onClicked: { statisticsGroup.visible = true; analysis.requestBlockStatistics() }
+            }
+            GroupBox {
+                id: statisticsGroup
+                objectName: "blockStatisticsGroup"
+                visible: false
+                Layout.fillWidth: true
+                property var bins: analysis.blockStatistics.groups ? analysis.blockStatistics.groups[
+                    ["prediction","block_type","size","quantizer","motion"][statisticsCategory.currentIndex]] : []
+                ColumnLayout {
+                    anchors.fill: parent
+                    Label { text: analysis.statisticsSummary; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    Label { text: "次数/面积占比按记录计；MV双向可重复。覆盖率按画面并集；重叠时不提供面积均值。当前帧不代表全流。"; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                    RowLayout {
+                        Button { text: "导出…"; enabled: analysis.blockStatistics.report_type !== undefined; onClicked: statisticsExport.open() }
+                        Button { text: "收起"; onClicked: statisticsGroup.visible = false }
+                    }
+                    ComboBox { id: statisticsCategory; Layout.fillWidth: true; model: ["预测类型","适配器类型枚举","编码块尺寸","量化值/缺失","MV长度/列表"] }
+                    Label { text: "显示前 " + Math.min(100, statisticsGroup.bins.length) + " 组；导出包含完整分布"; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    Repeater {
+                        model: statisticsGroup.bins.slice(0,100)
+                        Label {
+                            required property var modelData
+                            Layout.fillWidth: true; wrapMode: Text.Wrap
+                            text: modelData.value + ": " + modelData.count + " 次 / " + modelData.area + " 像素 · 次数 " + modelData.count_percent.toFixed(2) + "% / 面积 " + modelData.area_percent.toFixed(2) + "%"
+                        }
+                    }
                 }
             }
             Label { text: "块详情" }

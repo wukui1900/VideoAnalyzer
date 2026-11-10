@@ -47,7 +47,8 @@ QLabel#selection_summary { color: #a9c7dc; }
 QLabel#comparison_title { color: #a8ddff; font-weight: 600; padding: 4px; }
 QLabel#comparison_formula { background: #192b3b; color: #d6edff;
     border: 1px solid #304b63; border-radius: 4px; padding: 8px; }
-QWidget#analysis_legend_content, QWidget#decode_flow_content { background: #14202c; }
+QWidget#analysis_legend_content, QWidget#decode_flow_content,
+QWidget#frame_block_statistics_content { background: #14202c; }
 QScrollArea { background: #14202c; border: 0; }
 QAbstractScrollArea::corner { background: #192431; }
 QScrollBar:vertical { background: #15222f; width: 11px; margin: 0; }

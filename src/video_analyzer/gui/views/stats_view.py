@@ -41,7 +41,7 @@ class StatsView(QWidget):
         self.size_plot.setLabel("bottom", "帧号（解码序）")
         self.size_plot.showGrid(x=False, y=True, alpha=0.25)
 
-        self.qp_plot = pg.PlotWidget(title="平均 QP")
+        self.qp_plot = pg.PlotWidget(title="帧头 / Slice 量化值（非块均值）")
         self.qp_plot.setLabel("bottom", "帧号（解码序）")
         self.qp_plot.showGrid(x=False, y=True, alpha=0.25)
         self.qp_plot.setYRange(0, 51)
@@ -65,9 +65,13 @@ class StatsView(QWidget):
     # ------------------------------------------------------------ 数据
 
     def set_data(
-        self, entries: list[FrameIndexEntry], stats: StreamStatistics
+        self, entries: list[FrameIndexEntry], stats: StreamStatistics, *, codec=None
     ) -> None:
         self._entries = list(entries)
+        self._codec = codec
+        unit="QIndex" if codec=="av1" else "QP"
+        self.qp_plot.setTitle(f"帧头 / Slice {unit}（非块均值）")
+        self.qp_plot.setYRange(*palette.quantizer_range(codec,(e.slice_qp for e in entries)))
         self.size_plot.clear()
         self.qp_plot.clear()
         self.size_plot.addItem(self._marker_size)
@@ -119,7 +123,7 @@ class StatsView(QWidget):
         ]
         if not pairs:
             # QP 全不可得（轻量索引）—— 显式说明而非画空图（章程 I.1）
-            text = pg.TextItem("QP 不可用（轻量索引模式）", color=(200, 170, 90))
+            text = pg.TextItem("帧头量化值不可用（未解析或轻量索引）", color=(200, 170, 90))
             self.qp_plot.addItem(text)
             text.setPos(0, 25)
             return
@@ -193,9 +197,9 @@ def _summary_text(stats: StreamStatistics) -> str:
         parts.append("码率不可用（帧率未知）")
 
     if stats.avg_qp is not None:
-        parts.append(f"QP {stats.min_qp}–{stats.max_qp}（均 {stats.avg_qp:.1f}）")
+        parts.append(f"帧头/Slice 量化值 {stats.min_qp}–{stats.max_qp}（帧间均 {stats.avg_qp:.1f}，非块均值）")
     else:
-        parts.append("QP 不可用")
+        parts.append("帧头/Slice 量化值不可用")
 
     if stats.max_frame_size_bytes:
         parts.append(

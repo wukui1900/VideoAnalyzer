@@ -51,6 +51,7 @@ class QuickBridge(QObject):
     selectionChanged = Signal()
     annotationsChanged = Signal()
     quantizerChanged = Signal()
+    statisticsChanged = Signal()
 
     def __init__(self, images, parent=None):
         super().__init__(parent)
@@ -71,6 +72,9 @@ class QuickBridge(QObject):
         self._opacity = 0.6
         self._detail = ''
         self._layer_legend = ''
+        self._block_statistics = {}
+        self._statistics_summary = '尚未统计；仅按需处理当前帧'
+        self._pending_statistics = None
         self._selected = []
         self._width, self._height = 0, 0
         self.annotations = BlockAnnotations()
@@ -146,6 +150,66 @@ class QuickBridge(QObject):
         from video_analyzer.models.quantizer import QuantizerStyle
         self._apply_quantizer(QuantizerStyle())
 
+    blockStatistics = Property('QVariantMap', lambda self:self._block_statistics, notify=statisticsChanged)
+    statisticsSummary = Property(str, lambda self:self._statistics_summary, notify=statisticsChanged)
+
+    def _clear_statistics(self, *, preserve_pending=False):
+        self._invalidate('statistics')
+        if not preserve_pending:self._pending_statistics=None
+        self._block_statistics={}
+        self._statistics_summary='当前帧尚未统计'
+        self.statisticsChanged.emit()
+
+    @Slot()
+    def requestBlockStatistics(self):
+        self._clear_statistics()
+        self._analysis_cancelled=False
+        if self.session is None:
+            self._statistics_summary='请先打开码流';self.statisticsChanged.emit();return
+        if self._chroma:
+            self._statistics_summary='当前统计限亮度树，色度树域待核验';self.statisticsChanged.emit();return
+        if not self.session.frame_count:
+            self._statistics_summary='没有可统计的帧';self.statisticsChanged.emit();return
+        session,number=self.session,self._frame
+        self._pending_statistics=(session,number)
+        if self._request_full_analysis() or self._shown!=number:
+            self._statistics_summary='等待当前帧完整映射与画面，随后自动统计…'
+            self.statisticsChanged.emit();return
+        self._pending_statistics=None
+        index=session.index;entry=index.entry(number)
+        width,height=self._width,self._height
+        if session._dimensions(entry)!=(width,height):
+            self._statistics_summary='块与画布尺寸域不一致';self.statisticsChanged.emit();return
+        header=entry.slice_qp
+        identity=dict(source=str(session.source.path),source_size_at_open=session.source.size_bytes,
+            track=session.track.index,codec=session.track.codec,display_order=entry.display_order,poc=entry.poc)
+        self._statistics_summary='正在统计当前帧，可取消…';self.statisticsChanged.emit()
+        def failed(message):
+            self._block_statistics={};self._statistics_summary=f'统计未完成：{message}';self.statisticsChanged.emit()
+        def calculate(blocks):
+            def work(cancel=None):
+                from video_analyzer.core.block_statistics import compute_block_statistics
+                if blocks.frame_decode_order!=number:raise ValueError('块数据不属于当前帧')
+                result=compute_block_statistics(blocks,width,height,codec=session.track.codec,slice_qp=header,cancel=cancel)
+                result['identity']=identity
+                return result
+            def ready(report):
+                from video_analyzer.core.block_statistics import format_statistics_summary
+                self._block_statistics=report;self._statistics_summary=format_statistics_summary(report)
+                self.statisticsChanged.emit()
+                if not self._layers:self._error('已完成当前帧块统计')
+            self._submit(Worker(work),'statistics',ready,failed=failed)
+        self._with_blocks('statistics',calculate,failed=failed)
+
+    @Slot(QUrl)
+    def exportBlockStatistics(self,url):
+        if not self._block_statistics or self.session is None:return
+        from video_analyzer.export.block_statistics import export_block_statistics
+        report=self._block_statistics
+        protected=(self.session.source.path,self.session.es.data_path)
+        self._submit(Worker(export_block_statistics,report,Path(url.toLocalFile()),protected_paths=protected),
+            'statistics_export',lambda path:self._error(f'统计已导出：{path}'))
+
     labelBudget = Property(int, lambda self: self._label_budget, notify=annotationsChanged)
 
     @Slot(int)
@@ -174,7 +238,7 @@ class QuickBridge(QObject):
         if channel == 'blocks':
             self._block_target = None
             self._block_waiters = {}
-        elif channel in ('overlay', 'detail'):
+        elif channel in ('overlay', 'detail', 'statistics'):
             self._block_waiters.pop(channel, None)
         self.requests.issue(channel)
         cancel = getattr(self.runner, 'cancel_key', None)
@@ -211,6 +275,7 @@ class QuickBridge(QObject):
         def commit(value):
             self.runner.cancel_current()
             self.requests.reset()
+            self._clear_statistics()
             old_session = self.session
             self.session = value.session
             self._overlay_cache.clear()
@@ -229,6 +294,7 @@ class QuickBridge(QObject):
     def seek(self, number):
         if self.session is None or not 0 <= number < self.session.frame_count:
             return
+        self._clear_statistics(preserve_pending=self._frame==number)
         if self._frame != number:
             self._pending_selection = None
         self._frame = number
@@ -259,11 +325,18 @@ class QuickBridge(QObject):
             self.baseChanged.emit()
             self.changed.emit()
             self._refresh_overlay()
+            pending_stats=self._pending_statistics
+            self._pending_statistics=None
+            if pending_stats is not None and pending_stats[0] is self.session and pending_stats[1]==number:
+                self.requestBlockStatistics()
             pending = self._pending_selection
             if pending and pending[0] == number and pending[3] == self._chroma:
                 self._pending_selection = None
                 self.selectBlock(pending[1], pending[2])
         def failed(message):
+            self._clear_statistics()
+            self._statistics_summary=f'统计不可用：{message}'
+            self.statisticsChanged.emit()
             self._pending_selection = None
             self._detail = f'图像解码失败，无法匹配块信息：{message}'
             self._error(message)
@@ -281,6 +354,7 @@ class QuickBridge(QObject):
 
     @Slot(bool)
     def setChroma(self, enabled):
+        self._clear_statistics()
         self._analysis_cancelled = False
         self._chroma = enabled
         self._pending_selection = None
@@ -319,7 +393,12 @@ class QuickBridge(QObject):
             self._upgrading = False
             self._analysis_cancelled = True
             self._pending_selection = None
+            pending_stats = self._pending_statistics is not None
+            self._pending_statistics = None
             self.seek(self._frame)
+            if pending_stats:
+                self._statistics_summary=f'统计未完成：完整帧映射未就绪，{message}；可手动重试'
+                self.statisticsChanged.emit()
             self._detail = message
             self._error(message)
         worker = Worker(work)

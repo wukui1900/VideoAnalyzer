@@ -148,3 +148,60 @@ def test_quick_fixed_range_starts_from_codec_range(quick, qapp, codec, maximum):
         assert bridge._quantizer_style.maximum == maximum
     finally:
         bridge.session = None
+
+
+def test_quick_statistics_resume_after_mapping_and_export_snapshot(quick,qtbot,fixture_path,tmp_path):
+    import json
+    from PySide6.QtCore import QUrl
+    engine,bridge=quick
+    bridge.open_path(fixture_path('basic.mp4'))
+    qtbot.waitUntil(lambda:not bridge.runner.busy,timeout=30000)
+    from video_analyzer.core.index_builder import build_index
+    bridge.session.index=build_index(bridge.session.es,light=True)
+    bridge.requestBlockStatistics()
+    qtbot.waitUntil(lambda:bool(bridge.blockStatistics) and not bridge.runner.busy,timeout=30000)
+    assert not bridge.session.index.is_light
+    report=bridge.blockStatistics
+    assert report['frame']==0
+    path=tmp_path/'stats.csv'
+    bridge.exportBlockStatistics(QUrl.fromLocalFile(str(path)))
+    qtbot.waitUntil(lambda:not bridge.runner.busy,timeout=30000)
+    assert 'metadata_json' in path.read_text()
+    bridge.seek(1)
+    assert not bridge.blockStatistics
+
+
+def test_quick_statistics_button_opens_bounded_summary(quick,qtbot,fixture_path):
+    from PySide6.QtCore import QPointF,Qt
+    from PySide6.QtQuick import QQuickItem
+    from PySide6.QtTest import QTest
+    engine,bridge=quick
+    root=engine.rootObjects()[0]
+    bridge.open_path(fixture_path('basic.mp4'))
+    qtbot.waitUntil(lambda:not bridge.runner.busy,timeout=30000)
+    button=root.findChild(QQuickItem,'requestBlockStatistics')
+    point=button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
+    QTest.mouseClick(root,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,point)
+    qtbot.waitUntil(lambda:bool(bridge.blockStatistics) and not bridge.runner.busy,timeout=30000)
+    group=root.findChild(QQuickItem,'blockStatisticsGroup')
+    assert group.isVisible() and group.height()>0
+    assert bridge.blockStatistics['scope']=='current_frame_luma_records'
+
+
+@pytest.mark.parametrize('cancelled',[False,True])
+def test_quick_mapping_failure_does_not_restart_statistics(quick,qtbot,fixture_path,monkeypatch,cancelled):
+    from unittest.mock import Mock
+    from video_analyzer.core.index_builder import build_index
+    from video_analyzer.adapters.ffmpeg.runner import Cancelled
+    _,bridge=quick
+    bridge.open_path(fixture_path('basic.mp4'))
+    qtbot.waitUntil(lambda:not bridge.runner.busy,timeout=30000)
+    bridge.session.index=build_index(bridge.session.es,light=True)
+    prepare=Mock(side_effect=Cancelled() if cancelled else RuntimeError('mapping failed'))
+    monkeypatch.setattr('video_analyzer.core.preparation.prepare_full_analysis',prepare)
+    bridge.requestBlockStatistics()
+    qtbot.waitUntil(lambda:not bridge.runner.busy,timeout=30000)
+    assert prepare.call_count==1
+    assert bridge._pending_statistics is None
+    assert not bridge.blockStatistics
+    assert ('已取消' if cancelled else 'mapping failed') in bridge.statisticsSummary
