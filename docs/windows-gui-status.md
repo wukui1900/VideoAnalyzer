@@ -1,5 +1,7 @@
 # Windows GUI 实施状态
 
+维护说明（2026-11-10）：下方保留各轮实施证据，不表示已完成 Windows 原生产品验收。最新排期、交付增量和待验范围以 [现行完善计划](intel-vpa-gap-plan.md) 为准；外部分享逐项采纳见 [核对记录](reviews/2026-11-10-shared-review-reconciliation.md)。
+
 日期：2026-10-31。执行依据：[实施计划](windows-gui-implementation-plan.md)。
 
 ## 已落地并进入回归的工作

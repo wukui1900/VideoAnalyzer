@@ -2,7 +2,7 @@
 
 日期：2026-10-31；分支：004-vvc-analysis。
 
-后续执行以 [Windows GUI 修复与重构实施计划](windows-gui-implementation-plan.md) 为准；本文保留诊断证据和初始分析。
+本文保留 2026-10-31 的诊断证据和初始分析，不能视为所有问题仍未修复。最新执行顺序以 [现行开发计划](intel-vpa-gap-plan.md#current-priorities) 为准；Windows 专项历史要求见 [重构实施计划](windows-gui-implementation-plan.md)，外部分享的重新核对见 [采纳记录](reviews/2026-11-10-shared-review-reconciliation.md)。
 
 ## 范围与证据
 

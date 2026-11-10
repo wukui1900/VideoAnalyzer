@@ -1,5 +1,7 @@
 # Windows GUI 修复与重构实施计划
 
+排期更新（2026-11-10）：本文保留 Windows 重构的历史阶段与专项要求。新迭代顺序以 [现行开发计划](intel-vpa-gap-plan.md#current-priorities) 为准，先处理资源所有权、时间/帧身份、公共导出和实机卡顿验证，再推进共享服务及界面覆盖；已交付项不重做。参考分析及核对见 [采纳记录](reviews/2026-11-10-shared-review-reconciliation.md)。
+
 日期：2026-10-31；目标分支：004-vvc-analysis；状态：首批修复与测试框架已实施，Windows 选型门槛待验证；详见 [实施状态](windows-gui-status.md)。
 
 本计划整合此前架构分析、功能缺陷、性能问题及 Windows GUI 技术选型，作为后续实施顺序。诊断原始证据保留在 [分析记录](analysis-and-repair-plan.md)。本次仅编写计划，不代表下面的修复已经完成。
