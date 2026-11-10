@@ -32,6 +32,15 @@ class LayoutMixin:
     def apply_layout_preset(self, key):
         if key not in ('browse', 'blocks', 'stages'):
             raise ValueError('未知布局')
+        updates = self.updatesEnabled()
+        self.setUpdatesEnabled(False)
+        try:
+            self._apply_layout_preset(key)
+        finally:
+            self._task_resizing = False
+            self.setUpdatesEnabled(updates)
+
+    def _apply_layout_preset(self, key):
         self._task_resizing = True
         if self.act_focus.isChecked():
             self.act_focus.setChecked(False)
@@ -77,7 +86,10 @@ class LayoutMixin:
         self._task_resizing = True
         try:
             width = max(300, min(480, round(self.width()*.29)))
-            self.resizeDocks([self._task_primary], [width], Qt.Orientation.Horizontal)
+            target = (self._task_primary, width)
+            if getattr(self, '_last_task_width', None) != target:
+                self.resizeDocks([self._task_primary], [width], Qt.Orientation.Horizontal)
+                self._last_task_width = target
             if getattr(self, '_drawer_auto', False):
                 self._set_frame_drawer('hidden' if self.height() < 900 else 'compact', automatic=True)
         finally:

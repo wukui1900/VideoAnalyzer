@@ -1,0 +1,292 @@
+{
+  "date": "2026-11-10",
+  "baseline_commit": "3c7d3cbdf440a1112480b84253bd2962bf7dbc2c",
+  "optimized_code": "The implementation in the same Git commit as this report",
+  "method": "Sequential series on the same Linux/offscreen executor, 3 fresh Python processes per version, 2 seconds sampling after show, fresh default layout. Baseline source archived into a temporary directory; vendor directory points to the same existing backends. OS caches not cleared. Fontconfig reported no writable cache directory in both series. GUI process CPU excludes the new probe child.",
+  "baseline": {
+    "schema_version": "1.0",
+    "report_type": "widgets_startup_benchmark",
+    "runs": [
+      {
+        "milestones_ms": {
+          "qt_imported": 128.94510400656145,
+          "workbench_imported": 939.5764759974554,
+          "application_created": 942.8869219991611,
+          "window_built": 1195.828091003932,
+          "preferences_restored": 1195.9842030046275,
+          "show_requested": 1219.9674029980088,
+          "first_window_paint": 1271.6439590003574
+        },
+        "total_wall_ms": 3221.4387010026257,
+        "total_process_cpu_ms": 1805.0816249999998,
+        "sample_wall_ms": 2001.4658680011053,
+        "sample_process_cpu_ms": 203.69541299999995,
+        "heartbeat_samples": 40,
+        "heartbeat_interval_ms": 50,
+        "max_heartbeat_gap_ms": 83.84938900417183,
+        "p95_heartbeat_gap_ms": 50.542554003186524,
+        "events": {
+          "Resize": 131,
+          "LayoutRequest": 115,
+          "UpdateRequest": 5,
+          "Paint": 116
+        },
+        "qt_platform": "offscreen",
+        "qt_version": "6.12.0",
+        "pyside_version": "6.12.0",
+        "python": "3.12.14",
+        "system": "Linux",
+        "release": "6.18.57",
+        "machine": "x86_64",
+        "window_size": [
+          1500,
+          1151
+        ],
+        "device_pixel_ratio": 1.0,
+        "stats_plots_created": true,
+        "pyqtgraph_loaded": true,
+        "pyav_loaded": true,
+        "libde265_loaded": true,
+        "capability_probe_module": "video_analyzer.adapters.registry",
+        "capability_probe_pending": false,
+        "analysis_busy": false
+      },
+      {
+        "milestones_ms": {
+          "qt_imported": 125.1356919965474,
+          "workbench_imported": 803.7534739996772,
+          "application_created": 808.1246289948467,
+          "window_built": 1083.6092789977556,
+          "preferences_restored": 1083.9822980051395,
+          "show_requested": 1104.9878859921591,
+          "first_window_paint": 1152.8679449984338
+        },
+        "total_wall_ms": 3106.1428989924025,
+        "total_process_cpu_ms": 1637.362803,
+        "sample_wall_ms": 2001.1495729995659,
+        "sample_process_cpu_ms": 177.97706799999992,
+        "heartbeat_samples": 40,
+        "heartbeat_interval_ms": 50,
+        "max_heartbeat_gap_ms": 80.91881401196588,
+        "p95_heartbeat_gap_ms": 50.863837997894734,
+        "events": {
+          "Resize": 131,
+          "LayoutRequest": 115,
+          "UpdateRequest": 5,
+          "Paint": 116
+        },
+        "qt_platform": "offscreen",
+        "qt_version": "6.12.0",
+        "pyside_version": "6.12.0",
+        "python": "3.12.14",
+        "system": "Linux",
+        "release": "6.18.57",
+        "machine": "x86_64",
+        "window_size": [
+          1500,
+          1151
+        ],
+        "device_pixel_ratio": 1.0,
+        "stats_plots_created": true,
+        "pyqtgraph_loaded": true,
+        "pyav_loaded": true,
+        "libde265_loaded": true,
+        "capability_probe_module": "video_analyzer.adapters.registry",
+        "capability_probe_pending": false,
+        "analysis_busy": false
+      },
+      {
+        "milestones_ms": {
+          "qt_imported": 127.22026099800132,
+          "workbench_imported": 769.546134994016,
+          "application_created": 772.0839829999022,
+          "window_built": 1013.9532169996528,
+          "preferences_restored": 1014.316657994641,
+          "show_requested": 1037.4769449990708,
+          "first_window_paint": 1082.8705089952564
+        },
+        "total_wall_ms": 3038.926241992158,
+        "total_process_cpu_ms": 1638.8026999999997,
+        "sample_wall_ms": 2001.44296498911,
+        "sample_process_cpu_ms": 185.81552699999992,
+        "heartbeat_samples": 40,
+        "heartbeat_interval_ms": 50,
+        "max_heartbeat_gap_ms": 79.8052629979793,
+        "p95_heartbeat_gap_ms": 50.90528400614858,
+        "events": {
+          "Resize": 131,
+          "LayoutRequest": 115,
+          "UpdateRequest": 5,
+          "Paint": 116
+        },
+        "qt_platform": "offscreen",
+        "qt_version": "6.12.0",
+        "pyside_version": "6.12.0",
+        "python": "3.12.14",
+        "system": "Linux",
+        "release": "6.18.57",
+        "machine": "x86_64",
+        "window_size": [
+          1500,
+          1151
+        ],
+        "device_pixel_ratio": 1.0,
+        "stats_plots_created": true,
+        "pyqtgraph_loaded": true,
+        "pyav_loaded": true,
+        "libde265_loaded": true,
+        "capability_probe_module": "video_analyzer.adapters.registry",
+        "capability_probe_pending": false,
+        "analysis_busy": false
+      }
+    ],
+    "fresh_layout": true,
+    "probe_enabled": true,
+    "source_provided": false,
+    "median_show_ms": 1104.9878859921591,
+    "note": "Fresh Python processes; OS disk/font/DLL caches are not cleared. Diagnostic counters add overhead. CPU is for the GUI process, not probe/tool children. Offscreen results do not validate Windows GPU/DPI."
+  },
+  "optimized": {
+    "schema_version": "1.0",
+    "report_type": "widgets_startup_benchmark",
+    "runs": [
+      {
+        "milestones_ms": {
+          "qt_imported": 123.39387800602708,
+          "workbench_imported": 551.7271170101594,
+          "application_created": 554.8188710090471,
+          "window_built": 756.2591410096502,
+          "preferences_restored": 756.4087310020113,
+          "show_requested": 782.4732739973115,
+          "first_window_paint": 876.2528380029835
+        },
+        "total_wall_ms": 2782.8878900036216,
+        "total_process_cpu_ms": 1313.327503,
+        "sample_wall_ms": 2000.4085039981874,
+        "sample_process_cpu_ms": 148.54210599999985,
+        "heartbeat_samples": 40,
+        "heartbeat_interval_ms": 50,
+        "max_heartbeat_gap_ms": 88.02008800557815,
+        "p95_heartbeat_gap_ms": 50.60346100071911,
+        "events": {
+          "Resize": 131,
+          "LayoutRequest": 111,
+          "UpdateRequest": 5,
+          "Paint": 116
+        },
+        "qt_platform": "offscreen",
+        "qt_version": "6.12.0",
+        "pyside_version": "6.12.0",
+        "python": "3.12.14",
+        "system": "Linux",
+        "release": "6.18.57",
+        "machine": "x86_64",
+        "window_size": [
+          1500,
+          1119
+        ],
+        "device_pixel_ratio": 1.0,
+        "stats_plots_created": false,
+        "pyqtgraph_loaded": false,
+        "pyav_loaded": false,
+        "libde265_loaded": false,
+        "capability_probe_module": "video_analyzer.adapters.probe_process",
+        "capability_probe_pending": false,
+        "analysis_busy": false
+      },
+      {
+        "milestones_ms": {
+          "qt_imported": 138.79277900559828,
+          "workbench_imported": 502.51695899351034,
+          "application_created": 505.2867420017719,
+          "window_built": 681.9628100056434,
+          "preferences_restored": 682.1213670045836,
+          "show_requested": 704.6495289978338,
+          "first_window_paint": 778.772570003639
+        },
+        "total_wall_ms": 2705.95866900112,
+        "total_process_cpu_ms": 1194.375478,
+        "sample_wall_ms": 2001.3016970042372,
+        "sample_process_cpu_ms": 119.0518100000002,
+        "heartbeat_samples": 40,
+        "heartbeat_interval_ms": 50,
+        "max_heartbeat_gap_ms": 69.16516899946146,
+        "p95_heartbeat_gap_ms": 50.7162510039052,
+        "events": {
+          "Resize": 131,
+          "LayoutRequest": 111,
+          "UpdateRequest": 5,
+          "Paint": 116
+        },
+        "qt_platform": "offscreen",
+        "qt_version": "6.12.0",
+        "pyside_version": "6.12.0",
+        "python": "3.12.14",
+        "system": "Linux",
+        "release": "6.18.57",
+        "machine": "x86_64",
+        "window_size": [
+          1500,
+          1119
+        ],
+        "device_pixel_ratio": 1.0,
+        "stats_plots_created": false,
+        "pyqtgraph_loaded": false,
+        "pyav_loaded": false,
+        "libde265_loaded": false,
+        "capability_probe_module": "video_analyzer.adapters.probe_process",
+        "capability_probe_pending": false,
+        "analysis_busy": false
+      },
+      {
+        "milestones_ms": {
+          "qt_imported": 120.0673889979953,
+          "workbench_imported": 516.8309389991919,
+          "application_created": 520.4846179985907,
+          "window_built": 741.6863439866574,
+          "preferences_restored": 742.0032979862299,
+          "show_requested": 768.3295489987358,
+          "first_window_paint": 858.4946599876275
+        },
+        "total_wall_ms": 2769.1793349949876,
+        "total_process_cpu_ms": 1353.3634299999999,
+        "sample_wall_ms": 2000.844476002385,
+        "sample_process_cpu_ms": 146.81840599999995,
+        "heartbeat_samples": 40,
+        "heartbeat_interval_ms": 50,
+        "max_heartbeat_gap_ms": 84.65845699538477,
+        "p95_heartbeat_gap_ms": 51.12264599301852,
+        "events": {
+          "Resize": 131,
+          "LayoutRequest": 111,
+          "UpdateRequest": 5,
+          "Paint": 116
+        },
+        "qt_platform": "offscreen",
+        "qt_version": "6.12.0",
+        "pyside_version": "6.12.0",
+        "python": "3.12.14",
+        "system": "Linux",
+        "release": "6.18.57",
+        "machine": "x86_64",
+        "window_size": [
+          1500,
+          1119
+        ],
+        "device_pixel_ratio": 1.0,
+        "stats_plots_created": false,
+        "pyqtgraph_loaded": false,
+        "pyav_loaded": false,
+        "libde265_loaded": false,
+        "capability_probe_module": "video_analyzer.adapters.probe_process",
+        "capability_probe_pending": false,
+        "analysis_busy": false
+      }
+    ],
+    "fresh_layout": true,
+    "probe_enabled": true,
+    "source_provided": false,
+    "median_show_ms": 768.3295489987358,
+    "note": "Fresh Python processes; OS disk/font/DLL caches are not cleared. Diagnostic counters add overhead. CPU is for the GUI process, not probe/tool children. Offscreen results do not validate Windows GPU/DPI."
+  }
+}

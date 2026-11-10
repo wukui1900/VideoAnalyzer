@@ -82,3 +82,15 @@ def test_run_json_rejects_non_json():
     with pytest.raises(ExternalToolError) as ei:
         run_json(["echo", "not json at all"])
     assert "JSON" in ei.value.message_zh
+
+
+def test_helper_launch_uses_windows_no_console_flag_when_available(monkeypatch):
+    import subprocess
+    from unittest.mock import Mock
+    process=Mock(returncode=0)
+    process.communicate.return_value=('ok','')
+    launch=Mock(return_value=process)
+    monkeypatch.setattr(subprocess,'Popen',launch)
+    monkeypatch.setattr(subprocess,'CREATE_NO_WINDOW',0x08000000,raising=False)
+    run(['helper'])
+    assert launch.call_args.kwargs['creationflags']==0x08000000

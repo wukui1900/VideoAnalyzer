@@ -1,5 +1,7 @@
 # 测试与 Windows GUI 验证
 
+空窗口启动卡顿的原生 Qt 测量命令、布局/探测隔离方法及 Linux 前后对比见 [启动性能专项](windows-startup-performance.md)。`scripts/benchmark_gui_startup.py` 默认使用本机 Qt 平台，不默认启用 offscreen；和下文软件渲染功能测试分别记录。
+
 ## 安装与前置条件
 
 Python 3.11+；建议使用 3.12。激活虚拟环境后执行 `python -m pip install -e ".[dev,gui,blocks]"`。FFmpeg/ffprobe 在 PATH；项目推荐 8.x。测试素材可由 `python scripts/gen_fixtures.py --out tests/fixtures` 生成。完整 VVC 素材还需要 VVenC **1.13.1** 的 vvencFFapp，VVC 逐块检查需要启用 ENABLE_TRACING 的 VTM DecoderApp。开发版 VVenC 已移除 LMCS 参数，不能替代该稳定版。

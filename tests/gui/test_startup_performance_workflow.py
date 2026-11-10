@@ -1,0 +1,70 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+from unittest.mock import Mock
+import pytest
+from video_analyzer.core.index_builder import StreamIndex
+from video_analyzer.core.statistics import compute_statistics
+from video_analyzer.gui.views.stats_view import StatsView
+from video_analyzer.models.enums import FrameType
+from video_analyzer.models.frame import FrameIndexEntry
+
+
+def entries(qp):
+    return [FrameIndexEntry(decode_order=i,display_order=i,frame_type=FrameType.P,
+        byte_offset=i*100,size_bytes=100,slice_qp=qp) for i in range(3)]
+
+
+def test_hidden_statistics_coalesce_updates_and_restore_current_marker(qtbot,monkeypatch):
+    view=StatsView();qtbot.addWidget(view)
+    draw=Mock(wraps=view._plot_sizes);monkeypatch.setattr(view,'_plot_sizes',draw)
+    for qp in (10,30):
+        rows=entries(qp)
+        view.set_data(rows,compute_statistics(StreamIndex(entries=tuple(rows))),codec='av1')
+    view.set_current(2)
+    assert not view._plots_ready
+    draw.assert_not_called()
+    view.show();qtbot.waitUntil(lambda:view._plots_ready and not view._plots_dirty)
+    draw.assert_called_once_with(rows)
+    assert view._marker_size.value()==2 and view._marker_qp.value()==2
+    assert 'QIndex' in view.qp_plot.plotItem.titleLabel.text
+    view.hide();view.clear()
+    assert view._plots_dirty
+    view.show();qtbot.waitUntil(lambda:not view._plots_dirty)
+    assert not view.size_plot.listDataItems()
+
+
+def test_empty_visible_statistics_do_not_construct_charts(qtbot):
+    view=StatsView();qtbot.addWidget(view);view.show()
+    qtbot.wait(20)
+    assert not view._plots_ready
+
+
+def test_repeated_same_size_adaptation_does_not_relayout_docks(qtbot,monkeypatch):
+    from video_analyzer.gui.main_window import MainWindow
+    window=MainWindow();qtbot.addWidget(window);window.show()
+    window.resize(1400,1000);qtbot.wait(50)
+    window._set_frame_drawer('compact',automatic=True)
+    window._adapt_task_geometry()
+    resize=Mock(wraps=window.resizeDocks);raise_dock=Mock(wraps=window.frames_dock.raise_)
+    monkeypatch.setattr(window,'resizeDocks',resize);monkeypatch.setattr(window.frames_dock,'raise_',raise_dock)
+    for _ in range(5):window._adapt_task_geometry()
+    resize.assert_not_called();raise_dock.assert_not_called()
+    assert not window.isAnimated()
+
+
+@pytest.mark.parametrize('probe',[False,True])
+def test_fresh_gui_entry_report_does_not_load_native_libraries_or_plots(tmp_path,probe):
+    root=Path(__file__).resolve().parents[2]
+    output=tmp_path/'startup.json'
+    command=[sys.executable,str(root/'scripts/benchmark_gui_startup.py'),'--runs','1','--seconds','.4',
+        '--fresh-layout','--output',str(output)]
+    if not probe:command.append('--no-probe')
+    completed=subprocess.run(command,capture_output=True,text=True,timeout=30,cwd=root)
+    assert completed.returncode==0,completed.stderr
+    report=json.loads(output.read_text(encoding='utf-8'));row=report['runs'][0]
+    assert row['heartbeat_samples']>0 and row['milestones_ms']['first_window_paint']>0
+    assert not row['pyqtgraph_loaded'] and not row['stats_plots_created']
+    assert not row['pyav_loaded'] and not row['libde265_loaded']
+    assert row['capability_probe_module']==('video_analyzer.adapters.probe_process' if probe else None)

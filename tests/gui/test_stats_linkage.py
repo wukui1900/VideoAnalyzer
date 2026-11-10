@@ -62,6 +62,11 @@ def test_marker_follows_current_frame(loaded, qtbot):
     """当前帧游标必须同步 —— 否则用户看不出自己在哪。"""
     loaded.goto_frame(20)
     qtbot.waitUntil(lambda: not loaded.runner.busy, timeout=10000)
+    # Hidden statistics keep the current frame without constructing plots.
+    loaded.show()
+    loaded.stats_dock.show()
+    loaded.stats_dock.raise_()
+    qtbot.waitUntil(lambda: loaded.stats._plots_ready)
     assert loaded.stats._marker_size.value() == pytest.approx(20)
     assert loaded.stats._marker_qp.value() == pytest.approx(20)
 

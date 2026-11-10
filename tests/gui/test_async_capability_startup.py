@@ -32,7 +32,7 @@ class ProbeWindow(QWidget):
 
 
 def test_entry_point_shows_window_before_probe_and_queues_initial_file(qtbot, monkeypatch):
-    from video_analyzer.adapters import registry
+    from video_analyzer.adapters import probe_process
     from video_analyzer.gui import app, main_window
 
     events = []
@@ -70,7 +70,7 @@ def test_entry_point_shows_window_before_probe_and_queues_initial_file(qtbot, mo
         return 0
 
     monkeypatch.setattr(main_window, "MainWindow", EntryWindow)
-    monkeypatch.setattr(registry, "probe", slow_probe)
+    monkeypatch.setattr(probe_process, "probe_in_subprocess", slow_probe)
     monkeypatch.setattr(QApplication, "exec", event_loop)
     try:
         assert app.main(["/unavailable/network/stream.vvc"]) == 0

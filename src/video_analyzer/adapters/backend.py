@@ -92,7 +92,10 @@ def probe_frame_timestamps(
 
 
 def supported_codecs(*, backend: Backend | None = None) -> frozenset[str]:
-    if select_backend(backend) is Backend.PYAV:
+    # These are declarative ES format tables, not runtime decoder capabilities.
+    # Both providers advertise the same formats. In particular, a raw byte copy
+    # must not import PyAV/DLLs merely to validate a codec name.
+    if backend is Backend.PYAV:
         from video_analyzer.adapters.pyav.extract import supported_codecs as fn
     else:
         from video_analyzer.adapters.ffmpeg.extract import supported_codecs as fn

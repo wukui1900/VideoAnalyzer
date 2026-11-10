@@ -28,6 +28,7 @@ v0.2–v0.4 的 plan 已包含架构增量、Constitution Check、Phase 0 待验
 其 `research.md` 与 `tasks.md` 按 spec-kit 流程在各自阶段启动时产出。
 
 Windows 重构进展见 [实施状态](docs/windows-gui-status.md)，执行顺序见 [实施计划](docs/windows-gui-implementation-plan.md)，测试与基准命令见 [测试指南](docs/testing.md)。
+`python analyze.py` 空窗口启动优化和 Windows 原生诊断命令见 [启动性能说明](docs/windows-startup-performance.md)。
 
 ---
 

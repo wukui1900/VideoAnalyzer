@@ -193,6 +193,12 @@ class CanvasControlsMixin:
         if mode == 'hidden':
             self.frames_dock.hide()
             return
+        table = self.frame_table.table
+        rows = 5 if mode == 'expanded' else 1
+        height = rows * table.verticalHeader().defaultSectionSize() + table.horizontalHeader().height() + 105
+        if (automatic and getattr(self, '_automatic_drawer_height', None) == height
+            and not self.frames_dock.isHidden() and not self.frames_dock.isFloating()):
+            return
         if self.frames_dock.isFloating():
             self.frames_dock.setFloating(False)
         if self.tabifiedDockWidgets(self.frames_dock):
@@ -200,7 +206,5 @@ class CanvasControlsMixin:
             self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.frames_dock)
         self.frames_dock.show()
         self.frames_dock.raise_()
-        rows = 5 if mode == 'expanded' else 1
-        table = self.frame_table.table
-        height = rows * table.verticalHeader().defaultSectionSize() + table.horizontalHeader().height() + 105
         self.resizeDocks([self.frames_dock], [height], Qt.Orientation.Vertical)
+        self._automatic_drawer_height = height

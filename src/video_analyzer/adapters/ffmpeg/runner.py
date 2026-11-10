@@ -102,6 +102,8 @@ def run(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            # GUI launches must not allocate/focus a console for helper tools.
+            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
         )
     except OSError as exc:
         raise ExternalToolError(

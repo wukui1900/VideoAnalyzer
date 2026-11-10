@@ -16,8 +16,8 @@ class BackgroundCapabilityProbe(QObject):
     def __init__(self, window, *, probe_fn=None):
         super().__init__(QCoreApplication.instance())
         if probe_fn is None:
-            from video_analyzer.adapters.registry import probe
-            probe_fn = probe
+            from video_analyzer.adapters.probe_process import probe_in_subprocess
+            probe_fn = probe_in_subprocess
         self._window = weakref.ref(window)
         self._probe = probe_fn
         self._pool = QThreadPool(self)

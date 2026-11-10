@@ -16,6 +16,11 @@ import sys
 
 
 def main() -> int:
+    # Frozen Windows builds use this same executable as the lightweight probe
+    # child. Dispatch before importing any Qt modules; never start another GUI.
+    if len(sys.argv)>1 and sys.argv[1]=='--_probe-capabilities':
+        from video_analyzer.adapters.probe_process import main as probe_main
+        return probe_main(sys.argv[2:])
     try:
         from video_analyzer.gui.app import main as gui_main
     except ImportError as exc:  # pragma: no cover - 依赖缺失路径
