@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Iterator
 from threading import RLock
 from functools import wraps
+from time import perf_counter
 
 from video_analyzer.adapters.ffmpeg.runner import CancelToken
 from video_analyzer.models.cache import (
@@ -42,12 +43,15 @@ def _serialized(lock_name):
         def call(self, *args, **kwargs):
             cancel = kwargs.get('cancel')
             lock = getattr(self, lock_name)
+            measured = lock_name == '_provider_lock' and fn.__name__ == 'blocks'
+            started = perf_counter() if measured else None
             while not lock.acquire(timeout=0.05):
                 if cancel:
                     cancel.raise_if_cancelled()
             try:
                 if cancel:
                     cancel.raise_if_cancelled()
+                if measured:self._last_block_lock_wait = perf_counter()-started
                 return fn(self, *args, **kwargs)
             finally:
                 lock.release()
@@ -81,6 +85,7 @@ class AnalysisSession:
     _stage_lock: object = field(default_factory=RLock, init=False, repr=False)
     _pixel_lock: object = field(default_factory=RLock, init=False, repr=False)
     _provider_lock: object = field(default_factory=RLock, init=False, repr=False)
+    _last_block_profile: dict = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self) -> None:
         from video_analyzer.adapters.vtm.stage_store import file_stamp
@@ -425,12 +430,17 @@ class AnalysisSession:
         不可用时返回 unavailable 的 BlockInfoSet 而非抛异常 ——
         「这一帧拿不到逐块数据」是正常状态（FR-031、章程 I.1）。
         """
+        profile = dict(frame=decode_order, provider_lock_wait_s=self._last_block_lock_wait, completed=False)
+        self._last_block_profile = profile
+        started = perf_counter()
         if self.require_index().is_light:
             return BlockInfoSet.unavailable(decode_order,
                 AvailabilityState.UNAVAILABLE_NOT_LOADED,
                 '当前为轻量浏览，需建立完整帧映射后才能匹配块信息')
         cached = self._block_cache.get(decode_order)
         if cached is not None:
+            self._last_block_profile = dict(profile, completed=True, mode='session_memory_cache',
+                                            elapsed_s=perf_counter()-started)
             return cached
 
         provider = self._block_provider()
@@ -449,12 +459,18 @@ class AnalysisSession:
             result = (cancellable(self.es, number, cancel=cancel)
                       if cancellable is not None and cancel is not None
                       else provider.get_blocks(self.es, number))
+            extracted = perf_counter()
             result = result.model_copy(update={'frame_decode_order': decode_order})
             result = self._enrich_blocks(result, decode_order)
+            self._last_block_profile = dict(profile, provider=type(provider).__name__,
+                extraction_s=extracted-started, enrich_s=perf_counter()-extracted,
+                native=dict(getattr(provider, 'last_execution', {})))
 
         if cancel is not None:
             cancel.raise_if_cancelled()
         self._block_cache.put(decode_order, result)
+        self._last_block_profile = dict(self._last_block_profile, completed=True,
+            elapsed_s=perf_counter()-started, block_count=len(result.blocks), availability=result.availability.value)
         return result
 
     @_serialized("_provider_lock")

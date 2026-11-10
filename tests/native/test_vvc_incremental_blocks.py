@@ -1,0 +1,128 @@
+"""Real VTM: state reuse must preserve exact requested-frame block data."""
+import os
+from pathlib import Path
+from threading import Timer
+
+import pytest
+
+from video_analyzer.adapters.ffmpeg.runner import CancelToken, Cancelled
+from video_analyzer.adapters.vtm import blockdata as bd, readiness
+from video_analyzer.adapters.vtm.block_session import BlockSession
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def native_source():
+    root = Path(os.environ.get('VIDEO_ANALYZER_VVC_SAMPLES', ROOT/'vendor/vvc-samples'))
+    source = root/'STILL_B_ERICSSON_1/STILL_B_ERICSSON_1.bit'
+    if not source.is_file() or not bd.available() or not readiness.supports_block_session(bd.find_decoder()):
+        pytest.skip('Official sample and incremental VTM backend required')
+    return source
+
+
+def test_forward_requests_decode_once_and_equal_independent_stop_runs(native_source, monkeypatch, tmp_path):
+    provider = bd.VtmBlockDataProvider(native_source)
+    expected_pocs = (0, 4, 2, 3)
+    try:
+        for number, poc in zip((0, 1, 2, 4), expected_pocs):
+            actual = provider.get_blocks(None, number)
+            assert actual.ok and actual.poc == poc
+            assert provider.native_launches == 1
+            assert provider.last_execution['decoded_frames'] == (2 if number == 4 else 1)
+            previous_pid = provider._block_session.process.pid
+            # Separate namespace avoids accidentally comparing to the fast
+            # result's persistent cache instead of running the old path.
+            with monkeypatch.context() as context:
+                context.setenv('VIDEO_ANALYZER_TRACE_CACHE_DIR', str(tmp_path/f'baseline-{number}'))
+                context.setattr(readiness, 'supports_block_session', lambda *a, **kw:False)
+                baseline = bd.VtmBlockDataProvider(native_source)
+                try:
+                    reference = baseline.get_blocks(None, number)
+                    assert reference.ok and reference.poc == actual.poc
+                    assert reference.blocks == actual.blocks
+                    assert baseline.native_launches == 1
+                finally:baseline.close()
+            assert provider._block_session.process.pid == previous_pid
+        assert provider.get_blocks(None, 0).ok
+        assert provider.last_execution['mode'] == 'memory_cache'
+    finally:provider.close()
+
+
+def test_channel_switch_retires_old_context_and_keeps_channels_separate(native_source):
+    provider = bd.VtmBlockDataProvider(native_source)
+    try:
+        coded = provider.get_blocks(None, 0)
+        process = provider._block_session.process
+        geometry = provider.get_geometry(None, 0)
+        assert coded.ok and geometry.ok and coded.poc == geometry.poc
+        assert process.poll() is not None and provider.native_launches == 2
+        assert provider._block_session.process.poll() is None
+    finally:provider.clear_caches()
+    assert provider._block_session is None
+
+
+def test_backward_uncached_request_restarts_instead_of_misidentifying(native_source):
+    provider = bd.VtmBlockDataProvider(native_source)
+    try:
+        first = provider.get_blocks(None, 0)
+        assert provider.get_blocks(None, 2).ok
+        process = provider._block_session.process
+        provider._cache.clear()
+        provider._trace_store(bd.find_decoder(), bd.CHANNEL).for_frame(0).discard()
+        repeated = provider.get_blocks(None, 0)
+        assert repeated.ok and repeated.blocks == first.blocks
+        assert process.poll() is not None and provider.native_launches == 2
+        assert provider.last_execution['decoded_frames'] == 1
+    finally:provider.close()
+
+
+def test_cancel_native_request_retires_child_and_trace(native_source):
+    stream = BlockSession(bd.find_decoder(), native_source, bd.CHANNEL, 4)
+    token = CancelToken()
+    timer = Timer(.01, token.cancel)
+    timer.start()
+    try:
+        with pytest.raises(Cancelled):stream.get(4, cancel=token)
+    finally:
+        timer.join()
+        stream.close()
+    assert stream.process.poll() is not None and not stream.trace.parent.exists()
+
+
+@pytest.mark.parametrize('frontend', ['widgets', 'quick'])
+def test_qp_overlay_forward_navigation_keeps_one_native_context(native_source, qtbot, frontend):
+    if frontend == 'widgets':
+        from video_analyzer.gui.main_window import MainWindow
+        from video_analyzer.models.enums import OverlayKind
+        view = MainWindow()
+        qtbot.addWidget(view)
+        view.show()
+        view.open_file(native_source)
+        shown = lambda:view._displayed_frame
+        navigate = view.goto_frame
+    else:
+        from video_analyzer.gui.quick.app import QuickBridge, FrameImages
+        view = QuickBridge(FrameImages())
+        view.open_path(native_source)
+        shown = lambda:view._shown
+        navigate = view.seek
+    try:
+        qtbot.waitUntil(lambda:shown() == 0 and not view.runner.busy, timeout=30000)
+        if frontend == 'widgets':view.overlay_actions[OverlayKind.QP_HEATMAP].setChecked(True)
+        else:view.setLayer('qp_heatmap', True)
+        qtbot.waitUntil(lambda:not view.runner.busy, timeout=30000)
+        provider = view.session._blocks_provider
+        assert provider.native_launches == 1
+        process = provider._block_session.process
+        for number in (1, 2, 3):
+            navigate(number)
+            qtbot.waitUntil(lambda:shown() == number and not view.runner.busy, timeout=30000)
+            assert view.session.cached_blocks(number).ok
+            assert provider.native_launches == 1 and provider._block_session.process is process
+            if frontend == 'widgets':assert not view.picture._overlay_item.pixmap().isNull()
+            else:assert not view.images.get('overlay').isNull()
+    finally:
+        if frontend == 'widgets':view.close()
+        else:view.shutdown()
+    assert process.poll() is not None

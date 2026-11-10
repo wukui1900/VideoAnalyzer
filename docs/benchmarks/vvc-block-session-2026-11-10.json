@@ -1,0 +1,1461 @@
+{
+  "schema_version": 1,
+  "report_type": "vvc-block-session-comparison",
+  "runs": [
+    {
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+      "python": "3.12.14",
+      "decoder": "/tmp/video-analyzer-vtm-src/bin/umake/gcc-14.2/x86_64/release/DecoderApp",
+      "mode": "incremental",
+      "frames": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "elapsed_s": 0.9652676199912094,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 0,
+            "provider_lock_wait_s": 3.4370023058727384e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.965196367003955,
+            "enrich_s": 3.903299511875957e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 1,
+              "decoded_frames": 1,
+              "capture_s": 0.5687811380048515,
+              "persist_s": 0.14452219899976626,
+              "convert_s": 0.2365466880000895,
+              "elapsed_s": 0.9498503049981082,
+              "completed_native_frame": 0,
+              "poc": 0
+            },
+            "elapsed_s": 0.9652455989998998,
+            "block_count": 1554,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 0.49421868300123606,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 4.287998308427632e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.4941404459968908,
+            "enrich_s": 4.2109008063562214e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.25625264999689534,
+              "persist_s": 0.09739639100735076,
+              "convert_s": 0.1386676069960231,
+              "elapsed_s": 0.4923169880057685,
+              "completed_native_frame": 1,
+              "poc": 16
+            },
+            "elapsed_s": 0.4941971219959669,
+            "block_count": 798,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 2,
+          "poc": 8,
+          "elapsed_s": 0.31012758098950144,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 2,
+            "provider_lock_wait_s": 4.80900052934885e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.31002815401006956,
+            "enrich_s": 6.537199078593403e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.1919778939918615,
+              "persist_s": 0.05451199400704354,
+              "convert_s": 0.061760404001688585,
+              "elapsed_s": 0.3082505019992823,
+              "completed_native_frame": 2,
+              "poc": 8
+            },
+            "elapsed_s": 0.3101107180118561,
+            "block_count": 549,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 3,
+          "poc": 4,
+          "elapsed_s": 0.33693340700119734,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 3,
+            "provider_lock_wait_s": 3.77700780518353e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.3368731549999211,
+            "enrich_s": 2.860400127246976e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.1988926609919872,
+              "persist_s": 0.04597352500422858,
+              "convert_s": 0.0907833460078109,
+              "elapsed_s": 0.3356497619970469,
+              "completed_native_frame": 3,
+              "poc": 4
+            },
+            "elapsed_s": 0.3369178489956539,
+            "block_count": 421,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 4,
+          "poc": 2,
+          "elapsed_s": 0.2388992570049595,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 4,
+            "provider_lock_wait_s": 4.778994480147958e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.23883129900787026,
+            "enrich_s": 3.404400194995105e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.15488693299994338,
+              "persist_s": 0.04312992900668178,
+              "convert_s": 0.039064395998138934,
+              "elapsed_s": 0.23708151900791563,
+              "completed_native_frame": 4,
+              "poc": 2
+            },
+            "elapsed_s": 0.23888240499945823,
+            "block_count": 371,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 5,
+          "poc": 1,
+          "elapsed_s": 0.25672866799868643,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 5,
+            "provider_lock_wait_s": 3.7470017559826374e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.25666171200282406,
+            "enrich_s": 3.144900256302208e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.15847343399946112,
+              "persist_s": 0.0476912949961843,
+              "convert_s": 0.04904483200516552,
+              "elapsed_s": 0.25520978099666536,
+              "completed_native_frame": 5,
+              "poc": 1
+            },
+            "elapsed_s": 0.25671181600773707,
+            "block_count": 336,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 1.645099837332964e-05,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 3.897002898156643e-06,
+            "completed": true,
+            "mode": "session_memory_cache",
+            "elapsed_s": 5.469992174766958e-06
+          }
+        },
+        {
+          "frame": 16,
+          "poc": 15,
+          "elapsed_s": 1.5221817990095587,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 16,
+            "provider_lock_wait_s": 8.10992787592113e-07,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.522128739990876,
+            "enrich_s": 3.0426002922467887e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 11,
+              "capture_s": 1.3613674260122934,
+              "persist_s": 0.07683599599113222,
+              "convert_s": 0.08221660500566941,
+              "elapsed_s": 1.5204205280024325,
+              "completed_native_frame": 16,
+              "poc": 15
+            },
+            "elapsed_s": 1.5221722309943289,
+            "block_count": 373,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 31,
+          "poc": 31,
+          "elapsed_s": 1.8796223780082073,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 31,
+            "provider_lock_wait_s": 3.716995706781745e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.8795611329987878,
+            "enrich_s": 3.2409996492788196e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 15,
+              "capture_s": 1.756347950999043,
+              "persist_s": 0.05728423499385826,
+              "convert_s": 0.06359060399699956,
+              "elapsed_s": 1.8772230710019358,
+              "completed_native_frame": 31,
+              "poc": 31
+            },
+            "elapsed_s": 1.8796073489938863,
+            "block_count": 458,
+            "availability": "available"
+          }
+        }
+      ],
+      "cache": "isolated_empty_before_session",
+      "note": "Decode ordinals; OS caches not flushed. Includes Session enrichment, excludes rendering and GUI queues.",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "frame_count": 32,
+      "incremental_backend": true,
+      "sample": 1
+    },
+    {
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+      "python": "3.12.14",
+      "decoder": "/tmp/video-analyzer-vtm-src/bin/umake/gcc-14.2/x86_64/release/DecoderApp",
+      "mode": "legacy-stop",
+      "frames": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "elapsed_s": 0.891427983995527,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 0,
+            "provider_lock_wait_s": 3.7569989217445254e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.8913671290065395,
+            "enrich_s": 3.277198993600905e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 1,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.8914105110015953,
+            "block_count": 1554,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 0.6822296970058233,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 3.3859978429973125e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.6821691539953463,
+            "enrich_s": 3.229000139981508e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 2,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.6822142989985878,
+            "block_count": 798,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 2,
+          "poc": 8,
+          "elapsed_s": 0.8363578740099911,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 2,
+            "provider_lock_wait_s": 3.4760014386847615e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.8362965989945224,
+            "enrich_s": 3.278099757153541e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 3,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.836342725000577,
+            "block_count": 549,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 3,
+          "poc": 4,
+          "elapsed_s": 0.872888382000383,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 3,
+            "provider_lock_wait_s": 3.60699777957052e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.8728231190034421,
+            "enrich_s": 3.2961994293145835e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 4,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.8728726120025385,
+            "block_count": 421,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 4,
+          "poc": 2,
+          "elapsed_s": 0.9416534610063536,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 4,
+            "provider_lock_wait_s": 3.5560078686103225e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.941530590003822,
+            "enrich_s": 8.620100561529398e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 5,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.9416359580063727,
+            "block_count": 371,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 5,
+          "poc": 1,
+          "elapsed_s": 1.0389642380032456,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 5,
+            "provider_lock_wait_s": 3.577006282284856e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.0389015109976754,
+            "enrich_s": 3.019600990228355e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 6,
+              "backend_update_required": true
+            },
+            "elapsed_s": 1.0389484479965176,
+            "block_count": 336,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 1.4546996681019664e-05,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 3.216002369299531e-06,
+            "completed": true,
+            "mode": "session_memory_cache",
+            "elapsed_s": 5.02000330016017e-06
+          }
+        },
+        {
+          "frame": 16,
+          "poc": 15,
+          "elapsed_s": 2.3220673159958096,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 16,
+            "provider_lock_wait_s": 7.619964890182018e-07,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 2.3220147370011546,
+            "enrich_s": 2.8704002033919096e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 17,
+              "backend_update_required": true
+            },
+            "elapsed_s": 2.322057056007907,
+            "block_count": 373,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 31,
+          "poc": 31,
+          "elapsed_s": 3.995706039000652,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 31,
+            "provider_lock_wait_s": 3.3859978429973125e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 3.99564759999339,
+            "enrich_s": 3.053700493182987e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 32,
+              "backend_update_required": true
+            },
+            "elapsed_s": 3.9956912609923165,
+            "block_count": 458,
+            "availability": "available"
+          }
+        }
+      ],
+      "cache": "isolated_empty_before_session",
+      "note": "Decode ordinals; OS caches not flushed. Includes Session enrichment, excludes rendering and GUI queues.",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "frame_count": 32,
+      "incremental_backend": true,
+      "sample": 1
+    },
+    {
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+      "python": "3.12.14",
+      "decoder": "/tmp/video-analyzer-vtm-src/bin/umake/gcc-14.2/x86_64/release/DecoderApp",
+      "mode": "legacy-stop",
+      "frames": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "elapsed_s": 1.0247139790008077,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 0,
+            "provider_lock_wait_s": 3.6270066630095243e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.0246505300019635,
+            "enrich_s": 3.3912991057150066e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 1,
+              "backend_update_required": true
+            },
+            "elapsed_s": 1.024695823987713,
+            "block_count": 1554,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 0.7517808580014389,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 3.2660027500241995e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.7517186119948747,
+            "enrich_s": 3.241100057493895e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 2,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.7517651289963396,
+            "block_count": 798,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 2,
+          "poc": 8,
+          "elapsed_s": 1.0086621950031258,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 2,
+            "provider_lock_wait_s": 4.218003596179187e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.0086050590034574,
+            "enrich_s": 2.7782007236965e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 3,
+              "backend_update_required": true
+            },
+            "elapsed_s": 1.0086462059989572,
+            "block_count": 549,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 3,
+          "poc": 4,
+          "elapsed_s": 0.8045683250093134,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 3,
+            "provider_lock_wait_s": 3.4270051401108503e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.8045074510009727,
+            "enrich_s": 2.912399941124022e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 4,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.8045521449967055,
+            "block_count": 421,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 4,
+          "poc": 2,
+          "elapsed_s": 1.0195778429915663,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 4,
+            "provider_lock_wait_s": 3.2859970815479755e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.0195128310006112,
+            "enrich_s": 3.096800355706364e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 5,
+              "backend_update_required": true
+            },
+            "elapsed_s": 1.0195617330027744,
+            "block_count": 371,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 5,
+          "poc": 1,
+          "elapsed_s": 1.1366694230091525,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 5,
+            "provider_lock_wait_s": 3.7669960875064135e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.136597606993746,
+            "enrich_s": 3.3984004403464496e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 6,
+              "backend_update_required": true
+            },
+            "elapsed_s": 1.1366529709921451,
+            "block_count": 336,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 1.5098994481377304e-05,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 3.516004653647542e-06,
+            "completed": true,
+            "mode": "session_memory_cache",
+            "elapsed_s": 5.019988748244941e-06
+          }
+        },
+        {
+          "frame": 16,
+          "poc": 15,
+          "elapsed_s": 2.1932320720079588,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 16,
+            "provider_lock_wait_s": 7.210037438198924e-07,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 2.1931826090003597,
+            "enrich_s": 2.805200347211212e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 17,
+              "backend_update_required": true
+            },
+            "elapsed_s": 2.1932230250095017,
+            "block_count": 373,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 31,
+          "poc": 31,
+          "elapsed_s": 4.108179700997425,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 31,
+            "provider_lock_wait_s": 3.1360104912891984e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 4.108119116004673,
+            "enrich_s": 3.189999551977962e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 32,
+              "backend_update_required": true
+            },
+            "elapsed_s": 4.108164762001252,
+            "block_count": 458,
+            "availability": "available"
+          }
+        }
+      ],
+      "cache": "isolated_empty_before_session",
+      "note": "Decode ordinals; OS caches not flushed. Includes Session enrichment, excludes rendering and GUI queues.",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "frame_count": 32,
+      "incremental_backend": true,
+      "sample": 2
+    },
+    {
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+      "python": "3.12.14",
+      "decoder": "/tmp/video-analyzer-vtm-src/bin/umake/gcc-14.2/x86_64/release/DecoderApp",
+      "mode": "incremental",
+      "frames": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "elapsed_s": 0.7968946440087166,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 0,
+            "provider_lock_wait_s": 3.987006493844092e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.7968335100013064,
+            "enrich_s": 3.203999949619174e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 1,
+              "decoded_frames": 1,
+              "capture_s": 0.4338051389931934,
+              "persist_s": 0.12523059100203682,
+              "convert_s": 0.22894999000709504,
+              "elapsed_s": 0.7879859310050961,
+              "completed_native_frame": 0,
+              "poc": 0
+            },
+            "elapsed_s": 0.7968757490016287,
+            "block_count": 1554,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 0.5537440979969688,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 4.1869934648275375e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.5536810909979977,
+            "enrich_s": 3.379299596417695e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.2857037890062202,
+              "persist_s": 0.12299534599878825,
+              "convert_s": 0.14275867999822367,
+              "elapsed_s": 0.5514580349990865,
+              "completed_native_frame": 1,
+              "poc": 16
+            },
+            "elapsed_s": 0.5537281790020643,
+            "block_count": 798,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 2,
+          "poc": 8,
+          "elapsed_s": 0.46012441800849047,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 2,
+            "provider_lock_wait_s": 4.178000381216407e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.4600631540088216,
+            "enrich_s": 3.2871990697458386e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.2411445400066441,
+              "persist_s": 0.09213357699627522,
+              "convert_s": 0.12511300400365144,
+              "elapsed_s": 0.4583913410024252,
+              "completed_native_frame": 2,
+              "poc": 8
+            },
+            "elapsed_s": 0.4601087390037719,
+            "block_count": 549,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 3,
+          "poc": 4,
+          "elapsed_s": 0.35195152601227164,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 3,
+            "provider_lock_wait_s": 3.7569989217445254e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.3517476639972301,
+            "enrich_s": 0.00015771499602124095,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.19343460799427703,
+              "persist_s": 0.05144775100052357,
+              "convert_s": 0.10418249900976662,
+              "elapsed_s": 0.34906508900166955,
+              "completed_native_frame": 3,
+              "poc": 4
+            },
+            "elapsed_s": 0.3519350449932972,
+            "block_count": 421,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 4,
+          "poc": 2,
+          "elapsed_s": 0.29895863399724476,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 4,
+            "provider_lock_wait_s": 4.29799547418952e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.2988952769956086,
+            "enrich_s": 3.101800393778831e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.20204504700086545,
+              "persist_s": 0.04585253899858799,
+              "convert_s": 0.04764347700984217,
+              "elapsed_s": 0.2955413040035637,
+              "completed_native_frame": 4,
+              "poc": 2
+            },
+            "elapsed_s": 0.2989421240054071,
+            "block_count": 371,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 5,
+          "poc": 1,
+          "elapsed_s": 0.39704481200897135,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 5,
+            "provider_lock_wait_s": 3.897002898156643e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.3969822240032954,
+            "enrich_s": 3.1037998269312084e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.22353378000843804,
+              "persist_s": 0.08033253499888815,
+              "convert_s": 0.09183279499120545,
+              "elapsed_s": 0.3956993309984682,
+              "completed_native_frame": 5,
+              "poc": 1
+            },
+            "elapsed_s": 0.397028842009604,
+            "block_count": 336,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 1.4125995221547782e-05,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 3.936991561204195e-06,
+            "completed": true,
+            "mode": "session_memory_cache",
+            "elapsed_s": 4.408997483551502e-06
+          }
+        },
+        {
+          "frame": 16,
+          "poc": 15,
+          "elapsed_s": 1.5381528369907755,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 16,
+            "provider_lock_wait_s": 6.90997694619e-07,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.538099486991996,
+            "enrich_s": 3.114799619652331e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 11,
+              "capture_s": 1.4294892480102135,
+              "persist_s": 0.0431018349918304,
+              "convert_s": 0.06342588400002569,
+              "elapsed_s": 1.536017186997924,
+              "completed_native_frame": 16,
+              "poc": 15
+            },
+            "elapsed_s": 1.5381433989969082,
+            "block_count": 373,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 31,
+          "poc": 31,
+          "elapsed_s": 1.9900551680038916,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 31,
+            "provider_lock_wait_s": 4.597997758537531e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.9899912779947044,
+            "enrich_s": 3.4634998883120716e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 15,
+              "capture_s": 1.848043752994272,
+              "persist_s": 0.06305510399397463,
+              "convert_s": 0.07689545801258646,
+              "elapsed_s": 1.9879945459979353,
+              "completed_native_frame": 31,
+              "poc": 31
+            },
+            "elapsed_s": 1.9900391379924258,
+            "block_count": 458,
+            "availability": "available"
+          }
+        }
+      ],
+      "cache": "isolated_empty_before_session",
+      "note": "Decode ordinals; OS caches not flushed. Includes Session enrichment, excludes rendering and GUI queues.",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "frame_count": 32,
+      "incremental_backend": true,
+      "sample": 2
+    },
+    {
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+      "python": "3.12.14",
+      "decoder": "/tmp/video-analyzer-vtm-src/bin/umake/gcc-14.2/x86_64/release/DecoderApp",
+      "mode": "incremental",
+      "frames": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "elapsed_s": 0.8061355309910141,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 0,
+            "provider_lock_wait_s": 3.245993866585195e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.8060700280038873,
+            "enrich_s": 3.6447992897592485e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 1,
+              "decoded_frames": 1,
+              "capture_s": 0.40403268599766307,
+              "persist_s": 0.13677920200279914,
+              "convert_s": 0.25781272900348995,
+              "elapsed_s": 0.7986248469969723,
+              "completed_native_frame": 0,
+              "poc": 0
+            },
+            "elapsed_s": 0.8061173360038083,
+            "block_count": 1554,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 0.4427028780046385,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 4.116998752579093e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.4426436469948385,
+            "enrich_s": 3.0808005249127746e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.22839524799201172,
+              "persist_s": 0.08635465800762177,
+              "convert_s": 0.12565752999216784,
+              "elapsed_s": 0.44040769699495286,
+              "completed_native_frame": 1,
+              "poc": 16
+            },
+            "elapsed_s": 0.44268668700533453,
+            "block_count": 798,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 2,
+          "poc": 8,
+          "elapsed_s": 0.3462020470033167,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 2,
+            "provider_lock_wait_s": 4.308007191866636e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.3459733280033106,
+            "enrich_s": 0.00019548600539565086,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.18918586599465925,
+              "persist_s": 0.07352774900209624,
+              "convert_s": 0.08159779899870045,
+              "elapsed_s": 0.3443116349953925,
+              "completed_native_frame": 2,
+              "poc": 8
+            },
+            "elapsed_s": 0.3461855750065297,
+            "block_count": 549,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 3,
+          "poc": 4,
+          "elapsed_s": 0.39220724599726964,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 3,
+            "provider_lock_wait_s": 3.827997716143727e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.3920161480054958,
+            "enrich_s": 3.71289934264496e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.20319635899795685,
+              "persist_s": 0.06949659400561359,
+              "convert_s": 0.11777953199634794,
+              "elapsed_s": 0.39047270599985495,
+              "completed_native_frame": 3,
+              "poc": 4
+            },
+            "elapsed_s": 0.39207457700103987,
+            "block_count": 421,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 4,
+          "poc": 2,
+          "elapsed_s": 0.28525573400838766,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 4,
+            "provider_lock_wait_s": 4.789006197825074e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.28519090299960226,
+            "enrich_s": 3.1598989153280854e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.1797200500004692,
+              "persist_s": 0.05128864600555971,
+              "convert_s": 0.052830293992883526,
+              "elapsed_s": 0.2838395010039676,
+              "completed_native_frame": 4,
+              "poc": 2
+            },
+            "elapsed_s": 0.28523797099478543,
+            "block_count": 371,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 5,
+          "poc": 1,
+          "elapsed_s": 0.2539161840104498,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 5,
+            "provider_lock_wait_s": 3.9669976104050875e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.25385319600172807,
+            "enrich_s": 3.069700323976576e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 1,
+              "capture_s": 0.14760991399816703,
+              "persist_s": 0.04792924200592097,
+              "convert_s": 0.056742004002444446,
+              "elapsed_s": 0.25228137100930326,
+              "completed_native_frame": 5,
+              "poc": 1
+            },
+            "elapsed_s": 0.25390064500970766,
+            "block_count": 336,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 1.4637989806942642e-05,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 4.217989044263959e-06,
+            "completed": true,
+            "mode": "session_memory_cache",
+            "elapsed_s": 4.599001840688288e-06
+          }
+        },
+        {
+          "frame": 16,
+          "poc": 15,
+          "elapsed_s": 1.5213490899914177,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 16,
+            "provider_lock_wait_s": 8.119968697428703e-07,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.5212882350024302,
+            "enrich_s": 3.7550998968072236e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 11,
+              "capture_s": 1.403594126997632,
+              "persist_s": 0.05911313500837423,
+              "convert_s": 0.05667388999427203,
+              "elapsed_s": 1.5193813730002148,
+              "completed_native_frame": 16,
+              "poc": 15
+            },
+            "elapsed_s": 1.5213380890054395,
+            "block_count": 373,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 31,
+          "poc": 31,
+          "elapsed_s": 2.029265060002217,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 31,
+            "provider_lock_wait_s": 4.749002982862294e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 2.029200809003669,
+            "enrich_s": 3.433399251662195e-05,
+            "native": {
+              "mode": "incremental",
+              "native_launches": 0,
+              "decoded_frames": 15,
+              "capture_s": 1.8725127529905876,
+              "persist_s": 0.07095295299950521,
+              "convert_s": 0.0839632240094943,
+              "elapsed_s": 2.027429169989773,
+              "completed_native_frame": 31,
+              "poc": 31
+            },
+            "elapsed_s": 2.0292473459994653,
+            "block_count": 458,
+            "availability": "available"
+          }
+        }
+      ],
+      "cache": "isolated_empty_before_session",
+      "note": "Decode ordinals; OS caches not flushed. Includes Session enrichment, excludes rendering and GUI queues.",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "frame_count": 32,
+      "incremental_backend": true,
+      "sample": 3
+    },
+    {
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+      "python": "3.12.14",
+      "decoder": "/tmp/video-analyzer-vtm-src/bin/umake/gcc-14.2/x86_64/release/DecoderApp",
+      "mode": "legacy-stop",
+      "frames": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "elapsed_s": 1.1264992829965195,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 0,
+            "provider_lock_wait_s": 4.048008122481406e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.1263803309993818,
+            "enrich_s": 8.727300155442208e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 1,
+              "backend_update_required": true
+            },
+            "elapsed_s": 1.1264812890003668,
+            "block_count": 1554,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 0.8319086819974473,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 3.948007361032069e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.831846744986251,
+            "enrich_s": 3.4124008379876614e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 2,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.8318937429867219,
+            "block_count": 798,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 2,
+          "poc": 8,
+          "elapsed_s": 0.861316264999914,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 2,
+            "provider_lock_wait_s": 3.116001607850194e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.8612554999999702,
+            "enrich_s": 3.3513002563267946e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 3,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.861301426004502,
+            "block_count": 549,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 3,
+          "poc": 4,
+          "elapsed_s": 0.8904656970116775,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 3,
+            "provider_lock_wait_s": 3.416993422433734e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 0.890390425993246,
+            "enrich_s": 3.002599987667054e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 4,
+              "backend_update_required": true
+            },
+            "elapsed_s": 0.8904474529990694,
+            "block_count": 421,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 4,
+          "poc": 2,
+          "elapsed_s": 1.1011304359999485,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 4,
+            "provider_lock_wait_s": 4.198009264655411e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.1008984410000267,
+            "enrich_s": 0.0001869609986897558,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 5,
+              "backend_update_required": true
+            },
+            "elapsed_s": 1.1011125719960546,
+            "block_count": 371,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 5,
+          "poc": 1,
+          "elapsed_s": 1.2244289880036376,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 5,
+            "provider_lock_wait_s": 3.716995706781745e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 1.2243659800005844,
+            "enrich_s": 2.9265997000038624e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 6,
+              "backend_update_required": true
+            },
+            "elapsed_s": 1.2244128989987075,
+            "block_count": 336,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "elapsed_s": 1.4136996469460428e-05,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 1,
+            "provider_lock_wait_s": 3.1859963200986385e-06,
+            "completed": true,
+            "mode": "session_memory_cache",
+            "elapsed_s": 4.789006197825074e-06
+          }
+        },
+        {
+          "frame": 16,
+          "poc": 15,
+          "elapsed_s": 2.279588260993478,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 16,
+            "provider_lock_wait_s": 7.519993232563138e-07,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 2.279534991001128,
+            "enrich_s": 3.100800677202642e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 17,
+              "backend_update_required": true
+            },
+            "elapsed_s": 2.279578693007352,
+            "block_count": 373,
+            "availability": "available"
+          }
+        },
+        {
+          "frame": 31,
+          "poc": 31,
+          "elapsed_s": 4.0164057389920345,
+          "ok": true,
+          "reason": "",
+          "profile": {
+            "frame": 31,
+            "provider_lock_wait_s": 3.806999302469194e-06,
+            "completed": true,
+            "provider": "VtmBlockDataProvider",
+            "extraction_s": 4.016345715994248,
+            "enrich_s": 3.138900501653552e-05,
+            "native": {
+              "mode": "legacy_stop",
+              "native_launches": 1,
+              "decoded_frames": 32,
+              "backend_update_required": true
+            },
+            "elapsed_s": 4.016390288990806,
+            "block_count": 458,
+            "availability": "available"
+          }
+        }
+      ],
+      "cache": "isolated_empty_before_session",
+      "note": "Decode ordinals; OS caches not flushed. Includes Session enrichment, excludes rendering and GUI queues.",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "frame_count": 32,
+      "incremental_backend": true,
+      "sample": 3
+    }
+  ],
+  "checkout_commit": "79e2de7dc461e00653b8289a5b22191d97479010",
+  "checkout_dirty": true,
+  "note": "Linux only, raw request samples; same rebuilt VTM binary, isolated persistent cache per run; OS caches not flushed; modes alternate, Python imports warm after first sample; no Windows/GPU or peak memory claim."
+}

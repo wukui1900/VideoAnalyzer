@@ -125,6 +125,8 @@ VVC 真实参数集重定义版本、Quick 接入与 U6b 块归属联动仍未�
 
 ### 当前要关闭的 P0 风险
 
+后续 Windows 反馈确认 VVC 仍卡在原生块提取，本批优先实现 **PERF1b-VTM 增量请求会话**：前进时保留 DPB/位流位置，每帧完成校验后暂停；新增 Windows 构建脚本和锁等待/原生工作量测量。三轮 Linux 1080p 样本第 1–5 帧请求中位耗时 0.890s → 0.346s，每轮块进程 8 → 1，见 [实现及 Windows 更新步骤](vvc-incremental-blocks.md)。需要新 `DecoderApp.exe` 才能启用；旧后端兼容但不承诺相同收益。L1a/WIN1a.2 尚未实施，HEVC 持久索引、任意冷跳转、RES1 及 Windows 实机验收继续待办。
+
 2026-11-10 实施更新：ENV1 入口诊断、FFM1 构建兼容识别及 WIN1a.1 嵌套计时已交付实现与云环境验证，见 [本批记录](reviews/2026-11-10-startup-and-overlay-fixes.md)。Windows 原机复测与 WIN1a.2 延迟面板仍待完成。新增附件对应的叠加层串行等待已在两前端调整为当前帧像素/块并行、光栅化独立单线程池，见 [切帧记录](overlay-frame-performance.md)；不据此关闭 PERF1b 的原生冷跳转或持久索引。
 
 | 编号 | 已核对的现状 | 最小交付与退出条件 |

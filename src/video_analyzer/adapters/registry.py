@@ -388,6 +388,8 @@ def _probe_vtm(*, cancel=None) -> ToolInfo:
         path=str(path),
         version=version,
         availability=Availability.AVAILABLE,
+        detail_zh=('支持按请求增量解码块数据' if 'VABlockSession' in banner else
+                   '旧版 VTM：未缓存帧仍需重复预滚；请更新后端以启用增量块解码'),
     )
 
 

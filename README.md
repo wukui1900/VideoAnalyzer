@@ -153,6 +153,8 @@ P0 首批优化已接入：显示序播放/导航、GOP 估计标记、真实阶
 
 启动、帧索引和逐块提取的优化及 Windows 后端更新要求见 [VVC 响应优化](docs/vvc-responsiveness.md)。
 
+Windows 上 VVC 叠加层仍慢时，需同步更新原生 VTM 后端以启用增量块解码；构建命令、三轮对比数据和剩余限制见 [VVC 增量块会话](docs/vvc-incremental-blocks.md)。仅更新 Python 不会让旧 `DecoderApp.exe` 获得这项能力。
+
 阶段导航新增同坐标三视图：预测/有符号残差/重建算式，以及逆 LMCS、去块、SAO、ALF 的相邻阶段差分。缩放、固定像素、局部采样与 ROI 联动；播放时暂停阶段采集。入口为画布“详情”或 `Ctrl+Shift+D`，见 [阶段对照说明](docs/p1-stage-comparison.md)。
 
 当前帧语法可用 `Ctrl+F` 搜索、`F3`/`Shift+F3` 切换匹配，联动精确树节点与 ES 字节。搜索限定关联 AU 的已解析字段，推导值和不完整结果有明确标记，见 [语法搜索说明](docs/p1-syntax-search.md)。

@@ -1,0 +1,196 @@
+diff --git a/source/App/DecoderApp/DecApp.cpp b/source/App/DecoderApp/DecApp.cpp
+index 8d451fe..270f26b 100644
+--- a/source/App/DecoderApp/DecApp.cpp
++++ b/source/App/DecoderApp/DecApp.cpp
+@@ -40,6 +40,7 @@
+ #include <vector>
+ #include <stdio.h>
+ #include <fcntl.h>
++#include <iostream>
+ 
+ #include "DecApp.h"
+ #include "DecoderLib/AnnexBread.h"
+@@ -48,6 +49,7 @@
+ #include "CommonLib/CodingStatistics.h"
+ #endif
+ #include "CommonLib/dtrace_codingstruct.h"
++#include "CommonLib/dtrace_blockstatistics.h"
+ 
+ //! \ingroup DecoderApp
+ //! \{
+@@ -84,6 +86,9 @@ uint32_t DecApp::decode()
+   int vaCompletedFrame = -1;
+   int vaCompletedPoc = 0;
+   int vaCompletedCount = 0;
++#if ENABLE_TRACING
++  if (m_vaBlockSession) g_trace_ctx->setVACaptureFrame(m_vaStopAfterFrame);
++#endif
+   
+ #if GREEN_METADATA_SEI_ENABLED
+   FeatureCounterStruct featureCounter;
+@@ -848,7 +853,22 @@ uint32_t DecApp::decode()
+       DTRACE(g_trace_ctx, D_VA_COMPLETE, "VA_COMPLETE version=1 frame=%d poc=%d\n",
+              vaCompletedFrame, vaCompletedPoc);
+       msg(INFO, "VA_STOP frame=%d poc=%d completed=%d\n", vaCompletedFrame, vaCompletedPoc, vaCompletedCount);
+-      break;
++      if (!m_vaBlockSession) break;
++      CHECK(m_cDecLib.getNumberOfChecksumErrorsDetected() != 0,
++            "Analysis frame rejected after decoded-picture hash mismatch");
++      g_trace_ctx->flushVAFrame();
++      msg(INFO, "VA_BLOCK_READY version=1 frame=%d poc=%d completed=%d\n",
++          vaCompletedFrame, vaCompletedPoc, vaCompletedCount);
++      fflush(stdout);
++      int nextFrame = -1;
++      if (!(std::cin >> nextFrame) || nextFrame < 0) break;
++      CHECK(nextFrame <= vaCompletedFrame, "Block session target must advance");
++      // The parent has consumed this request before sending the next one.
++      // Keep the DPB/bitstream position; retain at most one frame of trace text.
++      g_trace_ctx->resetVAFrame(m_vaBlockTraceFile.c_str());
++      resetVABlockStatisticsHeader();
++      m_vaStopAfterFrame = nextFrame;
++      g_trace_ctx->setVACaptureFrame(nextFrame);
+     }
+ #endif
+ #if GREEN_METADATA_SEI_ENABLED
+diff --git a/source/App/DecoderApp/DecAppCfg.cpp b/source/App/DecoderApp/DecAppCfg.cpp
+index 3674b10..49da4af 100644
+--- a/source/App/DecoderApp/DecAppCfg.cpp
++++ b/source/App/DecoderApp/DecAppCfg.cpp
+@@ -110,6 +110,7 @@ bool DecAppCfg::parseCfg( int argc, char* argv[] )
+ #if ENABLE_TRACING
+   ("TraceChannelsList",         bTracingChannelsList,                  false,      "List all available tracing channels")
+   ("VAStopAfterFrame",          m_vaStopAfterFrame,                    -1,         "Stop after this native decode ordinal is fully finished and checked (-1: full stream)")
++  ("VABlockSession",            m_vaBlockSession,                     false,      "Version 1 request-driven block session; pause at completed frames and read the next ordinal from stdin")
+   ("TraceRule",                 sTracingRule,                          std::string(""), "Tracing rule (ex: \"D_CABAC:poc==8\" or \"D_REC_CB_LUMA:poc==8\")")
+   ("TraceFile",                 sTracingFile,                          std::string(""), "Tracing file")
+ #endif
+@@ -169,6 +170,9 @@ bool DecAppCfg::parseCfg( int argc, char* argv[] )
+   }
+ 
+ #if ENABLE_TRACING
++  m_vaBlockTraceFile = sTracingFile;
++  CHECK(m_vaBlockSession && (m_vaStopAfterFrame < 0 || sTracingFile.empty()),
++        "Block session requires a target ordinal and trace file");
+   g_trace_ctx = tracing_init( sTracingFile, sTracingRule );
+   if( bTracingChannelsList && g_trace_ctx )
+   {
+diff --git a/source/App/DecoderApp/DecAppCfg.h b/source/App/DecoderApp/DecAppCfg.h
+index 27f0b24..1091334 100644
+--- a/source/App/DecoderApp/DecAppCfg.h
++++ b/source/App/DecoderApp/DecAppCfg.h
+@@ -64,6 +64,8 @@ protected:
+ 
+   int           m_iSkipFrame;                           ///< counter for frames prior to the random access point to skip
+   int           m_vaStopAfterFrame = -1;                ///< opt-in analysis stop, native decode ordinal
++  bool          m_vaBlockSession = false;
++  std::string   m_vaBlockTraceFile;
+   BitDepths     m_outputBitDepth;                       // bit depth used for writing output
+ 
+   InputColourSpaceConversion m_outputColourSpaceConvert;
+diff --git a/source/Lib/CommonLib/dtrace.cpp b/source/Lib/CommonLib/dtrace.cpp
+index 81245b6..adae153 100644
+--- a/source/Lib/CommonLib/dtrace.cpp
++++ b/source/Lib/CommonLib/dtrace.cpp
+@@ -47,6 +47,13 @@
+ #include "dtrace_next.h"
+ 
+ 
++void CDTrace::resetVAFrame(const char *path)
++{
++  if (m_trace_file) fclose(m_trace_file);
++  m_trace_file = fopen(path, "wb");
++  CHECK(!m_trace_file, "Cannot reset analysis frame trace");
++}
++
+ void Channel::update( std::map< CType, int > state )
+ {
+   for (std::list<Rule>::iterator rules_iter = rule_list.begin(); rules_iter != rule_list.end(); ++rules_iter)
+diff --git a/source/Lib/CommonLib/dtrace.h b/source/Lib/CommonLib/dtrace.h
+index ddd0c0d..06a13f6 100644
+--- a/source/Lib/CommonLib/dtrace.h
++++ b/source/Lib/CommonLib/dtrace.h
+@@ -101,6 +101,7 @@ class CDTrace
+ private:
+     bool          copy;
+     FILE         *m_trace_file;
++    int           m_vaCaptureFrame = -1;
+     int           m_error_code;
+ 
+     typedef std::string Key;
+@@ -121,6 +122,10 @@ public:
+   ~CDTrace();
+   void                       swap(CDTrace &other);
+   int                        addRule(std::string rulestring);
++  void setVACaptureFrame(int frame) { m_vaCaptureFrame = frame; }
++  int getVACaptureFrame() const { return m_vaCaptureFrame; }
++  void flushVAFrame() { if (m_trace_file) fflush(m_trace_file); }
++  void resetVAFrame(const char *path);
+   template<bool bCount> void dtrace(int, const char *format, /*va_list args*/...);
+   void                       dtrace_repeat(int, int i_times, const char *format, /*va_list args*/...);
+ #if K0149_BLOCK_STATISTICS
+diff --git a/source/Lib/CommonLib/dtrace_blockstatistics.cpp b/source/Lib/CommonLib/dtrace_blockstatistics.cpp
+index 40a268d..ee927ac 100644
+--- a/source/Lib/CommonLib/dtrace_blockstatistics.cpp
++++ b/source/Lib/CommonLib/dtrace_blockstatistics.cpp
+@@ -485,9 +485,12 @@ void storeGeoMergeCtx(MergeCtx geoMergeCtx)
+   geoMergeCtxtsOfCurrentCtu.push(geoMergeCtx);
+ }
+ 
++static bool has_header_been_written = false;
++
++void resetVABlockStatisticsHeader() { has_header_been_written = false; }
++
+ void writeBlockStatisticsHeader(const SPS *sps)
+ {
+-  static bool has_header_been_written = false;
+   if (has_header_been_written)
+   {
+     return;
+diff --git a/source/Lib/CommonLib/dtrace_blockstatistics.h b/source/Lib/CommonLib/dtrace_blockstatistics.h
+index cbe5daa..2eb303f 100644
+--- a/source/Lib/CommonLib/dtrace_blockstatistics.h
++++ b/source/Lib/CommonLib/dtrace_blockstatistics.h
+@@ -222,6 +222,7 @@ std::string GetBlockStatisticTypeString(BlockStatistic statistic);
+ std::string GetBlockStatisticTypeSpecificInfo(BlockStatistic statistic);
+ 
+ void writeBlockStatisticsHeader(const SPS *sps);
++void resetVABlockStatisticsHeader();
+ void getAndStoreBlockStatistics(const CodingStructure& cs, const UnitArea& ctuArea);
+ void writeAllData(const CodingStructure& cs, const UnitArea& ctuArea);
+ void writeAllCodedData(const CodingStructure& cs, const UnitArea& ctuArea);
+diff --git a/source/Lib/CommonLib/dtrace_next.h b/source/Lib/CommonLib/dtrace_next.h
+index 6a67783..4e940d8 100644
+--- a/source/Lib/CommonLib/dtrace_next.h
++++ b/source/Lib/CommonLib/dtrace_next.h
+@@ -131,6 +131,7 @@ enum DTRACE_CHANNEL
+   D_QP_PER_CTU,           // final QP per CTU at reading
+   D_MISC,                 // Miscellaneous
+   D_VA_COMPLETE,
++  D_VA_BLOCK_SESSION,
+   D_TU_ABS_SUM,
+   D_EST_FRAC_BITS,
+   D_INTRA_COST,           //intra cost
+@@ -235,6 +236,7 @@ inline CDTrace* tracing_init( std::string& sTracingFile, std::string& sTracingRu
+     _CNL_DEF( D_QP_PER_CTU ),
+     _CNL_DEF( D_MISC ),
+     _CNL_DEF( D_VA_COMPLETE ),
++    _CNL_DEF( D_VA_BLOCK_SESSION ),
+     _CNL_DEF( D_TU_ABS_SUM ),
+     _CNL_DEF( D_EST_FRAC_BITS ),
+     _CNL_DEF( D_INTRA_COST ),
+diff --git a/source/Lib/DecoderLib/DecLib.cpp b/source/Lib/DecoderLib/DecLib.cpp
+index 77a794c..1ac6b3b 100644
+--- a/source/Lib/DecoderLib/DecLib.cpp
++++ b/source/Lib/DecoderLib/DecLib.cpp
+@@ -3111,6 +3111,11 @@ bool DecLib::xDecodeSlice(InputNALUnit &nalu, int &iSkipFrame, int iPOCLastDispl
+   // A first slice has not allocated its Picture yet; later slices reuse it.
+   DTRACE_UPDATE(g_trace_ctx, std::make_pair("va_frame",
+     m_bFirstSliceInPicture ? m_decodingOrderCounter : m_pcPic->getDecodingOrderNumber()));
++  if (g_trace_ctx && g_trace_ctx->getVACaptureFrame() >= 0)
++  {
++    const int ordinal = m_bFirstSliceInPicture ? m_decodingOrderCounter : m_pcPic->getDecodingOrderNumber();
++    DTRACE_UPDATE(g_trace_ctx, std::make_pair("va_capture", ordinal == g_trace_ctx->getVACaptureFrame() ? 1 : 0));
++  }
+   writeBlockStatisticsHeader(sps);
+ #endif
+ 

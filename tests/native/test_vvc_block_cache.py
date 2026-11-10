@@ -40,6 +40,8 @@ def test_1080p_partition_and_click_share_real_blocks(qtbot):
     ('APSLMCS_D_Dolby_1', (0, 16)),
 ])
 def test_requested_native_frame_stops_and_disk_cache_reuses(name, pocs, monkeypatch):
+    # This test deliberately exercises the retained stop-per-request fallback.
+    monkeypatch.setattr('video_analyzer.adapters.vtm.readiness.supports_block_session', lambda *a, **kw:False)
     root = Path(os.environ.get('VIDEO_ANALYZER_VVC_SAMPLES', ROOT / 'vendor/vvc-samples'))
     source = root / name / (name + '.bit')
     if not source.is_file() or not bd.available() or not supports_stage_stop(bd.find_decoder()):

@@ -46,3 +46,8 @@ def probe_stage_backend(*, cancel=None):
 def supports_stage_stop(decoder, *, cancel=None):
     status, channels = _probe(decoder, cancel=cancel)
     return status.state is S.READY and 'D_VA_COMPLETE' in channels
+
+
+def supports_block_session(decoder, *, cancel=None):
+    status, channels = _probe(decoder, cancel=cancel)
+    return status.state is S.READY and 'D_VA_BLOCK_SESSION' in channels

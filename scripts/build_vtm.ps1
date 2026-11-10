@@ -1,0 +1,64 @@
+# Run from a Visual Studio Developer PowerShell with C++ tools, Git and CMake.
+param([string]$Destination = (Join-Path $PSScriptRoot '..\vendor\vtm'), [int]$Jobs = 3)
+$ErrorActionPreference = 'Stop'
+if ($Jobs -lt 1) { throw 'Jobs must be positive' }
+foreach ($Command in @('git', 'cmake')) { Get-Command $Command -ErrorAction Stop | Out-Null }
+$Destination = [IO.Path]::GetFullPath($Destination)
+$Source = Join-Path $Destination 'src'
+$PinnedCommit = 'ba166fd31acc050329d40012cd945b52023fdf57'
+New-Item -ItemType Directory -Force $Destination | Out-Null
+if (-not (Test-Path (Join-Path $Source '.git'))) {
+    & git clone --depth 1 --branch VTM-23.14 'https://vcgit.hhi.fraunhofer.de/jvet/VVCSoftware_VTM.git' $Source
+    if ($LASTEXITCODE -ne 0) { throw 'VTM clone failed' }
+}
+$Revision = & git -C $Source rev-parse HEAD
+if ($LASTEXITCODE -ne 0 -or $Revision.Trim() -ne $PinnedCommit) {
+    throw 'Existing source is not the verified VTM-23.14 commit; use another destination. No source was reset.'
+}
+$Patches = @('vtm-analysis-stages.patch', 'vtm-analysis-stop.patch', 'vtm-block-frame.patch', 'vtm-block-session.patch') |
+    ForEach-Object { [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\packaging\patches\$_")) }
+function Test-AppliedPatch([string]$PatchFile) {
+    $PreviousPreference = $ErrorActionPreference
+    try {
+        # A failed reverse check is expected on an unpatched checkout. Windows
+        # PowerShell can otherwise promote native stderr to a terminating error.
+        $ErrorActionPreference = 'Continue'
+        & git -C $Source apply --reverse --check $PatchFile 2>$null
+        return ($LASTEXITCODE -eq 0)
+    } finally { $ErrorActionPreference = $PreviousPreference }
+}
+if (-not (Test-AppliedPatch $Patches[3])) {
+    foreach ($Patch in $Patches) {
+        if (Test-AppliedPatch $Patch) { continue }
+        & git -C $Source apply --check $Patch
+        if ($LASTEXITCODE -ne 0) { throw "Patch conflict: $Patch. Existing source preserved." }
+        & git -C $Source apply $Patch
+        if ($LASTEXITCODE -ne 0) { throw "Failed to apply $Patch" }
+    }
+}
+$Build = Join-Path $Source '_build_stats_windows'
+& cmake -S $Source -B $Build -DENABLE_TRACING=ON -DCMAKE_BUILD_TYPE=Release
+if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
+& cmake --build $Build --target DecoderApp --config Release --parallel $Jobs
+if ($LASTEXITCODE -ne 0) { throw 'DecoderApp build failed' }
+$Binary = Get-ChildItem (Join-Path $Source 'bin'), $Build -Filter DecoderApp.exe -Recurse -File |
+    Where-Object { $_.FullName -match '[\\/]Release[\\/]' } |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $Binary) { throw 'Release DecoderApp.exe not found' }
+$Installed = Join-Path $Destination 'DecoderApp.exe'
+$PreviousPreference = $ErrorActionPreference
+try {
+    $ErrorActionPreference = 'Continue'
+    $HelpText = (& $Binary.FullName --help 2>&1 | Out-String)
+    $HelpStatus = $LASTEXITCODE
+    $ChannelText = (& $Binary.FullName --TraceChannelsList 2>&1 | Out-String)
+    $ChannelStatus = $LASTEXITCODE
+} finally { $ErrorActionPreference = $PreviousPreference }
+if ($HelpStatus -gt 1 -or $ChannelStatus -gt 1 -or $HelpText -notmatch 'VABlockSession' -or
+    $ChannelText -notmatch 'D_VA_STAGE\b' -or $ChannelText -notmatch 'D_VA_SIGNALS\b' -or
+    $ChannelText -notmatch 'D_VA_COMPLETE\b' -or $ChannelText -notmatch 'D_VA_BLOCK_SESSION\b') {
+    throw 'Backend self-check failed: incremental block session missing'
+}
+Copy-Item $Binary.FullName $Installed -Force
+Write-Host "Installed: $Installed"
+Write-Host 'Incremental VVC block analysis enabled; restart VideoAnalyzer.'

@@ -383,10 +383,24 @@ class SyntaxTreePanel(QWidget):
         self.tabs.setObjectName('syntax_tabs')
         self.tabs.addTab(self.tree, '字段树')
         self.tabs.addTab(self.nal_table, 'NAL 列表 / 导出')
-        self.tabs.currentChanged.connect(lambda index: self.search_header.setVisible(index == 0))
+        self._tab_vertical_policies = {page:page.sizePolicy().verticalPolicy()
+                                       for page in (self.tree, self.nal_table)}
+        self.tabs.currentChanged.connect(self._update_tab_geometry)
+        self._update_tab_geometry(0)
         layout.addWidget(self.tabs)
 
         self.tree.selectionModel().selectionChanged.connect(self._on_selection)
+
+    def _update_tab_geometry(self, index):
+        self.search_header.setVisible(index == 0)
+        # QStackedLayout otherwise includes the hidden NAL page's controls in
+        # its minimum height, forcing the whole window taller during search.
+        for page, original in self._tab_vertical_policies.items():
+            policy = page.sizePolicy()
+            policy.setVerticalPolicy(original if page is self.tabs.currentWidget()
+                                     else QSizePolicy.Policy.Ignored)
+            page.setSizePolicy(policy)
+        self.tabs.updateGeometry()
 
     def set_nals(self, nals: list[NalUnit]) -> None:
         self._search_timer.stop()

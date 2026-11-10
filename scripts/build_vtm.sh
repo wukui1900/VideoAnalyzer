@@ -43,7 +43,13 @@ if [ "$(git -C "$WORK" rev-parse HEAD)" != "$VTM_COMMIT" ]; then
 fi
 
 # Apply reviewed analysis hooks in order; never reset local source edits.
-for PATCH in "$ROOT/packaging/patches/vtm-analysis-stages.patch" "$ROOT/packaging/patches/vtm-analysis-stop.patch" "$ROOT/packaging/patches/vtm-block-frame.patch"; do
+PATCHES=("$ROOT/packaging/patches/vtm-analysis-stages.patch" "$ROOT/packaging/patches/vtm-analysis-stop.patch" "$ROOT/packaging/patches/vtm-block-frame.patch" "$ROOT/packaging/patches/vtm-block-session.patch")
+if git -C "$WORK" apply --reverse --check "${PATCHES[3]}" 2>/dev/null; then
+    # This patch depends on the preceding hooks and overlaps their context.
+    # Checking earlier patches independently after it would report false conflicts.
+    echo "==> 增量会话补丁已存在；编译后继续核验能力"
+else
+for PATCH in "${PATCHES[@]}"; do
 if git -C "$WORK" apply --reverse --check "$PATCH" 2>/dev/null; then
     echo "==> 分析阶段补丁已存在"
 elif git -C "$WORK" apply --check "$PATCH"; then
@@ -53,6 +59,7 @@ else
     exit 1
 fi
 done
+fi
 
 BUILD="$WORK/_build_stats"
 echo "==> CMake 配置（ENABLE_TRACING=ON）"
@@ -74,17 +81,21 @@ if [ -z "$BIN" ]; then
     exit 1
 fi
 
-cp "$BIN" "$DEST/"
-echo "==> 已安装: $DEST/DecoderApp"
-
 # 自检：确认 tracing 真的编进去了。没有 --TraceRule 说明宏没生效，
 # 那时逐块分析会静默失败（跑得通但没有统计输出）
 HELP_STATUS=0
-HELP_TEXT="$("$DEST/DecoderApp" --help 2>&1)" || HELP_STATUS=$?
+HELP_TEXT="$("$BIN" --help 2>&1)" || HELP_STATUS=$?
+CHANNEL_STATUS=0
+CHANNEL_TEXT="$("$BIN" --TraceChannelsList 2>&1)" || CHANNEL_STATUS=$?
 # VTM returns 1 for successful --help; do not combine it with grep under pipefail.
-if [ "$HELP_STATUS" -le 1 ] && [[ "$HELP_TEXT" == *"--TraceRule"* ]] && [[ "$HELP_TEXT" == *"--VAStopAfterFrame"* ]]; then
-    echo "==> 自检通过：tracing 与目标帧完整停止已启用"
+if [ "$HELP_STATUS" -le 1 ] && [ "$CHANNEL_STATUS" -le 1 ] &&
+   [[ "$HELP_TEXT" == *"--TraceRule"* ]] && [[ "$HELP_TEXT" == *"--VABlockSession"* ]] &&
+   [[ "$CHANNEL_TEXT" == *"D_VA_STAGE"* ]] && [[ "$CHANNEL_TEXT" == *"D_VA_SIGNALS"* ]] &&
+   [[ "$CHANNEL_TEXT" == *"D_VA_COMPLETE"* ]] && [[ "$CHANNEL_TEXT" == *"D_VA_BLOCK_SESSION"* ]]; then
+    echo "==> 自检通过：tracing、目标帧完整停止与增量块会话已启用"
+    cp "$BIN" "$DEST/"
+    echo "==> 已安装: $DEST/DecoderApp"
 else
-    echo "错误：DecoderApp 无 --TraceRule 选项 —— ENABLE_TRACING 未生效" >&2
+    echo "错误：DecoderApp 缺少 tracing 或完整的分析/增量会话能力" >&2
     exit 1
 fi

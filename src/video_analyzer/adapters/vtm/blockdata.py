@@ -205,6 +205,10 @@ class VtmBlockDataProvider:
         self.es_path = Path(es_path)
         self._decoder_override = decoder
         self._stores = {}
+        self._block_session = None
+        self._block_session_key = None
+        self.last_execution = {}
+        self.native_launches = 0
         # **有界 LRU 而非无界 dict**（v0.5）：此前一次全流解码会把
         # 全部帧的 BlockInfoSet 永久留住，内存随**流长度**增长
         # （与分辨率无关，长流必爆）。字节上限按 session 的一半给 ——
@@ -225,6 +229,7 @@ class VtmBlockDataProvider:
     def get_blocks(self, es, frame_number: int, *, cancel=None) -> BlockInfoSet:
         hit = self._cache.get(frame_number)
         if hit is not None:
+            self.last_execution = dict(mode='memory_cache', native_launches=0, decoded_frames=0)
             return hit
         try:
             result = (self._extract(frame_number, cancel=cancel) if cancel is not None
@@ -247,7 +252,7 @@ class VtmBlockDataProvider:
             return BlockInfoSet.unavailable(
                 frame_number,
                 AvailabilityState.UNAVAILABLE_DECODE_FAILED,
-                f"逐块提取失败：{exc}",
+                _diagnose(str(exc)) or f"逐块提取失败：{exc}",
             )
         self._cache.put(frame_number, result)
         return result
@@ -318,7 +323,7 @@ class VtmBlockDataProvider:
             return BlockInfoSet.unavailable(
                 frame_number,
                 AvailabilityState.UNAVAILABLE_DECODE_FAILED,
-                f"几何图元提取失败：{exc}",
+                _diagnose(str(exc)) or f"几何图元提取失败：{exc}",
             )
         self._geo_cache.put(frame_number, result)
         return result
@@ -354,6 +359,8 @@ class VtmBlockDataProvider:
         return result
 
     def _extract(self, frame_number: int, *, channel: str = CHANNEL, cancel=None) -> BlockInfoSet:
+        from time import perf_counter
+        started = perf_counter()
         if cancel is not None:
             cancel.raise_if_cancelled()
         decoder = find_decoder(self._decoder_override)
@@ -369,6 +376,8 @@ class VtmBlockDataProvider:
                 pass
             data = None
         if data is not None:
+            self.last_execution = dict(mode='stream_disk_cache', elapsed_s=perf_counter()-started,
+                                       native_launches=0, decoded_frames=0)
             return self._from_store(data, frame_number, channel)
         # Keep existing full-stream caches usable. New backends only capture the
         # requested native ordinal and stop after its normal finishPicture path.
@@ -379,6 +388,8 @@ class VtmBlockDataProvider:
             try:
                 data = frame_store.load(0, cancel=cancel)
                 if data is not None and data[2] is not None:
+                    self.last_execution = dict(mode='frame_disk_cache', elapsed_s=perf_counter()-started,
+                                               native_launches=0, decoded_frames=0)
                     return self._from_store(data, frame_number, channel)
                 if data is not None:
                     frame_store.discard()
@@ -387,12 +398,70 @@ class VtmBlockDataProvider:
                     frame_store.discard()
                 except OSError:
                     pass
+        from video_analyzer.adapters.vtm.readiness import supports_block_session
+        if supports_block_session(decoder, cancel=cancel):
+            return self._extract_incremental(decoder, frame_number, channel, store, cancel=cancel)
         tmpdir = Path(tempfile.mkdtemp(prefix='va_vtm_'))
+        self.last_execution = dict(mode='legacy_stop' if bounded else 'legacy_full_stream',
+            native_launches=1, decoded_frames=frame_number+1 if bounded else None,
+            backend_update_required=True)
+        self.native_launches += 1
         try:
             return self._extract_in(decoder, frame_number, tmpdir, channel, cancel=cancel,
                                     native_frame=frame_number if bounded else None)
         finally:
             shutil.rmtree(tmpdir, ignore_errors=True)
+
+    def _extract_incremental(self, decoder, number, channel, store, *, cancel=None):
+        from time import perf_counter
+        from video_analyzer.adapters.vtm.block_session import BlockSession
+        started = perf_counter()
+        signature = tuple((str(p.resolve()), st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+                          for p in (self.es_path, decoder) for st in (p.stat(),))
+        key = (channel, signature)
+        previous = self._block_session
+        restart = (previous is None or previous.closed or self._block_session_key != key or
+                   previous.number is not None and number <= previous.number)
+        if restart:
+            self.close()
+            self._block_session = BlockSession(decoder, self.es_path, channel, number,
+                                                timeout=DECODE_TIMEOUT)
+            self._block_session_key = key
+            self.native_launches += 1
+        stream = self._block_session
+        before = -1 if stream.number is None else stream.number
+        data = stream.get(number, cancel=cancel)
+        captured = perf_counter()
+        if store is not None:
+            try:
+                store.for_frame(number).build(stream.trace, clean=True, cancel=cancel)
+            except Cancelled:
+                self.close()
+                raise
+            except (TraceCacheError, OSError):
+                pass
+        persisted = perf_counter()
+        result = self._from_store(data, number, channel)
+        self.last_execution = dict(mode='incremental', native_launches=int(restart),
+            decoded_frames=number-before, capture_s=captured-started,
+            persist_s=persisted-captured, convert_s=perf_counter()-persisted,
+            elapsed_s=perf_counter()-started, completed_native_frame=number,
+            poc=result.poc)
+        return result
+
+    def close(self):
+        stream, self._block_session = self._block_session, None
+        self._block_session_key = None
+        if stream is not None:
+            stream.close()
+
+    def __del__(self):
+        # Explicit clear_caches/close is the normal path. This also covers
+        # standalone provider callers that drop their last reference.
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def _extract_in(self, decoder, frame_number, tmpdir, channel=CHANNEL, *, cancel=None,
                     native_frame=None):
@@ -450,6 +519,7 @@ class VtmBlockDataProvider:
         return self._from_store(data, frame_number, channel)
 
     def clear_caches(self):
+        self.close()
         self._cache.clear()
         self._chroma_cache.clear()
         self._geo_cache.clear()

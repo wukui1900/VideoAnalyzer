@@ -24,7 +24,9 @@ def test_lru_eviction_and_new_provider_do_not_redecode(fixture_path, monkeypatch
     reopened = bd.VtmBlockDataProvider(path).get_blocks(None, 0)
     assert reopened.blocks == first.blocks
     from video_analyzer.adapters.vtm.readiness import supports_stage_stop
-    assert len(calls) == (2 if supports_stage_stop(bd.find_decoder()) else 1)
+    from video_analyzer.adapters.vtm.readiness import supports_block_session
+    expected = 0 if supports_block_session(bd.find_decoder()) else 2 if supports_stage_stop(bd.find_decoder()) else 1
+    assert len(calls) == expected
 
 
 def test_chroma_eviction_can_reload_even_if_luma_is_cached(fixture_path, monkeypatch):
