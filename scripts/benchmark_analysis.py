@@ -166,7 +166,7 @@ def benchmark(source, *, stage='reconstruction', cancel_after=.05):
                         measure('reopened_pixels_for_validation', lambda: reopened.frame(0))
                         measure('reopened_stage', lambda: reopened.stage_frame(0, stage))
                         phases[-1]['stage_execution'] = dict(reopened._stage_last)
-                        reopened.clear_caches()
+                        reopened.close()
                         reopened = None
                         # Warm only final pixels; remove our own stage archives so
                         # the cancellation measurement really starts native work.
@@ -208,9 +208,9 @@ def benchmark(source, *, stage='reconstruction', cancel_after=.05):
                 report['stage_cache_metrics'] = dict(session._stage_metrics)
         finally:
             if session is not None:
-                session.clear_caches()
+                session.close()
             if reopened is not None:
-                reopened.clear_caches()
+                reopened.close()
             tempfile.tempdir = previous
             if previous_cache is None:
                 os.environ.pop('VIDEO_ANALYZER_TRACE_CACHE_DIR', None)

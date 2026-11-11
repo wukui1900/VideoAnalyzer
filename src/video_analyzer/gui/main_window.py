@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from video_analyzer.core.session import AnalysisSession
+from video_analyzer.core.lifetime import SessionClosedError
 from video_analyzer.core.presentation import PresentationController
 from video_analyzer.gui.i18n import labels
 from video_analyzer.gui.rendering import build_overlay_image
@@ -472,11 +473,14 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             cancel(channel)
 
     def _submit(self, worker, channel, finished, *, progress=None, failed=None, cancelled=None):
+        if channel != 'open':worker.bind_session(self.session)
         request = self.requests.issue(channel)
 
         def deliver(value):
             if self.requests.accepts(request):
+                if isinstance(worker, IterWorker):worker.claim_result()
                 finished(value)
+            elif isinstance(worker, IterWorker):worker.discard_result()
 
         worker.signals.finished.connect(deliver)
         worker.signals.failed.connect(
@@ -512,7 +516,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             if workspace is not None:
                 from video_analyzer.gui.workspace import source_identity
                 if source_identity(path) != workspace['source']:
-                    value.session.clear_caches()
+                    value.session.close()
                     raise ValueError('准备期间源文件改变，工作区未载入')
             prepared['value'] = value
 
@@ -536,8 +540,8 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             self._update_bookmark_menu()
             self.empty_widget.hide()
             self.picture.show()
-            if old_session is not None and callable(getattr(old_session, 'clear_caches', None)):
-                self.runner.submit(CleanupWorker(old_session.clear_caches))
+            if old_session is not None:
+                self.runner.submit(CleanupWorker(old_session.close))
             self.state = ViewState(source_path=str(path), track_index=session.track.index,
                 overlays=[kind.value for kind, action in self.overlay_actions.items() if action.isChecked()],
                 show_chroma_tree=self.act_chroma_tree.isChecked(),
@@ -566,7 +570,8 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             self._sync_analysis_mode()
             self._on_index_finished(session.require_index(), stats=stats, tools=tools, frame_no=frame_no)
 
-        worker = IterWorker(prepare, result_getter=lambda: prepared['value'])
+        worker = IterWorker(prepare, result_getter=lambda: prepared['value'],
+            result_disposer=lambda value:self.runner.submit(CleanupWorker(value.session.close)))
         self._submit(worker, 'open', commit, progress=self._on_index_progress)
 
     def _on_index_progress(self, progress) -> None:
@@ -1273,13 +1278,14 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
 
         if self.session is None:
             return
+        session = self.session
         path, _ = QFileDialog.getSaveFileName(
             self, labels.MENU["export_es"], f"{self.session.source.path.stem}.{self.session.track.codec}"
         )
         if not path:
             return
-        es = self.session.es
-        self._export_in_background(lambda cancel=None: export_es(es, Path(path), cancel=cancel))
+        es = session.es
+        self._export_in_background(lambda cancel=None: export_es(es, Path(path), cancel=cancel), session=session)
 
     def _export_selected_nals(self, ranges) -> None:
         from video_analyzer.export.nal_export import export_nals
@@ -1291,7 +1297,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             f'{session.source.path.stem}_selected.{session.track.codec}')
         if path:
             self._export_in_background(lambda cancel=None: export_nals(session.es, ranges,
-                Path(path), protected_paths=(session.source.path,), cancel=cancel))
+                Path(path), protected_paths=(session.source.path,), cancel=cancel), session=session)
 
     def _export_json(self) -> None:
         """导出分析 JSON（FR-037）—— 调用 export/ 的同一实现。"""
@@ -1317,12 +1323,16 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
 
         if self.session is None:
             return
+        requested_session = self.session
         path, _ = QFileDialog.getSaveFileName(
             self,
             labels.MENU["export_png"],
             f"{self._basename()}_frame{self.state.current_frame}.png",
         )
         if not path:
+            return
+        if self.session is not requested_session:
+            self.statusBar().showMessage('选择保存位置期间源文件已切换，未开始导出', 8000)
             return
         session, frame_no = self.session, self.state.current_frame
         kinds = tuple(k for k, a in self.overlay_actions.items() if a.isChecked())
@@ -1341,8 +1351,12 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
 
         self._export_in_background(export)
 
-    def _export_in_background(self, operation) -> None:
+    def _export_in_background(self, operation, *, session=None) -> None:
         worker = Worker(operation)
+        try:worker.bind_session(session or self.session)
+        except SessionClosedError:
+            self.statusBar().showMessage('源会话已关闭，未开始导出，请重新选择源文件', 8000)
+            return
         self._set_busy(True, "导出中…")
         worker.signals.finished.connect(lambda _: self._set_busy(False))
         worker.signals.failed.connect(lambda _: self._set_busy(False))
@@ -1360,9 +1374,10 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         """通用导出流程：选路径 → 后台执行 → 状态栏反馈。"""
         if self.session is None:
             return
+        session = self.session
         path, _ = QFileDialog.getSaveFileName(self, title, default_name)
         if path:
-            self._finish_export(fn, self.session, Path(path))
+            self._finish_export(fn, session, Path(path))
 
     def _finish_export(self, fn, *args) -> None:
         """在 worker 线程执行导出，避免大文件写出卡住 UI（章程 V.2）。"""
@@ -1371,6 +1386,10 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             return fn(*a)
 
         worker = Worker(_run, *args)
+        try:worker.bind_session(args[0] if args else None)
+        except SessionClosedError:
+            self.statusBar().showMessage('源会话已关闭，未开始导出，请重新选择源文件', 8000)
+            return
         worker.signals.finished.connect(
             lambda p: self.statusBar().showMessage(
                 f"{labels.MSG['export_done']}：{p}", 5000
@@ -1404,8 +1423,8 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self._overlay_cache.clear()
         self.requests.reset()
         self.runner.cancel_current()
-        if self.session is not None and callable(getattr(self.session, 'clear_caches', None)):
-            self.runner.submit(CleanupWorker(self.session.clear_caches))
+        if self.session is not None:
+            self.runner.submit(CleanupWorker(self.session.close))
         self.runner.wait(2000)
         # 窗口关闭后 worker 的信号已无人接收，runner 的记账不会再被销账。
         # 在此明确清账，避免残余使 busy 恒真。

@@ -15,13 +15,19 @@ class PreparedSession:
 def prepare_session(path: Path, *, cancel):
     cancel.raise_if_cancelled()
     session = AnalysisSession.open(path, cancel=cancel)
-    yield from session.iter_build_index(cancel=cancel)
-    cancel.raise_if_cancelled()
-    index = session.require_index()
-    stats = compute_statistics(index, frame_rate=session.track.frame_rate)
-    tools = None if index.is_light else session.tools()
-    cancel.raise_if_cancelled()
-    return PreparedSession(session, stats, tools)
+    try:
+        yield from session.iter_build_index(cancel=cancel)
+        cancel.raise_if_cancelled()
+        index = session.require_index()
+        stats = compute_statistics(index, frame_rate=session.track.frame_rate)
+        tools = None if index.is_light else session.tools()
+        cancel.raise_if_cancelled()
+        return PreparedSession(session, stats, tools)
+    except BaseException as failure:
+        try:session.close()
+        except BaseException as cleanup_failure:
+            raise BaseExceptionGroup('准备会话失败且资源未能清理', [failure, cleanup_failure]) from None
+        raise
 
 
 def prepare_full_analysis(session, *, cancel, progress=None):

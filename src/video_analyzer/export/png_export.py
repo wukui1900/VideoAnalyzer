@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from video_analyzer.core.lifetime import session_operation
 from video_analyzer.models.blocks import Arrow, BlockOverlay, BorderPath, FilledRect, LineSegment, Dot, ReferenceLabel
 from video_analyzer.models import palette
 from video_analyzer.models.frame import DecodedFrame
@@ -198,6 +199,7 @@ def export_frame_png(
                              full_range=full_range), out_path, metadata=metadata)
 
 
+@session_operation
 def export_session_frame_png(session, frame_no, out_path, *, kinds=(),
                              chroma=False, opacity=0.6, component='YUV',
                              matrix='bt601', full_range=False, stage='final', quantizer_style=None, cancel=None):

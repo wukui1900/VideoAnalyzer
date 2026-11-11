@@ -90,7 +90,7 @@ def validate_sample(sample, root):
                     yuv_md5=digest.hexdigest(), expected_yuv_md5=expected,
                     pixels_match_official=True, blocks=block_reports)
     finally:
-        session.clear_caches()
+        session.close()
 
 
 def main():

@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "report_type": "session-lifecycle-validation",
+  "date": "2026-11-11",
+  "base_commit": "9f0af5ace06f2379ca0f77c0c130e44d55e4bf4b",
+  "working_tree_dirty": true,
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "regression": {
+    "passed": 953,
+    "skipped": 22,
+    "commands": [
+      "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit tests/gui tests/integration/test_cli_contract.py tests/integration/test_cli_lifecycle.py tests/integration/test_git_ffmpeg_workflow.py tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_block_cache.py -q --disable-warnings"
+    ]
+  },
+  "final_focused": {
+    "passed": 30,
+    "skipped": 0
+  },
+  "native_samples": [
+    {
+      "name": "STILL_B_ERICSSON_1",
+      "frames": 5,
+      "cbs_fields_checked": 171,
+      "yuv_md5": "64ef9f7915c500aabfa83d6a278d7579",
+      "expected_yuv_md5": "64ef9f7915c500aabfa83d6a278d7579",
+      "pixels_match_official": true,
+      "blocks": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "count": 1846,
+          "status": "available"
+        },
+        {
+          "frame": 1,
+          "poc": 4,
+          "count": 661,
+          "status": "available"
+        },
+        {
+          "frame": 4,
+          "poc": 3,
+          "count": 254,
+          "status": "available"
+        }
+      ],
+      "checks_passed": true
+    },
+    {
+      "name": "8b420_A_Bytedance_2",
+      "frames": 49,
+      "cbs_fields_checked": 1642,
+      "yuv_md5": "da63784a3f1adb4eb171a0207e7c8d0f",
+      "expected_yuv_md5": "da63784a3f1adb4eb171a0207e7c8d0f",
+      "pixels_match_official": true,
+      "blocks": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "count": 3406,
+          "status": "available"
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "count": 993,
+          "status": "available"
+        },
+        {
+          "frame": 48,
+          "poc": 47,
+          "count": 210,
+          "status": "available"
+        }
+      ],
+      "checks_passed": true
+    },
+    {
+      "name": "CodingToolsSets_A_Tencent_2",
+      "frames": 2,
+      "cbs_fields_checked": 25,
+      "yuv_md5": "fda2476f1f0ca046c0b3428689db314c",
+      "expected_yuv_md5": "fda2476f1f0ca046c0b3428689db314c",
+      "pixels_match_official": true,
+      "blocks": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "count": 1173,
+          "status": "available"
+        },
+        {
+          "frame": 1,
+          "poc": 1,
+          "count": 1147,
+          "status": "available"
+        }
+      ],
+      "checks_passed": true
+    },
+    {
+      "name": "APSALF_A_Qualcomm_2",
+      "frames": 8,
+      "cbs_fields_checked": 239,
+      "yuv_md5": "7aebfea44c63e17ca00d39886e71d1fb",
+      "expected_yuv_md5": "7aebfea44c63e17ca00d39886e71d1fb",
+      "pixels_match_official": true,
+      "blocks": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "count": 5659,
+          "status": "available"
+        },
+        {
+          "frame": 1,
+          "poc": 1,
+          "count": 273,
+          "status": "available"
+        },
+        {
+          "frame": 7,
+          "poc": 7,
+          "count": 708,
+          "status": "available"
+        }
+      ],
+      "checks_passed": true
+    },
+    {
+      "name": "APSLMCS_D_Dolby_1",
+      "frames": 32,
+      "cbs_fields_checked": 1129,
+      "yuv_md5": "2aa1e8a92bb5fb2b93099d56ee9d53e2",
+      "expected_yuv_md5": "2aa1e8a92bb5fb2b93099d56ee9d53e2",
+      "pixels_match_official": true,
+      "blocks": [
+        {
+          "frame": 0,
+          "poc": 0,
+          "count": 1554,
+          "status": "available"
+        },
+        {
+          "frame": 1,
+          "poc": 16,
+          "count": 798,
+          "status": "available"
+        },
+        {
+          "frame": 31,
+          "poc": 31,
+          "count": 458,
+          "status": "available"
+        }
+      ],
+      "checks_passed": true
+    },
+    {
+      "name": "IBC_B_Tencent_2",
+      "frames": 17,
+      "cbs_fields_checked": 476,
+      "yuv_md5": "62f32ae1c7a4f56f1492468dd85095f2",
+      "expected_yuv_md5": "62f32ae1c7a4f56f1492468dd85095f2",
+      "pixels_match_official": true,
+      "blocks": [
+        {
+          "frame": 0,
+          "status": "unsupported_ibc",
+          "reason": "该码流含 IBC 或 Palette 编码的块，VTM 的 block statistics 设施不支持（其 switch 只覆盖 MODE_INTRA/MODE_INTER，遇到 MODE_IBC/MODE_PLT 会抛异常）。这是 VTM 自身的限制，非本工具的缺陷。用 --IBC=0 编码的流可正常取数。"
+        },
+        {
+          "frame": 1,
+          "status": "unsupported_ibc",
+          "reason": "该码流含 IBC 或 Palette 编码的块，VTM 的 block statistics 设施不支持（其 switch 只覆盖 MODE_INTRA/MODE_INTER，遇到 MODE_IBC/MODE_PLT 会抛异常）。这是 VTM 自身的限制，非本工具的缺陷。用 --IBC=0 编码的流可正常取数。"
+        },
+        {
+          "frame": 16,
+          "poc": 15,
+          "count": 26,
+          "status": "available"
+        }
+      ],
+      "checks_passed": true
+    }
+  ],
+  "script_checks": {
+    "check_vvc_samples": "all six samples passed",
+    "benchmark_pipeline": "AVC pixel/block workflow passed",
+    "benchmark_vvc_blocks": "VVC forward/back requests passed",
+    "benchmark_analysis": "19 phases completed; available pixels/blocks/stages; cancelled worker exited"
+  },
+  "note": "Linux verification. Windows-style PermissionError is simulated in unit tests, not Windows native filesystem validation. Persistent caches are retained. Test reports overlap and counts are not summed."
+}

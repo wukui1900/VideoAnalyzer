@@ -7,6 +7,8 @@ UI 线程不做重活：索引、解码、逐块提取都走 QThreadPool。
 from __future__ import annotations
 
 from threading import Lock
+from contextlib import contextmanager, ExitStack
+import logging
 from typing import Any, Callable, Iterator
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot, SIGNAL
@@ -26,7 +28,24 @@ class WorkerSignals(QObject):
     cancelled = Signal()
 
 
-class Worker(QRunnable):
+class _Resources:
+    def bind_session(self, session):
+        if session is not None and callable(getattr(session, 'reserve', None)):
+            self._resources.append(session.reserve())
+        return self
+
+    @contextmanager
+    def _resource_scope(self):
+        try:
+            with ExitStack() as stack:
+                for token in self._resources:stack.enter_context(token.activate())
+                yield
+        finally:
+            for token in self._resources:token.release()
+            self._resources.clear()
+
+
+class Worker(QRunnable, _Resources):
     """执行一个函数，结果经信号回传。
 
     :param fn: 接受 ``cancel`` 关键字参数的可调用对象
@@ -39,12 +58,14 @@ class Worker(QRunnable):
         self._args = args
         self._kwargs = kwargs
         self.cancel_token = CancelToken()
+        self._resources = []
 
     @Slot()
     def run(self) -> None:
         try:
-            self.cancel_token.raise_if_cancelled()
-            result = self._fn(*self._args, cancel=self.cancel_token, **self._kwargs)
+            with self._resource_scope():
+                self.cancel_token.raise_if_cancelled()
+                result = self._fn(*self._args, cancel=self.cancel_token, **self._kwargs)
         except Cancelled:
             _emit(self.signals.cancelled)
         except Exception as exc:  # noqa: BLE001 — worker 异常必须变成信号
@@ -62,13 +83,18 @@ class Worker(QRunnable):
 class CleanupWorker(Worker):
     """Resource retirement must run even if a later user action is cancelled."""
     def __init__(self, cleanup):
-        super().__init__(lambda cancel=None: cleanup())
+        def retire(cancel=None):
+            try:return cleanup()
+            except Exception:
+                logging.getLogger(__name__).exception('会话资源回收失败')
+                raise
+        super().__init__(retire)
 
     def cancel(self):
         pass
 
 
-class IterWorker(QRunnable):
+class IterWorker(QRunnable, _Resources):
     """执行一个生成器，逐项发 progress，结束后发 finished。
 
     用于索引这类需要进度回报的任务（FR-041）。
@@ -79,6 +105,7 @@ class IterWorker(QRunnable):
         fn: Callable[..., Iterator[Any]],
         *args,
         result_getter: Callable[[], Any] | None = None,
+        result_disposer: Callable[[Any], None] | None = None,
         **kwargs,
     ) -> None:
         super().__init__()
@@ -88,23 +115,47 @@ class IterWorker(QRunnable):
         self._kwargs = kwargs
         self._result_getter = result_getter
         self.cancel_token = CancelToken()
+        self._resources = []
+        self._result_disposer = result_disposer
+        self._result_lock = Lock()
+        self._owned_result = None
+        self._discard_results = False
+
+    def claim_result(self):
+        with self._result_lock:self._owned_result = None
+
+    def discard_result(self):
+        with self._result_lock:
+            self._discard_results = True
+            value, self._owned_result = self._owned_result, None
+        if value is not None and self._result_disposer is not None:self._result_disposer(value)
+
+    def _record_result(self, value):
+        with self._result_lock:
+            discard = self._discard_results
+            if not discard:self._owned_result = value
+        if discard and self._result_disposer is not None:self._result_disposer(value)
+        return not discard
 
     @Slot()
     def run(self) -> None:
         try:
-            self.cancel_token.raise_if_cancelled()
-            for item in self._fn(*self._args, cancel=self.cancel_token, **self._kwargs):
-                _emit(self.signals.progress, item)
+            with self._resource_scope():
+                self.cancel_token.raise_if_cancelled()
+                for item in self._fn(*self._args, cancel=self.cancel_token, **self._kwargs):
+                    _emit(self.signals.progress, item)
+                result = self._result_getter() if self._result_getter else None
+                accepted = self._record_result(result)
         except Cancelled:
             _emit(self.signals.cancelled)
         except Exception as exc:  # noqa: BLE001
             _emit(self.signals.failed, _message_of(exc))
         else:
-            if self.cancel_token.cancelled:
+            if self.cancel_token.cancelled or not accepted:
+                self.discard_result()
                 _emit(self.signals.cancelled)
             else:
-                result = self._result_getter() if self._result_getter else None
-                _emit(self.signals.finished, result)
+                if not _emit(self.signals.finished, result):self.discard_result()
 
     def cancel(self) -> None:
         self.cancel_token.cancel()
@@ -119,8 +170,9 @@ def _emit(signal, *args) -> None:
     """
     try:
         signal.emit(*args)
+        return True
     except RuntimeError:
-        pass
+        return False
 
 
 def _message_of(exc: Exception) -> str:
@@ -153,18 +205,24 @@ class TaskRunner:
         # obsolete raster must not hold up the next frame's block request.
         self._render_pool = QThreadPool()
         self._render_pool.setMaxThreadCount(1)
+        # Closing waits for borrowed resources. Never let cleanup occupy the
+        # pool needed by those borrowers, including queued cancelled workers.
+        self._cleanup_pool = QThreadPool()
+        self._cleanup_pool.setMaxThreadCount(1)
+        self._shutdown = False
         self._pending: set[Worker | IterWorker] = set()
         self._lock = Lock()
         self._channels: dict[str, Worker | IterWorker] = {}
 
     def submit(self, worker: Worker | IterWorker, *, key: str | None = None) -> None:
         with self._lock:
-            if key is not None:
+            if self._shutdown:worker.cancel()
+            if key is not None and not self._shutdown:
                 previous = self._channels.get(key)
                 if previous is not None:
                     previous.cancel()
                 self._channels[key] = worker
-            self._pending.add(worker)
+            if not self._shutdown:self._pending.add(worker)
 
         # 销账必须晚于主线程处理完 finished/failed/cancelled ——
         # 否则又出现一个假空档：worker 线程已算完并销账，但主线程尚未
@@ -178,11 +236,13 @@ class TaskRunner:
         ):
             sig.connect(lambda *_, w=worker: self._retire(w))
 
-        pool = (self._render_pool if key == 'overlay' else
+        pool = (self._cleanup_pool if isinstance(worker, CleanupWorker) else
+                self._render_pool if key == 'overlay' else
                 self._background_pool if key in ('detail','blocks') else self._pool)
         pool.start(worker)
 
     def _retire(self, worker: Worker | IterWorker) -> None:
+        if isinstance(worker, IterWorker):worker.discard_result()
         with self._lock:
             self._pending.discard(worker)
             for key in list(self._channels):
@@ -209,17 +269,22 @@ class TaskRunner:
         worker._kwargs = {}
         if isinstance(worker, IterWorker):
             worker._result_getter = None
+            worker._result_disposer = None
 
     def clear(self) -> None:
-        """丢弃全部记账。
+        """终态清空记账；之后的新普通任务会取消，资源回收仍会执行。
 
         窗口关闭时调用：那之后 signals 的 QObject 被 Qt 回收，
         销账槽不会再执行，记账会永久留有残余。窗口析构有明确时机，
         由调用方在那里清账，比在 runner 内猜信号是否还会到达可靠。
         """
         with self._lock:
+            self._shutdown = True
+            pending = list(self._pending)
             self._pending.clear()
             self._channels.clear()
+        for worker in pending:
+            if isinstance(worker, IterWorker):worker.discard_result()
 
     def cancel_current(self) -> None:
         """取消所有未完成任务。
@@ -246,7 +311,7 @@ class TaskRunner:
         from time import monotonic
         start = monotonic()
         completed=True
-        for pool in (self._pool,self._background_pool,self._render_pool):
+        for pool in (self._pool,self._background_pool,self._render_pool,self._cleanup_pool):
             remaining=max(0,timeout_ms-int((monotonic()-start)*1000))
             done=pool.waitForDone(remaining)
             completed=done and completed

@@ -22,6 +22,7 @@ from video_analyzer.models.cache import (
     numpy_frame_sizeof,
 )
 from video_analyzer.core.config import Config
+from video_analyzer.core.lifetime import SessionLifetime, session_operation
 from video_analyzer.core.frame_locator import gop_of
 from video_analyzer.core.index_builder import (
     IndexProgress,
@@ -86,6 +87,9 @@ class AnalysisSession:
     _pixel_lock: object = field(default_factory=RLock, init=False, repr=False)
     _provider_lock: object = field(default_factory=RLock, init=False, repr=False)
     _last_block_profile: dict = field(default_factory=dict, init=False, repr=False)
+    _lifetime: SessionLifetime = field(default_factory=SessionLifetime, init=False, repr=False)
+    _owned_directory: Path | None = field(default=None, init=False, repr=False)
+    _owned_directory_identity: tuple | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
         from video_analyzer.adapters.vtm.stage_store import file_stamp
@@ -132,13 +136,62 @@ class AnalysisSession:
         from video_analyzer.demux.probe import open_and_select
 
         source, track = open_and_select(path, track_index, cancel=cancel)
-        if es_out is None:
-            es_out = Path(tempfile.mkdtemp(prefix="va_")) / f"es.{track.codec}"
-        es = extract_es(source, track, out_path=es_out, cancel=cancel)
-        return cls(source=source, track=track, es=es, config=config or Config())
+        owned = Path(tempfile.mkdtemp(prefix='va_')).resolve() if es_out is None else None
+        try:
+            identity = (owned.stat().st_dev, owned.stat().st_ino) if owned else None
+            es = extract_es(source, track, out_path=(owned / f'es.{track.codec}') if owned else es_out, cancel=cancel)
+            if cancel is not None:cancel.raise_if_cancelled()
+            result = cls(source=source, track=track, es=es, config=config or Config())
+            result._owned_directory, result._owned_directory_identity = owned, identity
+            return result
+        except BaseException as failure:
+            if owned is not None:
+                import shutil
+                try:shutil.rmtree(owned)
+                except BaseException as cleanup_failure:
+                    raise BaseExceptionGroup('打开会话失败且临时资源未能清理', [failure, cleanup_failure]) from None
+            raise
+
+    def lease(self):
+        """External multi-step consumers must hold this until all ES reads finish."""
+        return self._lifetime.lease()
+
+    def reserve(self):
+        return self._lifetime.reserve()
+
+    @property
+    def closed(self):
+        return self._lifetime.closed
+
+    @property
+    def owns_snapshot(self):
+        return self._owned_directory is not None
+
+    def __enter__(self):
+        with self.lease():pass
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    def close(self):
+        """Retire once, wait for consumers, then delete only our own snapshot."""
+        def cleanup():
+            self._clear_caches()
+            self.index = None
+            self._tools = self._blocks_provider = None
+            owned = self._owned_directory
+            if owned is not None and (owned.exists() or owned.is_symlink()):
+                import shutil
+                stat = owned.stat()
+                if owned.is_symlink() or (stat.st_dev, stat.st_ino) != self._owned_directory_identity:
+                    raise RuntimeError('会话临时目录身份改变，拒绝删除替换后的目录')
+                shutil.rmtree(owned)
+        self._lifetime.close(cleanup)
 
     # ------------------------------------------------------------ 索引
 
+    @session_operation
     def iter_build_index(
         self, *, cancel: CancelToken | None = None
     ) -> Iterator[IndexProgress]:
@@ -149,12 +202,14 @@ class AnalysisSession:
             else:
                 yield item
 
+    @session_operation
     def build_index(self, *, cancel: CancelToken | None = None) -> StreamIndex:
         for _ in self.iter_build_index(cancel=cancel):
             pass
         assert self.index is not None
         return self.index
 
+    @session_operation
     @_serialized("_stage_lock")
     @_serialized("_pixel_lock")
     @_serialized("_provider_lock")
@@ -177,6 +232,7 @@ class AnalysisSession:
         self.index = completed
         return completed
 
+    @session_operation
     @_serialized("_stage_lock")
     def stage_frame(self, decode_order, stage='final', *, cancel=None):
         """Return actual native samples, or an explicit unavailable result."""
@@ -269,6 +325,7 @@ class AnalysisSession:
         except (OSError, ValueError, RuntimeError, ExternalToolError, VtmUnavailable) as exc:
             return DecodedFrame.failed(decode_order, f'解码阶段不可用：{exc}')
 
+    @session_operation
     @_serialized("_stage_lock")
     def stage_snapshot(self, decode_order, *, signals=True, cancel=None):
         """Share one verified, immutable frame set; never recapture per comparison pane."""
@@ -289,6 +346,7 @@ class AnalysisSession:
     def frame_count(self) -> int:
         return self.index.frame_count if self.index else 0
 
+    @session_operation
     def require_index(self) -> StreamIndex:
         if self.index is None:
             raise RuntimeError("索引尚未建立，请先调用 build_index()")
@@ -297,16 +355,19 @@ class AnalysisSession:
     # ------------------------------------------------------------ 语法层
 
     @property
+    @session_operation
     def nals(self) -> list[NalUnit]:
         idx = self.require_index()
         return idx.parse_result.nals if idx.parse_result else []
 
+    @session_operation
     def nal(self, nal_index: int) -> NalUnit | None:
         for n in self.nals:
             if n.index == nal_index:
                 return n
         return None
 
+    @session_operation
     def tools(self) -> CodingToolSet:
         """工具清单（惰性计算并缓存）。"""
         if self._tools is None:
@@ -321,9 +382,11 @@ class AnalysisSession:
 
     # ------------------------------------------------------------ 帧
 
+    @session_operation
     def entry(self, decode_order: int) -> FrameIndexEntry | None:
         return self.require_index().entry(decode_order)
 
+    @session_operation
     @_serialized("_pixel_lock")
     def frame(
         self, decode_order: int, *, cancel: CancelToken | None = None
@@ -392,6 +455,7 @@ class AnalysisSession:
         return (self._frame_cache.get(decode_order) or requested
                 or DecodedFrame.failed(decode_order, "解码未产出该帧"))
 
+    @session_operation
     def _dimensions(self, entry: FrameIndexEntry) -> tuple[int | None, int | None]:
         """从该帧引用的 SPS 版本取尺寸 —— 不是用轨道信息。
 
@@ -404,6 +468,7 @@ class AnalysisSession:
                 return sps.width, sps.height
         return self.track.width, self.track.height
 
+    @session_operation
     def _pix_fmt(self, entry: FrameIndexEntry) -> str:
         idx = self.require_index()
         if idx.parse_result and entry.sps_ref:
@@ -416,11 +481,13 @@ class AnalysisSession:
                 ).pixel_format
         return self.track.pixel_format or "yuv420p"
 
+    @session_operation
     def gop_range(self, decode_order: int) -> tuple[int, int]:
         return gop_of(self.require_index(), decode_order)
 
     # ------------------------------------------------------------ 逐块
 
+    @session_operation
     @_serialized("_provider_lock")
     def blocks(
         self, decode_order: int, *, cancel: CancelToken | None = None
@@ -473,6 +540,7 @@ class AnalysisSession:
             elapsed_s=perf_counter()-started, block_count=len(result.blocks), availability=result.availability.value)
         return result
 
+    @session_operation
     @_serialized("_provider_lock")
     def blocks_for_overlay(
         self, decode_order: int, kind: OverlayKind, *, cancel=None
@@ -504,6 +572,7 @@ class AnalysisSession:
                     else getter(self.es, decode_order))
         return self.blocks(decode_order, cancel=cancel)
 
+    @session_operation
     @_serialized("_provider_lock")
     def chroma_blocks(self, decode_order: int, *, cancel=None) -> BlockInfoSet:
         """取色度树的逐块数据（VVC 双树特有，P7 的分量切换用）。
@@ -632,6 +701,7 @@ class AnalysisSession:
         )
         return blocks.model_copy(update={"blocks": enriched})
 
+    @session_operation
     def overlay(
         self, decode_order: int, kind, *, opacity: float = 0.6
     ):
@@ -642,14 +712,17 @@ class AnalysisSession:
 
     # ------------------------------------------------------------ 诊断
 
+    @session_operation
     def cached_frame(self, frame_no: int):
         """Non-blocking presentation lookup; never starts decoding."""
         return self._frame_cache.peek(frame_no)
 
+    @session_operation
     def cached_blocks(self, frame_no: int):
         """Non-blocking luma lookup; chroma snapshots are held by the presenter."""
         return self._block_cache.peek(frame_no)
 
+    @session_operation
     def stage_cache_status_zh(self, number):
         last = self._stage_last
         if last.get('frame') != number:
@@ -664,6 +737,7 @@ class AnalysisSession:
                     f"本次完成 {endpoint['completed_frames']} 帧")
         return '旧后端已采集完整码流 · 更新阶段后端后可在目标帧停止'
 
+    @session_operation
     def cache_summary_zh(self) -> str:
         return (
             f"帧缓存 {len(self._frame_cache)} 项 / "
@@ -679,13 +753,20 @@ class AnalysisSession:
             f"原生采集 {self._stage_metrics['captures']}"
         )
 
+    @session_operation
     @_serialized("_stage_lock")
     @_serialized("_pixel_lock")
     @_serialized("_provider_lock")
     def clear_caches(self) -> None:
+        self._clear_caches()
+
+    def _clear_caches(self) -> None:
+        errors = []
         if self._pixel_decoder is not None:
-            self._pixel_decoder.close()
-            self._pixel_decoder = None
+            try:
+                self._pixel_decoder.close()
+                self._pixel_decoder = None
+            except Exception as exc:errors.append(exc)
         self._frame_cache.clear()
         self._block_cache.clear()
         self._stage_cache.clear()
@@ -696,4 +777,6 @@ class AnalysisSession:
         for name in ("clear_caches", "close"):
             fn = getattr(provider, name, None)
             if fn is not None:
-                fn()
+                try:fn()
+                except Exception as exc:errors.append(exc)
+        if errors:raise ExceptionGroup('释放会话解码资源失败，可重试关闭', errors)

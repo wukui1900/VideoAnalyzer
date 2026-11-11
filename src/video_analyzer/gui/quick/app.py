@@ -247,8 +247,14 @@ class QuickBridge(QObject):
             cancel(channel)
 
     def _submit(self, worker, channel, done, progress=None, failed=None):
+        if channel != 'open':worker.bind_session(self.session)
         context = self.requests.issue(channel)
-        worker.signals.finished.connect(lambda value: done(value) if self.requests.accepts(context) else None)
+        def deliver(value):
+            if self.requests.accepts(context):
+                if isinstance(worker, IterWorker):worker.claim_result()
+                done(value)
+            elif isinstance(worker, IterWorker):worker.discard_result()
+        worker.signals.finished.connect(deliver)
         worker.signals.failed.connect(lambda message: (failed or self._error)(message) if self.requests.accepts(context) else None)
         worker.signals.cancelled.connect(lambda: (failed or self._error)('已取消') if self.requests.accepts(context) else None)
         if progress:
@@ -283,12 +289,13 @@ class QuickBridge(QObject):
             self._block_snapshot = None
             self._invalidate('blocks')
             if old_session is not None:
-                self.runner.submit(CleanupWorker(old_session.clear_caches))
+                self.runner.submit(CleanupWorker(old_session.close))
             self._shown = None
             self._detail = ''
             self._error(f'{path.name} · {self.session.frame_count} 帧')
             self.seek(0)
-        self._submit(IterWorker(work, result_getter=lambda: prepared['value']), 'open', commit,
+        self._submit(IterWorker(work, result_getter=lambda: prepared['value'],
+            result_disposer=lambda value:self.runner.submit(CleanupWorker(value.session.close))), 'open', commit,
                      progress=lambda p: self._error(f'{p.stage_zh} {p.done}/{p.total}'))
 
     @Slot(int)
@@ -555,7 +562,7 @@ class QuickBridge(QObject):
         self._overlay_cache.clear()
         self.runner.cancel_current()
         if self.session is not None:
-            self.runner.submit(CleanupWorker(self.session.clear_caches))
+            self.runner.submit(CleanupWorker(self.session.close))
         self.runner.wait(2000)
         self.runner.clear()
 

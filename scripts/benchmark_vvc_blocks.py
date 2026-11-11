@@ -57,7 +57,7 @@ def benchmark(source, frames, *, mode='incremental'):
                             ok=result.ok, reason=result.unavailable_reason_zh,
                             profile=dict(session._last_block_profile)))
                 finally:
-                    session.clear_caches()
+                    session.close()
     finally:
         readiness.supports_block_session = original
     return report

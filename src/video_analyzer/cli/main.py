@@ -229,7 +229,7 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
 
 def _load_parsed_stream(args: argparse.Namespace):
-    """打开输入 → 抽 ES → 语法层解析。tools/frames/analyze 共用。"""
+    """为 tools 解析私有 ES；只返回解析数据与元数据，不保留临时文件。"""
     import tempfile
     from pathlib import Path
 
@@ -237,14 +237,14 @@ def _load_parsed_stream(args: argparse.Namespace):
     from video_analyzer.syntax import registry as syntax_registry
 
     source, track = _resolve_input(args)
-    tmp = Path(tempfile.mkdtemp(prefix="va_")) / f"es.{track.codec}"
-    try:
-        es = extract_es(source, track, out_path=tmp)
-    except UnsupportedInput as exc:
-        raise _CliExit(exc.message_zh, EXIT_UNSUPPORTED) from exc
-    # 走 registry 分派 —— CLI 不应知道具体标准（同 core/ 的做法）
-    backend = syntax_registry.get(track.codec)
-    return source, track, es, backend.parse_stream(es.read_bytes())
+    with tempfile.TemporaryDirectory(prefix='va_') as directory:
+        tmp = Path(directory) / f'es.{track.codec}'
+        try:
+            es = extract_es(source, track, out_path=tmp)
+        except UnsupportedInput as exc:
+            raise _CliExit(exc.message_zh, EXIT_UNSUPPORTED) from exc
+        backend = syntax_registry.get(track.codec)
+        return source, track, es, backend.parse_stream(es.read_bytes())
 
 
 def cmd_tools(args: argparse.Namespace) -> int:
@@ -282,61 +282,61 @@ def cmd_frames(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     source, track = _resolve_input(args)
-    session = AnalysisSession.open(Path(args.input), track_index=args.track)
-    if not args.quiet and not args.json:
-        print("索引中...", file=sys.stderr)
-    session.build_index()
-    index = session.require_index()
+    with AnalysisSession.open(Path(args.input), track_index=args.track) as session:
+        if not args.quiet and not args.json:
+            print("索引中...", file=sys.stderr)
+        session.build_index()
+        index = session.require_index()
 
-    entries = list(index.entries)
-    if args.frame_type:
-        entries = [e for e in entries if e.frame_type.value == args.frame_type]
-    if args.limit:
-        entries = entries[: args.limit]
+        entries = list(index.entries)
+        if args.frame_type:
+            entries = [e for e in entries if e.frame_type.value == args.frame_type]
+        if args.limit:
+            entries = entries[: args.limit]
 
-    if args.json:
-        json.dump(
-            [
-                {
-                    "decode_order": e.decode_order,
-                    "display_order": e.display_order,
-                    "poc": e.poc,
-                    "frame_type": e.frame_type.value,
-                    "is_idr": e.is_idr,
-                    "is_reference": e.is_reference,
-                    "byte_offset": e.byte_offset,
-                    "size_bytes": e.size_bytes,
-                    "slice_count": e.slice_count,
-                    "slice_qp": e.slice_qp,
-                    "pts": e.pts,
-                    "dts": e.dts,
-                    "sps_ref": list(e.sps_ref) if e.sps_ref else None,
-                    "pps_ref": list(e.pps_ref) if e.pps_ref else None,
-                }
-                for e in entries
-            ],
-            sys.stdout,
-            ensure_ascii=False,
-            indent=2,
-        )
-        sys.stdout.write("\n")
+        if args.json:
+            json.dump(
+                [
+                    {
+                        "decode_order": e.decode_order,
+                        "display_order": e.display_order,
+                        "poc": e.poc,
+                        "frame_type": e.frame_type.value,
+                        "is_idr": e.is_idr,
+                        "is_reference": e.is_reference,
+                        "byte_offset": e.byte_offset,
+                        "size_bytes": e.size_bytes,
+                        "slice_count": e.slice_count,
+                        "slice_qp": e.slice_qp,
+                        "pts": e.pts,
+                        "dts": e.dts,
+                        "sps_ref": list(e.sps_ref) if e.sps_ref else None,
+                        "pps_ref": list(e.pps_ref) if e.pps_ref else None,
+                    }
+                    for e in entries
+                ],
+                sys.stdout,
+                ensure_ascii=False,
+                indent=2,
+            )
+            sys.stdout.write("\n")
+            return EXIT_OK
+
+        print(f"{'解码序':>6} {'显示序':>6} {'POC':>6} {'类型':<6} {'IDR':<4} "
+              f"{'大小':>9} {'slice':>6} {'QP':>6} {'偏移':>10}")
+        for e in entries:
+            disp = "-" if e.display_order is None else e.display_order
+            poc = "-" if e.poc is None else e.poc
+            qp = "-" if e.slice_qp is None else f"{e.slice_qp:.1f}"
+            print(
+                f"{e.decode_order:>6} {disp:>6} {poc:>6} {e.frame_type.value:<6} "
+                f"{'是' if e.is_idr else '':<4} {e.size_bytes:>9,} "
+                f"{e.slice_count:>6} {qp:>6} {e.byte_offset:>10,}"
+            )
+        print(f"\n共 {len(entries)} 帧（全流 {index.frame_count} 帧）")
+        if index.issues:
+            print(f"问题：{len(index.issues)} 条", file=sys.stderr)
         return EXIT_OK
-
-    print(f"{'解码序':>6} {'显示序':>6} {'POC':>6} {'类型':<6} {'IDR':<4} "
-          f"{'大小':>9} {'slice':>6} {'QP':>6} {'偏移':>10}")
-    for e in entries:
-        disp = "-" if e.display_order is None else e.display_order
-        poc = "-" if e.poc is None else e.poc
-        qp = "-" if e.slice_qp is None else f"{e.slice_qp:.1f}"
-        print(
-            f"{e.decode_order:>6} {disp:>6} {poc:>6} {e.frame_type.value:<6} "
-            f"{'是' if e.is_idr else '':<4} {e.size_bytes:>9,} "
-            f"{e.slice_count:>6} {qp:>6} {e.byte_offset:>10,}"
-        )
-    print(f"\n共 {len(entries)} 帧（全流 {index.frame_count} 帧）")
-    if index.issues:
-        print(f"问题：{len(index.issues)} 条", file=sys.stderr)
-    return EXIT_OK
 
 
 def cmd_blocks(args: argparse.Namespace) -> int:
@@ -350,57 +350,57 @@ def cmd_blocks(args: argparse.Namespace) -> int:
     from video_analyzer.core.session import AnalysisSession
 
     _resolve_input(args)
-    session = AnalysisSession.open(Path(args.input), track_index=args.track)
-    if not args.quiet and not args.json:
-        print("索引中...", file=sys.stderr)
-    session.build_index()
-    index = session.require_index()
+    with AnalysisSession.open(Path(args.input), track_index=args.track) as session:
+        if not args.quiet and not args.json:
+            print("索引中...", file=sys.stderr)
+        session.build_index()
+        index = session.require_index()
 
-    frame_no = args.frame
-    if args.display_order:
-        entry = index.by_display_order(frame_no)
-        if entry is None:
-            raise _CliExit(f"不存在显示序 {frame_no} 的帧", EXIT_USAGE)
-        frame_no = entry.decode_order
+        frame_no = args.frame
+        if args.display_order:
+            entry = index.by_display_order(frame_no)
+            if entry is None:
+                raise _CliExit(f"不存在显示序 {frame_no} 的帧", EXIT_USAGE)
+            frame_no = entry.decode_order
 
-    blocks = session.blocks(frame_no)
+        blocks = session.blocks(frame_no)
 
-    if args.json:
-        json.dump(
-            _blocks_to_contract(blocks), sys.stdout, ensure_ascii=False, indent=2
-        )
-        sys.stdout.write("\n")
-        if not blocks.ok:
-            print(
-                f"逐块数据不可用：{blocks.unavailable_reason_zh}", file=sys.stderr
+        if args.json:
+            json.dump(
+                _blocks_to_contract(blocks), sys.stdout, ensure_ascii=False, indent=2
             )
-        return EXIT_OK
+            sys.stdout.write("\n")
+            if not blocks.ok:
+                print(
+                    f"逐块数据不可用：{blocks.unavailable_reason_zh}", file=sys.stderr
+                )
+            return EXIT_OK
 
-    if not blocks.ok:
-        print(f"帧 {frame_no} 逐块数据不可用：{blocks.unavailable_reason_zh}")
-        return EXIT_OK
+        if not blocks.ok:
+            print(f"帧 {frame_no} 逐块数据不可用：{blocks.unavailable_reason_zh}")
+            return EXIT_OK
 
-    print(
-        f"帧 {frame_no}  宏块网格 {blocks.mb_width}x{blocks.mb_height}"
-        f"  共 {len(blocks.blocks)} 块"
-    )
-    qps = [b.qp for b in blocks.blocks if b.qp is not None]
-    mv_total = sum(len(b.motion_vectors) for b in blocks.blocks)
-    if qps:
-        gran = blocks.blocks[0].qp_granularity.value
-        print(f"QP: {min(qps)}–{max(qps)}（粒度 {gran}）  运动矢量 {mv_total} 个")
-    print()
-    print(f"{'位置':>12} {'尺寸':>7} {'类型':<14} {'QP':>4} {'切片':>4} {'MV':>3}")
-    for b in blocks.blocks[:40]:
-        qp = "-" if b.qp is None else b.qp
-        sl = "-" if b.slice_index is None else b.slice_index
         print(
-            f"{f'({b.x},{b.y})':>12} {f'{b.width}x{b.height}':>7} "
-            f"{b.mb_type.value:<14} {qp:>4} {sl:>4} {len(b.motion_vectors):>3}"
+            f"帧 {frame_no}  宏块网格 {blocks.mb_width}x{blocks.mb_height}"
+            f"  共 {len(blocks.blocks)} 块"
         )
-    if len(blocks.blocks) > 40:
-        print(f"…（另有 {len(blocks.blocks) - 40} 块，用 --json 取全部）")
-    return EXIT_OK
+        qps = [b.qp for b in blocks.blocks if b.qp is not None]
+        mv_total = sum(len(b.motion_vectors) for b in blocks.blocks)
+        if qps:
+            gran = blocks.blocks[0].qp_granularity.value
+            print(f"QP: {min(qps)}–{max(qps)}（粒度 {gran}）  运动矢量 {mv_total} 个")
+        print()
+        print(f"{'位置':>12} {'尺寸':>7} {'类型':<14} {'QP':>4} {'切片':>4} {'MV':>3}")
+        for b in blocks.blocks[:40]:
+            qp = "-" if b.qp is None else b.qp
+            sl = "-" if b.slice_index is None else b.slice_index
+            print(
+                f"{f'({b.x},{b.y})':>12} {f'{b.width}x{b.height}':>7} "
+                f"{b.mb_type.value:<14} {qp:>4} {sl:>4} {len(b.motion_vectors):>3}"
+            )
+        if len(blocks.blocks) > 40:
+            print(f"…（另有 {len(blocks.blocks) - 40} 块，用 --json 取全部）")
+        return EXIT_OK
 
 
 def _blocks_to_contract(blocks) -> dict:
@@ -497,85 +497,85 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     verbose = not args.quiet and not args.json
-    session = AnalysisSession.open(Path(args.input), track_index=args.track)
+    with AnalysisSession.open(Path(args.input), track_index=args.track) as session:
 
-    if verbose:
-        print("索引中...", file=sys.stderr, end="", flush=True)
-    for progress in session.iter_build_index():
-        if verbose and progress.total > 1:
-            print(
-                f"\r索引中... {progress.done}/{progress.total}",
-                file=sys.stderr, end="", flush=True,
-            )
-    if verbose:
-        print(file=sys.stderr)
-
-    index = session.require_index()
-    basename = Path(args.input).stem
-    written: list[Path] = []
-
-    json_path = write_report(session, out_dir / f"{basename}_analysis.json")
-    written.append(json_path)
-
-    csv_path = None
-    if not args.no_blocks:
-        frames = _parse_frame_spec(args.frames, index.frame_count)
         if verbose:
-            print(f"逐块提取... 0/{len(frames)}", file=sys.stderr, end="", flush=True)
-
-        def _tick(done: int, total: int) -> None:
-            if verbose and (done % 16 == 0 or done == total):
+            print("索引中...", file=sys.stderr, end="", flush=True)
+        for progress in session.iter_build_index():
+            if verbose and progress.total > 1:
                 print(
-                    f"\r逐块提取... {done}/{total}",
+                    f"\r索引中... {progress.done}/{progress.total}",
                     file=sys.stderr, end="", flush=True,
                 )
-
-        csv_path = write_csv(
-            session, out_dir / f"{basename}_stats.csv",
-            frames=frames, progress=_tick,
-        )
-        written.append(csv_path)
         if verbose:
             print(file=sys.stderr)
 
-    if args.with_es:
-        es_path = out_dir / f"{basename}.{session.track.codec}"
-        es_path.write_bytes(session.es.read_bytes())
-        written.append(es_path)
+        index = session.require_index()
+        basename = Path(args.input).stem
+        written: list[Path] = []
 
-    counts = {s.value: 0 for s in Severity}
-    for issue in index.issues:
-        counts[issue.severity.value] += 1
+        json_path = write_report(session, out_dir / f"{basename}_analysis.json")
+        written.append(json_path)
 
-    if args.json:
-        json.dump(
-            {
-                "output_dir": str(out_dir),
-                "files": [str(p) for p in written],
-                "frame_count": index.frame_count,
-                "is_light_index": index.is_light,
-                "issue_counts": counts,
-            },
-            sys.stdout, ensure_ascii=False, indent=2,
-        )
-        sys.stdout.write("\n")
-    else:
-        print("已写出:")
-        for p in written:
-            print(f"  {p}   ({p.stat().st_size / 1024:.0f} KB)")
-        print(
-            f"问题: {counts['critical']} critical, {counts['error']} error, "
-            f"{counts['warning']} warning"
-        )
-        if index.is_light:
-            print("注意: 使用了轻量索引，POC/QP 与工具识别不可用", file=sys.stderr)
+        csv_path = None
+        if not args.no_blocks:
+            frames = _parse_frame_spec(args.frames, index.frame_count)
+            if verbose:
+                print(f"逐块提取... 0/{len(frames)}", file=sys.stderr, end="", flush=True)
 
-    if args.fail_on:
-        threshold = ["warning", "error", "critical"]
-        idx = threshold.index(args.fail_on)
-        if any(counts[level] for level in threshold[idx:]):
-            return EXIT_ISSUES
-    return EXIT_OK
+            def _tick(done: int, total: int) -> None:
+                if verbose and (done % 16 == 0 or done == total):
+                    print(
+                        f"\r逐块提取... {done}/{total}",
+                        file=sys.stderr, end="", flush=True,
+                    )
+
+            csv_path = write_csv(
+                session, out_dir / f"{basename}_stats.csv",
+                frames=frames, progress=_tick,
+            )
+            written.append(csv_path)
+            if verbose:
+                print(file=sys.stderr)
+
+        if args.with_es:
+            es_path = out_dir / f"{basename}.{session.track.codec}"
+            es_path.write_bytes(session.es.read_bytes())
+            written.append(es_path)
+
+        counts = {s.value: 0 for s in Severity}
+        for issue in index.issues:
+            counts[issue.severity.value] += 1
+
+        if args.json:
+            json.dump(
+                {
+                    "output_dir": str(out_dir),
+                    "files": [str(p) for p in written],
+                    "frame_count": index.frame_count,
+                    "is_light_index": index.is_light,
+                    "issue_counts": counts,
+                },
+                sys.stdout, ensure_ascii=False, indent=2,
+            )
+            sys.stdout.write("\n")
+        else:
+            print("已写出:")
+            for p in written:
+                print(f"  {p}   ({p.stat().st_size / 1024:.0f} KB)")
+            print(
+                f"问题: {counts['critical']} critical, {counts['error']} error, "
+                f"{counts['warning']} warning"
+            )
+            if index.is_light:
+                print("注意: 使用了轻量索引，POC/QP 与工具识别不可用", file=sys.stderr)
+
+        if args.fail_on:
+            threshold = ["warning", "error", "critical"]
+            idx = threshold.index(args.fail_on)
+            if any(counts[level] for level in threshold[idx:]):
+                return EXIT_ISSUES
+        return EXIT_OK
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
@@ -610,7 +610,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     except (ValueError, OSError) as exc:
         raise _CliExit(f'参考比较失败：{exc}', EXIT_UNSUPPORTED) from exc
     finally:
-        session.clear_caches()
+        session.close()
     if args.json:
         print(json.dumps(report, ensure_ascii=False, allow_nan=False))
     else:
@@ -639,7 +639,7 @@ def cmd_picture(args: argparse.Namespace) -> int:
     except ValueError as exc:
         raise _CliExit(str(exc), EXIT_UNSUPPORTED) from exc
     finally:
-        session.clear_caches()
+        session.close()
     payload = dict(output=str(output), frame=args.frame, stage=args.stage, component=args.component,
                    matrix=args.matrix, full_range=args.full_range)
     print(json.dumps(payload, ensure_ascii=False) if args.json else f'已导出：{output}')

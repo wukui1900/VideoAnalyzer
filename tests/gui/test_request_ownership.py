@@ -1,6 +1,7 @@
 """Deterministic completion order, no sleeps or timing luck (I02/I04/I09)."""
 from pathlib import Path
 from unittest.mock import Mock
+from types import SimpleNamespace
 
 import pytest
 
@@ -24,6 +25,15 @@ class ManualRunner:
         return True
 
     def clear(self):
+        from video_analyzer.gui.workers import CleanupWorker
+        # Retire cancelled queued consumers before executing the final close,
+        # just as the real runner's independent cleanup pool does.
+        for task in list(self.tasks):
+            if not isinstance(task, CleanupWorker):
+                task.cancel()
+                task.run()
+        for task in self.tasks:
+            if isinstance(task, CleanupWorker):task.run()
         self.tasks.clear()
 
 
@@ -36,7 +46,7 @@ def window(qtbot):
 
 
 def test_open_is_deferred_and_failed_candidate_preserves_session(window, monkeypatch):
-    previous = object()
+    previous = SimpleNamespace(close=Mock())
     window.session = previous
     opener = Mock(side_effect=RuntimeError('broken input'))
     monkeypatch.setattr(AnalysisSession, 'open', opener)
@@ -45,6 +55,7 @@ def test_open_is_deferred_and_failed_candidate_preserves_session(window, monkeyp
     window.runner.tasks[-1].run()
     assert window.session is previous
     assert 'broken input' in window.lbl_mode.text()
+    previous.close.assert_not_called()
 
 
 @pytest.fixture
@@ -54,7 +65,7 @@ def indexed(window, fixture_path):
     window.session = s
     window._displayed_frame = 0
     yield window
-    s.clear_caches()
+    s.close()
 
 
 def test_old_frame_completion_cannot_replace_latest_frame(indexed, monkeypatch):

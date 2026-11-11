@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import Iterator, TextIO
 
+from video_analyzer.core.lifetime import session_operation
 from video_analyzer.models import palette
 from video_analyzer.models.blocks import BlockInfoSet
 from video_analyzer.models.enums import QpGranularity
@@ -150,6 +151,7 @@ ALL_TYPES = (
 )
 
 
+@session_operation
 def write_csv(
     session,
     out_path: Path,

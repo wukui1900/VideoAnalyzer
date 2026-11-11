@@ -12,6 +12,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from video_analyzer.core.lifetime import session_operation
 from video_analyzer.core.session import AnalysisSession
 from video_analyzer.core.statistics import compute_statistics
 from video_analyzer.models.enums import AvailabilityState
@@ -19,6 +20,7 @@ from video_analyzer.models.enums import AvailabilityState
 SCHEMA_VERSION = "1.1"
 
 
+@session_operation
 def build_report(session: AnalysisSession) -> dict:
     """构造分析报告（不落盘）。"""
     from video_analyzer import __version__ as version
@@ -47,6 +49,7 @@ def build_report(session: AnalysisSession) -> dict:
     }
 
 
+@session_operation
 def write_report(session: AnalysisSession, out_path: Path) -> Path:
     """原子写出报告 JSON。"""
     report = build_report(session)
@@ -101,7 +104,7 @@ def _elementary_stream(session: AnalysisSession, index) -> dict:
         "codec": es.codec,
         "format": es.format,
         "size_bytes": es.size_bytes,
-        "exported_path": str(es.data_path),
+        "exported_path": None if getattr(session, 'owns_snapshot', False) else str(es.data_path),
         "origin_track": es.origin_track,
         "nal_count": len(index.parse_result.nals) if index.parse_result else None,
         "au_count": index.frame_count,

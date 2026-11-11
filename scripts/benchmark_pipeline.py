@@ -45,7 +45,7 @@ def main():
                 row['block_count'] = len(blocks.blocks)
         finally:
             if session is not None:
-                session.clear_caches()
+                session.close()
         results.append(row)
     report = dict(platform=platform.platform(), python=platform.python_version(),
                   qt=importlib.metadata.version('PySide6'), input=str(args.input),
