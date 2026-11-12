@@ -127,6 +127,8 @@ VVC 真实参数集重定义版本、Quick 接入与 U6b 块归属联动仍未�
 
 ### 当前要关闭的 P0 风险
 
+2026-11-12：继续 Windows 性能验证，按推荐顺序实现 VVC 原生 CI 与 Widgets QP 端到端请求时间线；固定构建/补丁摘要、原生一致性/取消/复用强制执行，短流和 1080p 分别留档。首轮 Windows 结果待 Actions 实际执行；本批范围及复测步骤见 [Windows VVC 切帧专项](windows-vvc-frame-performance.md)。
+
 2026-11-12：按用户指示开展 **Windows 性能持续验证**。先完成 WIN1a.2 的语法/阶段导航按需构建，并将首窗、首次/重复面板打开与心跳纳入 Windows 原生 Qt CI 报告；预算可配置，超限保存报告并失败。云环境只提供 Linux 前后对比和功能回归，Windows 本机、首个视频/叠加层和 VVC 冷跳转继续单独验收，见 [启动性能记录](windows-startup-performance.md)。
 
 2026-11-12：**D1a.1 已实现（受限 VVC 身份保护）**。内嵌 PH 按实际 PPS/SPS ID 与载荷版本关联，保留并解析 MSB/额外 PH 位及非参考标志；按 PrevTid0 推导完整 POC，区分真实 IDR 与 CRA/GDR 域，修正后缀 APS/SEI 归属。未核验结构撤回显示映射，所有会话像素/块/阶段入口及缓存先检查身份/源快照，原生块还核对完整 POC、解码序号和来源。六个官方流 113 帧像素/CBS/块验收通过，范围与原生长流/复杂输出等剩余条件见 [VVC 身份记录](vvc-picture-identity.md)。**D1a 完整规范覆盖、VVC 时间关联与正式报告契约仍待完成**，不关闭 Windows 验收。

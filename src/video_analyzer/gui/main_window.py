@@ -73,9 +73,11 @@ from video_analyzer.models.enums import OverlayKind, SourceKind
 class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, WorkbenchMixin, WorkspaceMixin, RegionMixin, FilmstripMixin, LayoutMixin, NavigationMixin, CapabilitiesMixin, CanvasControlsMixin, QMainWindow):
     """主窗口。"""
 
-    def __init__(self, registry=None, *, startup_timing=None) -> None:
+    def __init__(self, registry=None, *, startup_timing=None, frame_timing=None) -> None:
         super().__init__()
         self._startup_timing=startup_timing
+        self._frame_timing = frame_timing
+        self._active_frame_trace = None
         self.setWindowTitle(labels.APP_TITLE)
         self.resize(1500, 950)
 
@@ -503,21 +505,31 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         if channel != 'open':worker.bind_session(self.session)
         request = self.requests.issue(channel)
 
+        trace = self._active_frame_trace if channel in ('frame', 'blocks', 'overlay') else None
+        task_trace = trace.task(channel) if trace is not None else None
+        if task_trace is not None:
+            worker.execution_trace = task_trace
+
+        def terminal(callback, *args):
+            accepted = self.requests.accepts(request)
+            if task_trace is not None:task_trace.delivered(accepted)
+            try:
+                if accepted:
+                    callback(*args)
+                elif isinstance(worker, IterWorker):
+                    worker.discard_result()
+            finally:
+                if task_trace is not None:task_trace.applied()
+
         def deliver(value):
-            if self.requests.accepts(request):
+            def apply():
                 if isinstance(worker, IterWorker):worker.claim_result()
                 finished(value)
-            elif isinstance(worker, IterWorker):worker.discard_result()
+            terminal(apply)
 
         worker.signals.finished.connect(deliver)
-        worker.signals.failed.connect(
-            lambda message: (failed or self._on_task_failed)(message)
-            if self.requests.accepts(request) else None
-        )
-        worker.signals.cancelled.connect(
-            lambda: (cancelled or self._on_task_cancelled)()
-            if self.requests.accepts(request) else None
-        )
+        worker.signals.failed.connect(lambda message: terminal(failed or self._on_task_failed, message))
+        worker.signals.cancelled.connect(lambda: terminal(cancelled or self._on_task_cancelled))
         if progress is not None:
             worker.signals.progress.connect(
                 lambda value: progress(value) if self.requests.accepts(request) else None
@@ -758,6 +770,17 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             self.goto_position(value)
 
     def goto_frame(self, decode_order: int) -> None:
+        if self._frame_timing is None:
+            return self._goto_frame(decode_order)
+        if self.session is None or self.session.index is None or not 0 <= decode_order < self.session.frame_count:
+            return
+        self._active_frame_trace = self._frame_timing.begin(decode_order,
+            session=id(self.session), index=id(self.session.index), stage=self.state.stage,
+            layers=[kind.value for kind, action in self.overlay_actions.items() if action.isChecked()])
+        with self._active_frame_trace.span('gui.request_setup'):
+            return self._goto_frame(decode_order)
+
+    def _goto_frame(self, decode_order: int) -> None:
         """跳转到指定帧（解码序号）。解码在后台线程执行。"""
         if self.session is None or self.session.index is None:
             return
@@ -835,20 +858,24 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
                 return
         self._record_stage_status(FeatureStatus(FeatureState.RUNNING, '正在获取当前帧数据；可切换阶段或帧以取消'))
 
+        trace = self._active_frame_trace
+        from contextlib import nullcontext
         def decode(*, cancel=None):
-            frame = (session.frame(decode_order, cancel=cancel) if stage == 'final' else
-                     session.stage_frame(decode_order, stage, cancel=cancel))
+            with trace.span('pixels.decode') if trace is not None else nullcontext():
+                frame = (session.frame(decode_order, cancel=cancel) if stage == 'final' else
+                         session.stage_frame(decode_order, stage, cancel=cancel))
             cancel.raise_if_cancelled()
-            image = image_cache.get(image_key)
-            if image is None and frame.ok:
-                if (component, matrix, full_range) == ('YUV', 'bt601', False):
-                    image = numpy_to_qimage(yuv420_to_rgb(frame))
-                else:
-                    from video_analyzer.core.color import frame_to_rgb
-                    image = numpy_to_qimage(frame_to_rgb(frame, component=component,
-                                                        matrix=matrix, full_range=full_range))
-                cancel.raise_if_cancelled()
-                image_cache.put(image_key, image)
+            with trace.span('pixels.rgb') if trace is not None else nullcontext():
+                image = image_cache.get(image_key)
+                if image is None and frame.ok:
+                    if (component, matrix, full_range) == ('YUV', 'bt601', False):
+                        image = numpy_to_qimage(yuv420_to_rgb(frame))
+                    else:
+                        from video_analyzer.core.color import frame_to_rgb
+                        image = numpy_to_qimage(frame_to_rgb(frame, component=component,
+                                                            matrix=matrix, full_range=full_range))
+                    cancel.raise_if_cancelled()
+                    image_cache.put(image_key, image)
             return frame, image
 
         self._submit(Worker(decode), 'frame', self._on_frame_decoded, failed=self._on_frame_display_failed, cancelled=self._cancel_stage_frame)
@@ -908,6 +935,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.picture.set_pending(False)
         self.picture.sample_component = self.state.component
         self.picture.set_frame(frame, image=image)
+        if self._active_frame_trace is not None:self._active_frame_trace.mark('pixels.published')
         self.samples_panel.set_frame(frame)
         if (self.thumbnails.cell_width != 14 and not self.playback.state.playing and
             (self.state.stage, self.state.component, self.state.color_matrix, self.state.full_range) ==
@@ -1177,6 +1205,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self._invalidate('overlay')
         cached = self._overlay_cache.get(cache_key)
         if cached is not None:
+            if self._active_frame_trace is not None:self._active_frame_trace.mark('overlay.cache_hit')
             self._on_overlay_ready(cached)
             return
         self._overlay_request_target=cache_key
@@ -1220,6 +1249,9 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             return
         self._set_busy(False)
         self.picture.set_overlay(image)
+        if self._active_frame_trace is not None:
+            self._active_frame_trace.mark('overlay.published')
+            self._active_frame_trace.detail('overlay_available', image is not None)
         self.picture.set_annotations(blocks[2] if len(blocks) > 2 else None)
         self._analysis_observation = (frame_no, frozenset(self.state.overlays),
             FeatureStatus(FeatureState.DECODED if image is not None else FeatureState.UNAVAILABLE,

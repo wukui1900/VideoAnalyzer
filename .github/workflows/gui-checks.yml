@@ -95,4 +95,51 @@ jobs:
           name: windows-startup-performance
           path: artifacts/performance/*.json
           retention-days: 30
-# VTM/VVenC and real GPU/package acceptance remain separate gates.
+  vvc-native-windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      QT_QPA_PLATFORM: windows
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e ".[dev,gui,blocks]" "cmake>=3.26,<4"
+      - run: choco install ffmpeg --no-progress -y
+      - uses: actions/cache@v4
+        id: vtm
+        with:
+          path: |
+            vendor/vtm/DecoderApp.exe
+            vendor/vtm/COPYING
+            vendor/vtm/build-manifest.json
+          key: windows-vtm-23.14-${{ hashFiles('scripts/build_vtm.ps1', 'scripts/verify_vtm_build.py', 'packaging/patches/vtm-*.patch', '.github/workflows/gui-checks.yml') }}
+      - name: Build pinned VTM with incremental analysis channels
+        if: steps.vtm.outputs.cache-hit != 'true'
+        run: ./scripts/build_vtm.ps1 -Jobs 3
+      - name: Require matching build manifest and real native channels
+        run: python scripts/verify_vtm_build.py
+      - name: Fetch and verify official short and 1080p VVC samples
+        run: python scripts/fetch_vvc_samples.py --only STILL_B_ERICSSON_1 --only APSLMCS_D_Dolby_1
+      - name: Verify native parity, process reuse, backward misses and cancellation
+        run: python -m pytest tests/native/test_vvc_incremental_blocks.py -q --junitxml=artifacts/checks/vvc-windows.xml
+      - name: Require all native cases to run
+        run: python -c "import xml.etree.ElementTree as E; s=E.parse('artifacts/checks/vvc-windows.xml').getroot().find('testsuite'); assert int(s.get('tests')) >= 8 and not any(int(s.get(k, 0)) for k in ('skipped', 'failures', 'errors'))"
+      - name: Measure short-stream QP navigation on native Windows Qt
+        run: python scripts/benchmark_gui_frames.py vendor/vvc-samples/STILL_B_ERICSSON_1/STILL_B_ERICSSON_1.bit --runs 3 --frames 0,1,2,3,1,4 --require-incremental --max-open-ms 30000 --max-frame-ms 15000 --max-heartbeat-gap-ms 1500 --out artifacts/performance/vvc-windows-short.json
+      - name: Compare 1080p incremental and legacy navigation
+        run: python scripts/benchmark_gui_frames.py vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit --runs 3 --compare-legacy --frames 0,1,2,3,1,16,31 --require-incremental --max-open-ms 30000 --max-frame-ms 15000 --max-heartbeat-gap-ms 1500 --out artifacts/performance/vvc-windows-1080p.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vvc-native-windows
+          path: |
+            vendor/vtm/DecoderApp.exe
+            vendor/vtm/COPYING
+            vendor/vtm/build-manifest.json
+            artifacts/checks/vvc-windows.xml
+            artifacts/performance/vvc-windows-*.json
+          retention-days: 30
+# VVenC, real GPU and package acceptance remain separate gates.

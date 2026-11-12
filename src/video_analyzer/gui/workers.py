@@ -59,21 +59,28 @@ class Worker(QRunnable, _Resources):
         self._kwargs = kwargs
         self.cancel_token = CancelToken()
         self._resources = []
+        self.execution_trace = None  # Optional diagnostic; no clocks in normal runs.
 
     @Slot()
     def run(self) -> None:
+        trace = self.execution_trace
+        if trace is not None:trace.started()
         try:
             with self._resource_scope():
                 self.cancel_token.raise_if_cancelled()
                 result = self._fn(*self._args, cancel=self.cancel_token, **self._kwargs)
         except Cancelled:
+            if trace is not None:trace.ended('cancelled')
             _emit(self.signals.cancelled)
         except Exception as exc:  # noqa: BLE001 — worker 异常必须变成信号
+            if trace is not None:trace.ended('failed')
             _emit(self.signals.failed, _message_of(exc))
         else:
             if self.cancel_token.cancelled:
+                if trace is not None:trace.ended('cancelled')
                 _emit(self.signals.cancelled)
             else:
+                if trace is not None:trace.ended('finished')
                 _emit(self.signals.finished, result)
 
     def cancel(self) -> None:

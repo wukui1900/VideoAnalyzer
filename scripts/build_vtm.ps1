@@ -60,5 +60,19 @@ if ($HelpStatus -gt 1 -or $ChannelStatus -gt 1 -or $HelpText -notmatch 'VABlockS
     throw 'Backend self-check failed: incremental block session missing'
 }
 Copy-Item $Binary.FullName $Installed -Force
+Copy-Item (Join-Path $Source 'COPYING') (Join-Path $Destination 'COPYING') -Force
+$Manifest = [ordered]@{
+    schema_version = '1.0'
+    source_commit = $PinnedCommit
+    source_url = 'https://vcgit.hhi.fraunhofer.de/jvet/VVCSoftware_VTM.git'
+    configuration = 'Release'
+    tracing = $true
+    decoder_sha256 = (Get-FileHash $Installed -Algorithm SHA256).Hash.ToLowerInvariant()
+    cmake_version = (& cmake --version | Out-String).Trim()
+    patches = @($Patches | ForEach-Object {
+        [ordered]@{ name = [IO.Path]::GetFileName($_); sha256 = (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant() }
+    })
+}
+$Manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $Destination 'build-manifest.json')
 Write-Host "Installed: $Installed"
 Write-Host 'Incremental VVC block analysis enabled; restart VideoAnalyzer.'

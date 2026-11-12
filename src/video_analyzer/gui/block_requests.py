@@ -11,10 +11,12 @@ class BlockRequestsMixin:
 
     def _load_current_blocks(self, consumer, ready, *, failure=None):
         session = self.session
+        trace = getattr(self, '_active_frame_trace', None)
         number = self.state.current_frame
         chroma = self.state.show_chroma_tree
         target = (id(session), id(session.index), number, chroma)
         if getattr(self, '_block_snapshot_target', None) == target:
+            if trace is not None:trace.mark('blocks.snapshot_cache_hit')
             ready(self._block_snapshot)
             return
         if getattr(self, '_block_load_target', None) == target:
@@ -25,6 +27,7 @@ class BlockRequestsMixin:
         cached = None if chroma else session.cached_blocks(number)
         if cached is not None:
             self._block_snapshot_target, self._block_snapshot = target, cached
+            if trace is not None:trace.mark('blocks.session_cache_hit')
             ready(cached)
             return
         self._invalidate('blocks')
@@ -33,8 +36,11 @@ class BlockRequestsMixin:
         self._set_busy(True, f'正在提取帧 {number} 的块数据，可取消…')
 
         def fetch(*, cancel=None):
-            return (session.chroma_blocks(number, cancel=cancel) if chroma
-                    else session.blocks(number, cancel=cancel))
+            result = (session.chroma_blocks(number, cancel=cancel) if chroma
+                      else session.blocks(number, cancel=cancel))
+            if trace is not None and not chroma:
+                trace.detail('native_blocks', getattr(session, '_last_block_profile', {}))
+            return result
 
         def finished(blocks):
             self._block_snapshot_target, self._block_snapshot = target, blocks

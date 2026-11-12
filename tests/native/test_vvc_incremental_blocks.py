@@ -2,6 +2,9 @@
 import os
 from pathlib import Path
 from threading import Timer
+import json
+import subprocess
+import sys
 
 import pytest
 
@@ -88,6 +91,29 @@ def test_cancel_native_request_retires_child_and_trace(native_source):
         timer.join()
         stream.close()
     assert stream.process.poll() is not None and not stream.trace.parent.exists()
+
+
+@pytest.mark.parametrize('compare',[False,True])
+def test_gui_frame_benchmark_measures_real_pipeline_and_saves_budget_failure(native_source,tmp_path,compare):
+    output=tmp_path/'frames.json'
+    command=[sys.executable,str(ROOT/'scripts/benchmark_gui_frames.py'),str(native_source),
+        '--runs','1','--frames','0,1,2,1,4','--require-incremental',
+        '--max-frame-ms','0.001','--out',str(output)]
+    if compare:command.append('--compare-legacy')
+    completed=subprocess.run(command,capture_output=True,text=True,timeout=90)
+    assert completed.returncode==2,completed.stderr
+    report=json.loads(output.read_text(encoding='utf-8'))
+    assert not report['passed']
+    assert len(report['runs'])==(2 if compare else 1)
+    assert all(c['passed'] for c in report['checks'] if not c['name'].endswith(':budget'))
+    for row in report['runs']:
+        assert not row['error'] and row['native_child_exited']
+        assert row['native_launches']==(1 if row['mode']=='incremental' else 4)
+        assert [r['frame'] for r in row['requests']]==[0,0,1,2,1,4]
+        assert all(r['status']=='painted' and r['details']['displayed_identity']['frame']==r['frame'] for r in row['requests'])
+        tasks=[t for r in row['requests'] for t in r['tasks']]
+        assert {t['channel'] for t in tasks}=={'frame','blocks','overlay'}
+        assert all(t['accepted'] and t['outcome']=='finished' and t['work_ms']>=0 and t['delivery_ms']>=0 for t in tasks)
 
 
 @pytest.mark.parametrize('frontend', ['widgets', 'quick'])
