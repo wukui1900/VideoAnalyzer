@@ -105,7 +105,9 @@ def test_gui_frame_benchmark_measures_real_pipeline_and_saves_budget_failure(nat
     report=json.loads(output.read_text(encoding='utf-8'))
     assert not report['passed']
     assert len(report['runs'])==(2 if compare else 1)
-    assert all(c['passed'] for c in report['checks'] if not c['name'].endswith(':budget'))
+    assert all(c['passed'] for c in report['checks'] if not c['name'].endswith(':budget')), json.dumps({
+        'failed_checks':[c for c in report['checks'] if not c['passed'] and not c['name'].endswith(':budget')],
+        'errors':[{'error':r.get('error'),'stderr':r.get('stderr'),'diagnostic':r.get('diagnostic')} for r in report['runs']]},ensure_ascii=False)
     for row in report['runs']:
         assert not row['error'] and row['native_child_exited']
         assert row['native_launches']==(1 if row['mode']=='incremental' else 4)
@@ -134,7 +136,11 @@ def test_qp_overlay_forward_navigation_keeps_one_native_context(native_source, q
         shown = lambda:view._shown
         navigate = view.seek
     try:
-        qtbot.waitUntil(lambda:shown() == 0 and not view.runner.busy, timeout=30000)
+        try:
+            qtbot.waitUntil(lambda:shown() == 0 and not view.runner.busy, timeout=30000)
+        except Exception:
+            pytest.fail(f'First frame: shown={shown()}, busy={view.runner.busy}, '
+                f'channels={list(view.runner._channels)}, status={view.lbl_mode.text() if frontend=="widgets" else view.status}')
         if frontend == 'widgets':view.overlay_actions[OverlayKind.QP_HEATMAP].setChecked(True)
         else:view.setLayer('qp_heatmap', True)
         qtbot.waitUntil(lambda:not view.runner.busy, timeout=30000)

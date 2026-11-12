@@ -190,6 +190,8 @@ def sample(args):
             native = getattr(provider, '_block_session', None)
             process = native.process if native is not None else None
             report.update(error=error, requests=timeline.snapshot(),
+                diagnostic=dict(displayed_frame=window._displayed_frame,
+                    pending_channels=list(window.runner._channels), status=window.lbl_mode.text()),
                 max_heartbeat_gap_ms=max(self.gaps), heartbeat_samples=len(self.gaps)-1,
                 qt_platform=app.platformName(), device_pixel_ratio=window.devicePixelRatioF(),
                 native_launches=getattr(provider, 'native_launches', None))

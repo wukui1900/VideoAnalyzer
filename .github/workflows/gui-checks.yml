@@ -122,6 +122,7 @@ jobs:
         if: steps.vtm.outputs.cache-hit != 'true'
         run: ./scripts/build_vtm.ps1 -Jobs 3
       - name: Require matching build manifest and real native channels
+        id: verify_vtm
         run: python scripts/verify_vtm_build.py
       - uses: actions/cache/save@v4
         if: steps.vtm.outputs.cache-hit != 'true'
@@ -132,14 +133,17 @@ jobs:
             vendor/vtm/build-manifest.json
           key: ${{ steps.vtm.outputs.cache-primary-key }}
       - name: Fetch and verify official short and 1080p VVC samples
+        id: vvc_samples
         run: python scripts/fetch_vvc_samples.py --only STILL_B_ERICSSON_1 --only APSLMCS_D_Dolby_1
       - name: Verify native parity, process reuse, backward misses and cancellation
         run: python -m pytest tests/native/test_vvc_incremental_blocks.py -q --junitxml=artifacts/checks/vvc-windows.xml
       - name: Require all native cases to run
         run: python -c "import xml.etree.ElementTree as E; s=E.parse('artifacts/checks/vvc-windows.xml').getroot().find('testsuite'); assert int(s.get('tests')) >= 8 and not any(int(s.get(k, 0)) for k in ('skipped', 'failures', 'errors'))"
       - name: Measure short-stream QP navigation on native Windows Qt
+        if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
         run: python scripts/benchmark_gui_frames.py vendor/vvc-samples/STILL_B_ERICSSON_1/STILL_B_ERICSSON_1.bit --runs 3 --frames 0,1,2,3,1,4 --require-incremental --max-open-ms 30000 --max-frame-ms 15000 --max-heartbeat-gap-ms 1500 --out artifacts/performance/vvc-windows-short.json
       - name: Compare 1080p incremental and legacy navigation
+        if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
         run: python scripts/benchmark_gui_frames.py vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit --runs 3 --compare-legacy --frames 0,1,2,3,1,16,31 --require-incremental --max-open-ms 30000 --max-frame-ms 15000 --max-heartbeat-gap-ms 1500 --out artifacts/performance/vvc-windows-1080p.json
       - uses: actions/upload-artifact@v4
         if: always()
