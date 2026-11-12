@@ -27,7 +27,7 @@ def write_report(path, report):
         Path(temporary).unlink(missing_ok=True)
 
 
-def run_child(command, timeout):
+def run_child(command, timeout, *, env=None):
     """A wedged GUI must not leave its native decoder descendants running."""
     def stop_tree(proc):
         if os.name == 'nt':
@@ -38,7 +38,7 @@ def run_child(command, timeout):
             except ProcessLookupError:pass
         if proc.poll() is None:proc.kill()
 
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
             start_new_session=os.name != 'nt', creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) as proc:
         expired = False
         try:
@@ -271,11 +271,16 @@ def main(argv=None):
             if args.compare_legacy and number % 2:modes.reverse()
             for mode in modes:
                 output = Path(directory)/f'{number}-{mode}.json'
+                scratch = Path(directory)/f'{number}-{mode}-temp'
+                scratch.mkdir()
+                # The parent owns all child temp files even if a hung GUI must
+                # be killed before its Python context managers can clean up.
+                child_env = dict(os.environ, TMP=str(scratch), TEMP=str(scratch), TMPDIR=str(scratch))
                 command = [sys.executable,str(Path(__file__).resolve()),str(args.source.resolve()),
                     '--child','--out',str(output),'--frames',','.join(map(str,args.frames)),
                     '--timeout',str(args.timeout),'--mode',mode]
                 if args.require_incremental:command.append('--require-incremental')
-                result, expired = run_child(command, timeout=args.timeout*(len(args.frames)+2)+60)
+                result, expired = run_child(command, timeout=args.timeout*(len(args.frames)+2)+60, env=child_env)
                 row = json.loads(output.read_text(encoding='utf-8')) if output.exists() else dict(error='child_failed',stderr=result.stderr[-4000:])
                 if expired:row['error'] = 'child_timeout'
                 elif result.returncode:row['error'] = f'child_exit:{result.returncode}: '+str(row.get('error',''))

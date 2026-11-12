@@ -4,7 +4,7 @@
 
 ## Windows 原生构建与持续验证
 
-`vvc-native-windows` 作业固定 Windows 2022 / VS2022 runner，使用原生 `QT_QPA_PLATFORM=windows`，固定 VTM-23.14 提交 `ba166fd31acc050329d40012cd945b52023fdf57`，应用四份仓库补丁，显式使用 Visual Studio 2022 x64 生成器构建 Release tracing DecoderApp，避免普通终端继承 NMake 而找不到 cl/nmake；其他已安装 VS 版本可通过 `-Generator` 指定。构建目录按生成器/架构区分，不删除旧构建。缓存键包含构建脚本、验证脚本、补丁及 workflow；缓存命中仍检查二进制/补丁摘要与实际运行通道。
+`vvc-native-windows` 作业固定 Windows 2022 / VS2022 runner，使用原生 `QT_QPA_PLATFORM=windows`，固定 VTM-23.14 提交 `ba166fd31acc050329d40012cd945b52023fdf57`，应用四份仓库补丁，显式使用 Visual Studio 2022 x64 生成器构建 Release tracing DecoderApp，避免普通终端继承 NMake 而找不到 cl/nmake；其他已安装 VS 版本可通过 `-Generator` 指定。构建目录按生成器/架构区分，不删除旧构建。缓存键固定 Windows 2022 / VS2022 / x64，并包含构建脚本、验证脚本与补丁；缓存命中仍检查二进制/补丁摘要与实际运行通道。核验通过即保存后端缓存，后续下载/GUI 测试失败不再迫使下一轮重复编译，原生与 GUI 检查仍每轮执行。
 
 构建脚本新增 `build-manifest.json`，记录源提交、补丁顺序与 SHA-256、DecoderApp SHA-256、Release/tracing 配置和 CMake 版本；同时保留官方 COPYING。`verify_vtm_build.py` 拒绝源版本、配置、二进制或补丁不匹配，并检查增量块与完整目标帧通道实际可用。
 
@@ -12,7 +12,7 @@ CI 从既有 ITU/JVET 校验清单获取 `STILL_B_ERICSSON_1`（5 帧）和 `APS
 
 随后短样本运行 3 个新进程的端到端测量；1080p 样本按 AB/BA 顺序运行 3 对增量/旧 stop 比较，共 6 个新进程。初始严重退化预算为打开至首图 30s、每个帧请求至 Paint 15s、最大心跳间隔 1.5s；这些是托管 runner 的宽松门禁，体验目标需同机基线后再收紧。artifact `vvc-native-windows` 保留 30 天，包含 DecoderApp.exe、COPYING、构建清单、测试 XML 和性能 JSON。首轮实际结果以 Actions 为准；未完成的构建不视为通过。
 
-首轮 [运行 43207698442](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43207698442) 在 CMake 配置阶段因自动选择 NMake 而失败，未产出通过验证的 exe；上述显式生成器修复已补入，第二轮 [运行 43208297239](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43208297239) 又确认 windows-latest 已切到只含 VS2026 的镜像，未安装 VS2022，因此本构建任务进一步固定到 Windows 2022 / VS2022；启动专项继续使用 windows-latest。两次失败均未视为原生验证通过，修复后结果另列。
+首轮 [运行 43207698442](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43207698442) 在 CMake 配置阶段因自动选择 NMake 而失败，未产出通过验证的 exe；上述显式生成器修复已补入，第二轮 [运行 43208297239](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43208297239) 又确认 windows-latest 已切到只含 VS2026 的镜像，未安装 VS2022，因此本构建任务进一步固定到 Windows 2022 / VS2022；启动专项继续使用 windows-latest。第三轮 [运行 43208696043](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43208696043) 已成功编译并通过构建清单/实际通道校验，后续下载脚本因重定向 Windows 输出使用 cp1252 而打印中文失败。下载 CLI 现保留原编码并对不可表示的日志字符转义，CI 显式启用 Python UTF-8；新增 4 项下载测试通过，包含坏摘要仍拒绝。以上失败未视为完整原生验证通过，修复后结果另列。
 
 ## 本机运行
 
@@ -43,7 +43,7 @@ python scripts/benchmark_gui_frames.py vendor/vvc-samples/APSLMCS_D_Dolby_1/APSL
 
 像素与块/渲染可以重叠，GUI apply 内也可能提交后续 worker，因此不能把所有时段相加作为总等待。心跳覆盖打开及全部导航；报告保留源/后端摘要、Python/Qt/包来源、系统和 Git SHA，便于核对实际运行版本。
 
-报告先原子写入，再以 exit 2 表示失败；缺失预期请求、Paint、身份、未完成时段、后端子进程未退休或预算超限均失败。每步有 GUI 超时，外层另有进程 watchdog；强制超时时终止该诊断进程的原生子进程树。错误/超时报告不记为成功样本。
+报告先原子写入，再以 exit 2 表示失败；缺失预期请求、Paint、身份、未完成时段、后端子进程未退休或预算超限均失败。每步有 GUI 超时，外层另有进程 watchdog；强制超时时终止该诊断进程的原生子进程树。每轮子进程的 TMP/TEMP/TMPDIR 均归父进程所有，强制退出也由父进程回收诊断临时目录。错误/超时报告不记为成功样本。
 
 ## 本地验证证据
 

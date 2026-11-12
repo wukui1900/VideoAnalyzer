@@ -102,6 +102,7 @@ jobs:
     env:
       QT_QPA_PLATFORM: windows
       QT_QUICK_BACKEND: software
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -109,19 +110,27 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -e ".[dev,gui,blocks]" "cmake>=3.26,<4"
       - run: choco install ffmpeg --no-progress -y
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: vtm
         with:
           path: |
             vendor/vtm/DecoderApp.exe
             vendor/vtm/COPYING
             vendor/vtm/build-manifest.json
-          key: windows-vtm-23.14-${{ hashFiles('scripts/build_vtm.ps1', 'scripts/verify_vtm_build.py', 'packaging/patches/vtm-*.patch', '.github/workflows/gui-checks.yml') }}
+          key: windows2022-vs2022-vtm-23.14-x64-${{ hashFiles('scripts/build_vtm.ps1', 'scripts/verify_vtm_build.py', 'packaging/patches/vtm-*.patch') }}
       - name: Build pinned VTM with incremental analysis channels
         if: steps.vtm.outputs.cache-hit != 'true'
         run: ./scripts/build_vtm.ps1 -Jobs 3
       - name: Require matching build manifest and real native channels
         run: python scripts/verify_vtm_build.py
+      - uses: actions/cache/save@v4
+        if: steps.vtm.outputs.cache-hit != 'true'
+        with:
+          path: |
+            vendor/vtm/DecoderApp.exe
+            vendor/vtm/COPYING
+            vendor/vtm/build-manifest.json
+          key: ${{ steps.vtm.outputs.cache-primary-key }}
       - name: Fetch and verify official short and 1080p VVC samples
         run: python scripts/fetch_vvc_samples.py --only STILL_B_ERICSSON_1 --only APSLMCS_D_Dolby_1
       - name: Verify native parity, process reuse, backward misses and cancellation

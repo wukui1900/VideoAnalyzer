@@ -93,6 +93,11 @@ def fetch_sample(sample, dest, *, verify_only=False):
 
 
 def main(argv=None):
+    # Redirected Windows streams can use cp1252 even when the terminal is UTF-8.
+    # A successful verified download must not fail while printing its path.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, 'reconfigure', None)
+        if reconfigure is not None:reconfigure(errors='backslashreplace')
     catalog = json.loads(CATALOG.read_text())
     samples = {s['name']: s for s in catalog['samples']}
     parser = argparse.ArgumentParser(description=__doc__)
