@@ -106,6 +106,13 @@ class DecodeFlowPanel(QWidget):
         if statuses:
             self.status.setText(f'{statuses[stage].label}：{statuses[stage].reason}')
 
+    def set_status(self, text):
+        self.status.setText(text)
+
+    def set_cache_note(self, visible, text):
+        self.cache_note.setVisible(visible)
+        self.cache_note.setText(text)
+
     def show_frame(self, frame):
         if not frame.ok:
             self.status.setText(f'不可用：{frame.error_zh}')

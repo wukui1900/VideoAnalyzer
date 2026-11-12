@@ -69,13 +69,36 @@ def test_fresh_gui_entry_report_does_not_load_native_libraries_or_plots(tmp_path
     assert not row['pyav_loaded'] and not row['libde265_loaded']
     assert row['capability_probe_module']==('video_analyzer.adapters.probe_process' if probe else None)
     assert row['executable']==sys.executable and row['package_from_checkout']
-    assert row['module_paths']['video_analyzer.gui.views.decode_flow']
+    assert row['module_paths']['video_analyzer.gui.views.decode_flow'] is None
+    assert row['deferred_panels_at_sample_start']=={'_syntax_host':False,'_flow_host':False}
     spans=row['startup_timing']['spans']
     assert len([span for span in spans if span['label'].startswith('tabify:')])==11
-    assert {'application.construct','_build_docks','panel:SyntaxTreePanel','panel:DecodeFlowPanel'}<={span['label'] for span in spans}
+    assert {'application.construct','_build_docks'}<={span['label'] for span in spans}
+    assert not {'panel:SyntaxTreePanel','panel:DecodeFlowPanel'} & {span['label'] for span in spans}
     assert type(row['checkout_dirty']) is bool
     for span in spans:
         if span['state']=='completed':assert 0<=span['exclusive_ms']<=span['inclusive_ms']
     if probe:
         span=next(span for span in spans if span['label']=='probe.run')
         assert span['parent_id'] is None and span['thread_id']!=row['startup_timing']['gui_thread_id']
+
+
+@pytest.mark.parametrize('budget,exit_code',[(None,0),('0.001',2)])
+def test_benchmark_exercises_first_and_repeated_panel_open(tmp_path,budget,exit_code):
+    root=Path(__file__).resolve().parents[2]
+    output=tmp_path/'panels.json'
+    command=[sys.executable,str(root/'scripts/benchmark_gui_startup.py'),
+        '--runs','1','--seconds','1','--fresh-layout','--no-probe','--exercise-panels',
+        '--output',str(output)]
+    if budget:command.extend(['--max-panel-open-ms',budget])
+    completed=subprocess.run(command,capture_output=True,text=True,timeout=30,cwd=root)
+    assert completed.returncode==exit_code,completed.stderr
+    report=json.loads(output.read_text(encoding='utf-8'))
+    assert report['passed']==(exit_code==0)
+    row=report['runs'][0]
+    assert len(row['panel_exercises'])==4
+    assert all(r['first_paint_after_request_ms']>0 for r in row['panel_exercises'])
+    for label in ('panel:SyntaxTreePanel','panel:DecodeFlowPanel'):
+        spans=[s for s in row['startup_timing']['spans'] if s['label']==label]
+        assert len(spans)==1
+        assert spans[0]['thread_id']==row['startup_timing']['gui_thread_id']

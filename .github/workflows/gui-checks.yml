@@ -71,4 +71,28 @@ jobs:
             vendor/libde265/*.dll
             vendor/libde265/COPYING
             artifacts/checks/hevc-windows.xml
+  windows-startup-performance:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      # Exercise the Windows Widgets plugin. Hosted-runner timings are smoke
+      # budgets, not acceptance for a user's GPU, DPI or desktop session.
+      QT_QPA_PLATFORM: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e ".[gui]"
+      - name: Native Windows startup, first panel open and heartbeat
+        run: python scripts/benchmark_gui_startup.py --runs 3 --seconds 3 --fresh-layout --exercise-panels --max-show-ms 10000 --max-heartbeat-gap-ms 1500 --max-panel-open-ms 1500 --output artifacts/performance/windows-startup.json
+      - name: Isolate startup capability probe
+        if: success() || failure()
+        run: python scripts/benchmark_gui_startup.py --runs 3 --seconds 2 --fresh-layout --no-probe --exercise-panels --max-show-ms 10000 --max-heartbeat-gap-ms 1500 --max-panel-open-ms 1500 --output artifacts/performance/windows-no-probe.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-startup-performance
+          path: artifacts/performance/*.json
+          retention-days: 30
 # VTM/VVenC and real GPU/package acceptance remain separate gates.

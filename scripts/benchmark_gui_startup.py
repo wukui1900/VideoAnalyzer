@@ -49,6 +49,7 @@ def sample(args):
             super().__init__(QApplication.instance())
             self.window=window;self.events={};self.gaps=[];self.finished=False
             self.last=time.perf_counter();self.sample_start=self.last;self.cpu_start=time.process_time()
+            self.panel_exercises=[];self.panel_paints={};self.panels_at_start={}
             self.timer=QTimer(self);self.timer.setInterval(50);self.timer.setTimerType(Qt.TimerType.PreciseTimer)
             self.timer.timeout.connect(self.tick)
             self.deadline=QTimer(self);self.deadline.setSingleShot(True)
@@ -63,14 +64,38 @@ def sample(args):
                 and isinstance(watched,QWidget) and (watched is self.window or self.window.isAncestorOf(watched))):
                 self.events[kind.name]=self.events.get(kind.name,0)+1
                 if watched is self.window and kind==QEvent.Type.Paint:mark('first_window_paint')
+            if kind == QEvent.Type.Paint and watched in self.panel_paints:
+                record, requested = self.panel_paints.pop(watched)
+                record['first_paint_after_request_ms'] = (time.perf_counter()-requested)*1000
             return False
+
+        def exercise_panel(self, index=0):
+            targets = (('syntax', 'syntax_dock'), ('flow_panel', 'flow_dock'))
+            if self.finished or index >= len(targets)*2:
+                return
+            name, dock_name = targets[index//2]
+            dock = getattr(self.window, dock_name)
+            if index % 2:
+                dock.hide()
+            requested = time.perf_counter()
+            dock.show();dock.raise_()
+            widget = getattr(self.window, name)
+            record = dict(panel=name, attempt='repeat' if index % 2 else 'first',
+                open_ms=(time.perf_counter()-requested)*1000,
+                first_paint_after_request_ms=None)
+            self.panel_exercises.append(record)
+            self.panel_paints[widget] = (record, requested)
+            QTimer.singleShot(100, lambda: self.exercise_panel(index+1))
 
         def tick(self):
             now=time.perf_counter();self.gaps.append((now-self.last)*1000);self.last=now
 
         def start(self):
             self.sample_start=self.last=time.perf_counter();self.cpu_start=time.process_time()
+            self.panels_at_start = {name: getattr(self.window, name).created_widget is not None
+                for name in ('_syntax_host', '_flow_host') if hasattr(self.window, name)}
             self.timer.start();self.deadline.start(round(args.seconds*1000))
+            if args.exercise_panels:QTimer.singleShot(150, self.exercise_panel)
 
         def finish(self):
             if self.finished:return
@@ -83,6 +108,7 @@ def sample(args):
                 sample_wall_ms=(now-self.sample_start)*1000,sample_process_cpu_ms=(cpu-self.cpu_start)*1000,
                 heartbeat_samples=len(self.gaps),heartbeat_interval_ms=50,
                 max_heartbeat_gap_ms=max(gaps),p95_heartbeat_gap_ms=gaps[max(0,math.ceil(len(gaps)*.95)-1)],
+                panel_exercises=self.panel_exercises,deferred_panels_at_sample_start=self.panels_at_start,
                 events=self.events,qt_platform=QApplication.platformName(),qt_version=qVersion(),pyside_version=qt_binding,
                 python=platform.python_version(),system=platform.system(),release=platform.release(),machine=platform.machine(),
                 window_size=[self.window.width(),self.window.height()],device_pixel_ratio=self.window.devicePixelRatioF(),
@@ -151,6 +177,29 @@ def sample(args):
     return code
 
 
+def performance_checks(rows, args):
+    checks=[]
+    def check(name, actual, limit):
+        checks.append(dict(name=name, actual_ms=actual, limit_ms=limit,
+            passed=actual is not None and math.isfinite(actual) and (limit is None or actual<=limit)))
+    for i,row in enumerate(rows):
+        check(f'run:{i+1}:first_window_paint', row['milestones_ms'].get('first_window_paint'), None)
+        if args.max_show_ms is not None:
+            check(f'run:{i+1}:show',row['milestones_ms']['show_requested'],args.max_show_ms)
+        if args.max_heartbeat_gap_ms is not None:
+            check(f'run:{i+1}:heartbeat',row['max_heartbeat_gap_ms'],args.max_heartbeat_gap_ms)
+        if args.exercise_panels:
+            records=row['panel_exercises']
+            # Missing exercises/paints must not silently pass a performance gate.
+            for panel in ('syntax','flow_panel'):
+                for attempt in ('first','repeat'):
+                    record=next((r for r in records if r['panel']==panel and r['attempt']==attempt),{})
+                    name=f'run:{i+1}:{panel}:{attempt}'
+                    check(name+':open',record.get('open_ms'),args.max_panel_open_ms)
+                    check(name+':paint',record.get('first_paint_after_request_ms'),args.max_panel_open_ms)
+    return checks
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=Path('artifacts/gui-startup.json'))
@@ -159,9 +208,18 @@ def main(argv=None):
     parser.add_argument('--source')
     parser.add_argument('--fresh-layout',action='store_true')
     parser.add_argument('--no-probe',action='store_true')
+    parser.add_argument('--exercise-panels',action='store_true',help='打开语法与阶段面板各两次，同时采样首次绘制和心跳')
+    parser.add_argument('--max-show-ms',type=float,help='每轮 show 请求预算；超限保存报告并返回 2')
+    parser.add_argument('--max-heartbeat-gap-ms',type=float,help='每轮最大心跳间隔预算')
+    parser.add_argument('--max-panel-open-ms',type=float,help='每次面板同步打开及首次 Paint 预算，需 --exercise-panels')
     parser.add_argument('--child',action='store_true',help=argparse.SUPPRESS)
     args=parser.parse_args(argv)
     if not 1<=args.runs<=20 or not .2<=args.seconds<=60:parser.error('runs 必须为 1–20，seconds 必须为 0.2–60')
+    for name in ('max_show_ms', 'max_heartbeat_gap_ms', 'max_panel_open_ms'):
+        value=getattr(args,name)
+        if value is not None and (not math.isfinite(value) or value <= 0):parser.error('性能预算必须是有限正数')
+    if args.exercise_panels and args.seconds < 1:parser.error('--exercise-panels 需要 --seconds >= 1')
+    if args.max_panel_open_ms and not args.exercise_panels:parser.error('--max-panel-open-ms 需要 --exercise-panels')
     if args.output.suffix.lower()!='.json':parser.error('output 必须为 .json')
     if args.source and args.output.resolve()==Path(args.source).resolve():parser.error('报告不能覆盖输入')
     if args.child:return sample(args)
@@ -172,13 +230,16 @@ def main(argv=None):
             command=[sys.executable,str(Path(__file__).resolve()),'--child','--output',str(output),'--seconds',str(args.seconds)]
             if args.fresh_layout:command.append('--fresh-layout')
             if args.no_probe:command.append('--no-probe')
+            if args.exercise_panels:command.append('--exercise-panels')
             if args.source:command.extend(['--source',args.source])
             subprocess.run(command,check=True,timeout=args.seconds+90,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             rows.append(json.loads(output.read_text(encoding='utf-8')))
-    report=dict(schema_version='1.1',report_type='widgets_startup_benchmark',runs=rows,
-        fresh_layout=args.fresh_layout,probe_enabled=not args.no_probe,source_provided=bool(args.source),
+    report=dict(schema_version='1.2',report_type='widgets_startup_benchmark',runs=rows,
+        exercise_panels=args.exercise_panels,fresh_layout=args.fresh_layout,probe_enabled=not args.no_probe,source_provided=bool(args.source),
         median_show_ms=statistics.median(row['milestones_ms']['show_requested'] for row in rows),
         note='Fresh Python processes; OS disk/font/DLL caches are not cleared. Diagnostic counters add overhead. CPU is for the GUI process, not probe/tool children. Offscreen results do not validate Windows GPU/DPI.')
+    report['checks']=performance_checks(rows, args)
+    report['passed']=all(check['passed'] for check in report['checks'])
     args.output.parent.mkdir(parents=True,exist_ok=True)
     descriptor,temporary=tempfile.mkstemp(dir=args.output.parent,prefix='.va-gui-startup-')
     try:
@@ -186,7 +247,10 @@ def main(argv=None):
         os.replace(temporary,args.output)
     finally:Path(temporary).unlink(missing_ok=True)
     print(f'{args.output}: median show {report["median_show_ms"]:.1f} ms, {len(rows)} run(s)')
-    return 0
+    for check in report['checks']:
+        if not check['passed']:
+            print(f'FAIL {check["name"]}: {check["actual_ms"]} ms; limit {check["limit_ms"]} ms')
+    return 0 if report['passed'] else 2
 
 
 if __name__=='__main__':raise SystemExit(main())

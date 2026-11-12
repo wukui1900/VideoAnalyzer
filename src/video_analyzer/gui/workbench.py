@@ -261,14 +261,13 @@ class WorkbenchMixin:
             action.setEnabled(ready)
         statuses = {self.stage_control.itemData(i): self._stage_status(self.stage_control.itemData(i))
                     for i in range(self.stage_control.count())}
-        self.flow_panel.set_context(getattr(getattr(self.session, 'track', None), 'codec', '') if ready else '', self.state.stage, statuses)
+        self._flow_update('context', 'set_context', getattr(getattr(self.session, 'track', None), 'codec', '') if ready else '', self.state.stage, statuses)
         current = statuses[self.state.stage]
         self.act_stage_comparison.setEnabled(ready and statuses['reconstruction'].can_request)
         self.act_syntax_search.setEnabled(ready)
         self.act_stage_comparison.setToolTip(statuses['reconstruction'].reason)
         cache_status = getattr(self.session, 'stage_cache_status_zh', None)
-        self.flow_panel.cache_note.setVisible(self.state.stage != 'final')
-        self.flow_panel.cache_note.setText(cache_status(self.state.current_frame)
+        self._flow_update('cache', 'set_cache_note', self.state.stage != 'final', cache_status(self.state.current_frame)
             if callable(cache_status) and current.state.value == 'verified'
             else '首次采集需读取目标帧之前的参考画面，可取消；已分析帧可复用缓存。')
         analysis_status = self._analysis_status()

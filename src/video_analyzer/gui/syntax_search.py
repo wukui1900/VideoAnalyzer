@@ -10,9 +10,6 @@ from video_analyzer.models.cache import LruCache
 class SyntaxSearchMixin:
     def _build_syntax_search(self, menu):
         self._syntax_search_cache=LruCache(max_items=8)
-        self.syntax.search_invalidated.connect(lambda:self._invalidate('syntax_search'))
-        self.syntax.search_requested.connect(self._search_current_syntax)
-        self.syntax.full_analysis_requested.connect(self._prepare_feature_index)
         self.act_syntax_search=QAction('查找当前帧语法…',self)
         self.act_syntax_search.setShortcut(QKeySequence('Ctrl+F'))
         self.act_syntax_search.triggered.connect(self._focus_syntax_search)
@@ -49,7 +46,7 @@ class SyntaxSearchMixin:
             self.resizeDocks([self.hex_dock],[max(160,min(220,self.height()//4))],Qt.Orientation.Vertical)
 
     def _syntax_playback_changed(self):
-        if hasattr(self,'_syntax_search_cache'):
+        if hasattr(self,'_syntax_search_cache') and self._syntax_host.created_widget is not None:
             self.syntax.search_suspended=self.playback.state.playing
             if self.syntax.search.text().strip():
                 self.syntax._schedule_search()

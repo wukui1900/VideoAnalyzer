@@ -47,7 +47,7 @@ class CapabilitiesMixin:
 
     def _cancel_stage_frame(self):
         self._record_stage_status(FeatureStatus(S.CANCELLED, '当前帧采集已取消；可切换阶段重新请求', retry_allowed=True))
-        self.flow_panel.status.setText('采集已取消，可切换阶段重试')
+        self._flow_update('status', 'set_status', '采集已取消，可切换阶段重试')
         self.picture.clear()
         self.playback.pause()
 

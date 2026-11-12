@@ -42,9 +42,9 @@ from video_analyzer.gui.views.issues_panel import IssuesPanel
 from video_analyzer.gui.views.overlay_layer import render_overlays
 from video_analyzer.gui.views.picture_view import PictureView, yuv420_to_rgb, numpy_to_qimage
 from video_analyzer.gui.views.stats_view import StatsView
-from video_analyzer.gui.views.syntax_tree import SyntaxTreePanel
 from video_analyzer.gui.views.thumbnail_bar import ThumbnailBar
 from video_analyzer.gui.views.tools_panel import ToolsPanel
+from video_analyzer.gui.deferred_panel import DeferredPanel
 from video_analyzer.gui.workers import IterWorker, TaskRunner, Worker, CleanupWorker
 from video_analyzer.gui.workbench import WorkbenchMixin
 from video_analyzer.gui.workspace import WorkspaceMixin
@@ -59,7 +59,6 @@ from video_analyzer.gui.syntax_search import SyntaxSearchMixin
 from video_analyzer.gui.block_requests import BlockRequestsMixin
 from video_analyzer.models.features import FeatureState, FeatureStatus
 from video_analyzer.gui.views.frame_table import FrameTablePanel
-from video_analyzer.gui.views.decode_flow import DecodeFlowPanel
 from video_analyzer.gui.views.analysis_legend import AnalysisLegendPanel
 from video_analyzer.gui.views.hex_view import HexPanel
 from video_analyzer.gui.views.sample_view import SamplePanel
@@ -218,12 +217,11 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             labels.PANEL["thumbnails"], thumb_scroll, Qt.DockWidgetArea.BottomDockWidgetArea
         )
 
-        self.syntax = self._startup_construct('SyntaxTreePanel',SyntaxTreePanel,self)
-        self.syntax.node_selected.connect(self._on_syntax_selected)
-        self.syntax.nal_table.nal_selected.connect(self._on_nal_selected)
-        self.syntax.nal_table.export_requested.connect(self._export_selected_nals)
+        # Stable dock shells participate in restoreState before the heavy views exist.
+        self._syntax_host = DeferredPanel(self._create_syntax_panel, self,
+            message='打开码流后显示当前帧语法；也可使用 Ctrl+F 打开查找。')
         self.syntax_dock = self._add_dock(
-            labels.PANEL["syntax"], self.syntax, Qt.DockWidgetArea.RightDockWidgetArea
+            labels.PANEL["syntax"], self._syntax_host, Qt.DockWidgetArea.RightDockWidgetArea
         )
 
         self.tools = self._startup_construct('ToolsPanel',ToolsPanel,self)
@@ -265,13 +263,8 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.reference_panel.full_analysis_requested.connect(self.start_full_reference_analysis)
         self.reference_dock = self._add_dock('参考 YUV 比较', self.reference_panel, Qt.DockWidgetArea.BottomDockWidgetArea)
 
-        self.flow_panel = self._startup_construct('DecodeFlowPanel',DecodeFlowPanel,self)
-        self.flow_panel.stage_requested.connect(self._select_stage)
-        self.flow_panel.full_mapping_requested.connect(self._prepare_feature_index)
-        self.flow_panel.probe_requested.connect(self._retry_stage_probe)
-        self.flow_panel.cancel_requested.connect(self._cancel_feature_capture)
-        self.flow_panel.comparison_requested.connect(self._open_stage_comparison)
-        self.flow_dock = self._add_dock('阶段导航', self.flow_panel, Qt.DockWidgetArea.RightDockWidgetArea)
+        self._flow_host = DeferredPanel(self._create_flow_panel, self, build_on_show=True)
+        self.flow_dock = self._add_dock('阶段导航', self._flow_host, Qt.DockWidgetArea.RightDockWidgetArea)
         self.flow_dock.setObjectName('dock_解码流程')  # Preserve existing saved dock layouts.
         self._startup_construct('RegionPanel',self._build_region_panel)
         self._startup_construct('BlockStatisticsPanel',self._build_block_statistics)
@@ -286,6 +279,40 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             (self.issues_dock,self.frames_dock),(self.frames_dock,self.hex_dock),(self.hex_dock,self.reference_dock)):
             with self._startup_span('tabify:'+first.objectName()+'->'+second.objectName()):self.tabifyDockWidget(first,second)
         self.thumb_dock.raise_()
+
+    @property
+    def syntax(self):
+        return self._syntax_host.ensure_created()
+
+    @property
+    def flow_panel(self):
+        return self._flow_host.ensure_created()
+
+    def _create_syntax_panel(self):
+        with self._startup_span('panel:SyntaxTreePanel'):
+            from video_analyzer.gui.views.syntax_tree import SyntaxTreePanel
+            panel = SyntaxTreePanel(self)
+            panel.node_selected.connect(self._on_syntax_selected)
+            panel.nal_table.nal_selected.connect(self._on_nal_selected)
+            panel.nal_table.export_requested.connect(self._export_selected_nals)
+            panel.search_invalidated.connect(lambda: self._invalidate('syntax_search'))
+            panel.search_requested.connect(self._search_current_syntax)
+            panel.full_analysis_requested.connect(self._prepare_feature_index)
+            return panel
+
+    def _create_flow_panel(self):
+        with self._startup_span('panel:DecodeFlowPanel'):
+            from video_analyzer.gui.views.decode_flow import DecodeFlowPanel
+            panel = DecodeFlowPanel(self)
+            panel.stage_requested.connect(self._select_stage)
+            panel.full_mapping_requested.connect(self._prepare_feature_index)
+            panel.probe_requested.connect(self._retry_stage_probe)
+            panel.cancel_requested.connect(self._cancel_feature_capture)
+            panel.comparison_requested.connect(self._open_stage_comparison)
+            return panel
+
+    def _flow_update(self, key, method, *args):
+        self._flow_host.call_latest(key, method, *args)
 
     def _add_dock(self, title: str, widget: QWidget, area) -> QDockWidget:
         with self._startup_span('dock:'+title):
@@ -776,7 +803,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.syntax.set_frame_scope(self.session.index.entry(decode_order),id(self.session.index),
             light=self.session.index.is_light,file_name=self.session.source.path.name)
         self._sync_workbench()
-        self.flow_panel.status.setText(f'正在获取解码帧 {decode_order} 的所选阶段…')
+        self._flow_update('status', 'set_status', f'正在获取解码帧 {decode_order} 的所选阶段…')
         self._follow_strip_frame()
         self.stats.set_current(decode_order)
         self._update_frame_label(decode_order)
@@ -800,7 +827,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         if stage != 'final':
             status = self._stage_status(stage)
             if status.state is FeatureState.PROBING:
-                self.flow_panel.status.setText(status.reason)
+                self._flow_update('status', 'set_status', status.reason)
                 return
             if not status.can_request:
                 from video_analyzer.models.frame import DecodedFrame
@@ -863,7 +890,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             evidence = '已核对当前帧：阶段身份、平面完整性、ALF 与最终像素一致'
         self._record_stage_status(FeatureStatus((FeatureState.DECODED if self.state.stage == "final" else FeatureState.VERIFIED) if frame.ok else FeatureState.UNAVAILABLE,
             evidence if frame.ok else frame.error_zh, retry_allowed=not frame.ok))
-        self.flow_panel.show_frame(frame)
+        self._flow_update('status', 'show_frame', frame)
         if not frame.ok:
             self._invalidate('overlay');self._invalidate('blocks')
             self._set_busy(False)
@@ -1413,7 +1440,11 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         )
 
     def closeEvent(self, event) -> None:
-        self.syntax._search_timer.stop()
+        # Closing an unused window must not materialize either deferred view.
+        if self._syntax_host.created_widget is not None:
+            self._syntax_host.created_widget._search_timer.stop()
+        self._syntax_host.shutdown()
+        self._flow_host.shutdown()
         if self._comparison_dialog is not None:
             self._comparison_dialog.close()
         self._stop_previews()
