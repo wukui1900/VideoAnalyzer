@@ -39,4 +39,4 @@ CLI `probe --json` 增加轨道时间基，`frames --json` 增加时间状态/�
 
 广泛回归 **1107 通过、22 跳过**；随后补充旧时间基迁移边界并运行最终定向回归，**56 通过**，与前述结果重叠、不累计。另以 6 个官方 VVC 样本、113 帧核对解码 YUV 哈希、CBS 字段及抽样块数据，全部检查通过；IBC/Palette 块统计保留既有不支持状态。这些测试在 Linux/offscreen 完成，未替代 Windows 实机验收。[原始证据记录](benchmarks/timestamp-evidence-2026-11-12.json)包含生成样本哈希、两个后端的原始记录、帧时间发布结果和基线信息。源文件和会话临时快照已回收，证据中的路径只用于记录来源。
 
-**T1b 仍待完成**：建立可验证的 packet→ES/AU→picture 关联，覆盖拆包/合包、多 slice、B 重排、VFR、场/层等情况后，才发布对应帧的 PTS/DTS。本批不以时间戳替代 POC，也没有修复 D1 的 VVC POC 回绕/域问题、实现按 PTS 驱动的 VFR 播放或关闭 Windows 实机验收。
+T1b.2a 后续已实现受限的完整 H.264 普通渐进编码图像关联，见 [逐图像核验](frame-timestamp-association.md)。**T1b 其余范围仍待完成**：建立可验证的 packet→ES/AU→picture 关联，覆盖拆包/合包、多 slice、B 重排、VFR、场/层等情况后，才发布对应帧的 PTS/DTS。本批不以时间戳替代 POC，也没有修复 D1 的 VVC POC 回绕/域问题、实现按 PTS 驱动的 VFR 播放或关闭 Windows 实机验收。

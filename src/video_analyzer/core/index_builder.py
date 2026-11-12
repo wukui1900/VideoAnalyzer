@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from functools import cached_property
 import mmap
+import os
 from typing import Any, Iterator
 
 from video_analyzer.adapters.ffmpeg.runner import CancelToken, Cancelled
@@ -135,11 +136,31 @@ def build_index_iter(
     # Keep it alive until parsing/index construction completes, including early
     # generator cancellation. Empty files cannot be memory-mapped.
     with es.data_path.open("rb") as source:
+        def signature(stat):
+            return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+        initial_signature = signature(os.fstat(source.fileno()))
+
+        def snapshot_unchanged():
+            try:
+                return (signature(os.fstat(source.fileno())) == initial_signature and
+                        signature(es.data_path.stat()) == initial_signature)
+            except OSError:
+                return False
+
+        def publish(items):
+            for item in items:
+                if isinstance(item, StreamIndex) and not snapshot_unchanged():
+                    item.entries = tuple(e.model_copy(update=dict(pts=None, dts=None,
+                        timestamp_status='unverified' if es.timestamps.availability.ok else 'unavailable',
+                        timestamp_reason_zh='索引期间 ES 文件发生变化；拒绝发布帧时间',
+                        timestamp_association=None)) for e in item.entries)
+                yield item
         if source.seek(0, 2) == 0:
-            yield from _build_index_data(es, b"", cancel=cancel, light=light)
+            yield from publish(_build_index_data(es, b"", cancel=cancel, light=light))
         else:
             with mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data:
-                yield from _build_index_data(es, data, cancel=cancel, light=light)
+                yield from publish(_build_index_data(es, data, cancel=cancel, light=light))
 
 
 def _build_index_data(es, data, *, cancel, light):
@@ -162,8 +183,13 @@ def _build_index_data(es, data, *, cancel, light):
         data, slice_headers=not light, raw_nals=raw_nals, cancel=cancel
     )
 
+    from video_analyzer.core.timestamp_association import resolve_frame_times
+    if es.codec == 'h264' and not light and es.extraction_lineage.status == 'recorded':
+        yield IndexProgress(done=0, total=1, stage_zh='核对帧时间关联')
+    timing = resolve_frame_times(es, data, parse_result, light=light, cancel=cancel)
+
     if light:
-        yield from _build_light(es, parse_result, backend, cancel=cancel)
+        yield from _build_light(es, parse_result, backend, cancel=cancel, timing=timing)
         return
 
     slices_by_au = parse_result.slices_by_au()
@@ -233,11 +259,7 @@ def _build_index_data(es, data, *, cancel, light):
                 nal_indices=tuple(s.nal_index for s in au_slices),
                 slice_count=len(au_slices),
                 slice_qp=slice_qp,
-                # A packet can contain several AUs or only part of one picture.
-                # Matching counts do not establish packet/AU/picture identity.
-                pts=None, dts=None,
-                timestamp_status='unverified' if es.timestamps.availability.ok else 'unavailable',
-                timestamp_reason_zh=es.timestamps.frame_reason_zh,
+                **timing.for_au(au).fields(),
                 sps_ref=first.sps_key,
                 pps_ref=first.pps_key,
             )
@@ -266,6 +288,7 @@ def _build_light(
     backend: Any,
     *,
     cancel: CancelToken | None,
+    timing,
 ) -> Iterator[IndexProgress | StreamIndex]:
     """轻量索引：只用 slice 前三个 ue(v) 的信息建帧索引（章程 VI.1）。
 
@@ -306,9 +329,7 @@ def _build_light(
                 nal_indices=tuple(s.nal_index for s in au_slices),
                 slice_count=len(au_slices),
                 slice_qp=None,
-                pts=None, dts=None,
-                timestamp_status='unverified' if es.timestamps.availability.ok else 'unavailable',
-                timestamp_reason_zh=es.timestamps.frame_reason_zh,
+                **timing.for_au(au).fields(),
                 sps_ref=None,
                 pps_ref=None,
             )

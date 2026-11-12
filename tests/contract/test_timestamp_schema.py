@@ -17,7 +17,7 @@ def test_new_timing_fields_and_unverified_null_invariant(fixture_path, contract_
     registry=Registry().with_resources([(name,Resource.from_contents(schema)) for name,schema in schemas.items()])
     validator=Draft202012Validator(schemas[names[0]],registry=registry)
     assert not list(validator.iter_errors(report))
-    assert report['schema_version'] == '1.3'
+    assert report['schema_version'] == '1.4'
     lineage=report['elementary_stream']['extraction_lineage']
     assert lineage['status'] == 'recorded'
     no_lineage=copy.deepcopy(report);no_lineage['elementary_stream'].pop('extraction_lineage')
@@ -32,14 +32,22 @@ def test_new_timing_fields_and_unverified_null_invariant(fixture_path, contract_
     assert list(validator.iter_errors(bad_lineage))
     missing=copy.deepcopy(report);missing['elementary_stream']['timestamps'].pop('records')
     assert list(validator.iter_errors(missing))
-    wrong=copy.deepcopy(report);wrong['frame_index'][0]['pts']=0
+    wrong=copy.deepcopy(report);wrong['frame_index'][0].update(pts=0,timestamp_status='unverified')
     assert list(validator.iter_errors(wrong))
+    no_proof=copy.deepcopy(report);no_proof['frame_index'][0]['timestamp_association']=None
+    assert list(validator.iter_errors(no_proof))
+    no_values=copy.deepcopy(report)
+    no_values['frame_index'][0].pop('pts');no_values['frame_index'][0].pop('dts')
+    assert list(validator.iter_errors(no_values))
+    old_proof=copy.deepcopy(report);old_proof['schema_version']='1.3'
+    for row in old_proof['frame_index']:row.pop('timestamp_association')
+    assert not list(validator.iter_errors(old_proof))
     # Historical reports remain readable as their declared versions; validation
     # does not upgrade their old timestamp claims to verified facts.
     for version in ('1.0','1.1'):
         old=copy.deepcopy(report);old['schema_version']=version
         old['elementary_stream']['timestamps']={'availability':'available','time_base':'1/25'}
         for row in old['frame_index']:
-            row.pop('timestamp_status');row.pop('timestamp_reason_zh');row.pop('legacy_timestamp_claim')
+            row.pop('timestamp_status');row.pop('timestamp_reason_zh');row.pop('legacy_timestamp_claim');row.pop('timestamp_association')
         old['frame_index'][0]['pts']=0
         assert not list(validator.iter_errors(old))

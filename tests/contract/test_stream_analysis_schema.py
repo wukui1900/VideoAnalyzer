@@ -103,8 +103,9 @@ def test_container_stream_has_timestamps(fixture_path, tmp_path):
     report = build_report(session)
     assert report["elementary_stream"]["timestamps"]["availability"] == "available"
     assert report['elementary_stream']['timestamps']['records'][0]['pts'] is not None
-    assert report['frame_index'][0]['pts'] is None
-    assert report['frame_index'][0]['timestamp_status'] == 'unverified'
+    assert report['frame_index'][0]['pts'] == report['elementary_stream']['timestamps']['records'][0]['pts']
+    assert report['frame_index'][0]['timestamp_status'] == 'verified'
+    assert report['frame_index'][0]['timestamp_association'] is not None
 
 
 def test_parameter_set_versions_exported(fixture_path, tmp_path):

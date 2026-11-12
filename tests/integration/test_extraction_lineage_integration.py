@@ -34,8 +34,16 @@ def test_real_same_pass_records_cover_exact_es_but_do_not_publish_frame_time(fix
         for light in (False, True):
             index = build_index(es, light=light)
             assert index.frame_count > 0
-            assert all(e.pts is None and e.dts is None and e.timestamp_status == 'unverified'
-                       for e in index.entries)
+            if es.codec == 'h264' and not light:
+                for e in index.entries:
+                    proof = e.timestamp_association
+                    assert proof is not None and e.timestamp_status == 'verified'
+                    row = es.timestamps.records[proof.packet_ordinal]
+                    assert (e.pts, e.dts) == (row.pts, row.dts)
+                    assert proof.nal_indices == e.nal_indices
+            else:
+                assert all(e.pts is None and e.dts is None and e.timestamp_status == 'unverified'
+                           for e in index.entries)
 
 
 def test_multislice_bsf_inserts_parameter_sets_inside_packet_output(fixture_path, tmp_path):
@@ -58,7 +66,7 @@ def test_multislice_bsf_inserts_parameter_sets_inside_packet_output(fixture_path
         # Output ranges include BSF-injected parameter sets, so their lengths
         # must not be confused with original container packet byte lengths.
         assert first.size_bytes != session.es.timestamps.records[first.packet_ordinal].size_bytes
-        assert all(e.timestamp_status == 'unverified' for e in session.index.entries)
+        assert all(e.timestamp_association is not None for e in session.index.entries)
 
 
 def test_forced_cli_extraction_does_not_reuse_pyav_byte_ranges(fixture_path, monkeypatch):

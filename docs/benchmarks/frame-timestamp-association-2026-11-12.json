@@ -1,0 +1,1370 @@
+{
+  "schema_version": 1,
+  "report_type": "guarded-frame-timestamp-association",
+  "date": "2026-11-12",
+  "base_commit": "04d960e2a28100192460be6f80dbc1c59ec13a1f",
+  "working_tree_dirty": true,
+  "verification_contract": "h264-full-progressive-v1",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "cases": [
+    {
+      "source": "tests/fixtures/basic.mp4",
+      "source_sha256": "957d03d94ed451c378caffba786330091f78573c9c0c842bc66b2ae493f81d05",
+      "codec": "h264",
+      "absolute_stream_index": 0,
+      "frame_count": 60,
+      "verified": 60,
+      "unavailable": 0,
+      "unverified": 0,
+      "time_base": "1/12800",
+      "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+      "light_verified": 0,
+      "report_version": "1.4",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": true,
+          "byte_offset": 711,
+          "size_bytes": 9791,
+          "slice_count": 1,
+          "slice_qp": 26.0,
+          "pts": 0,
+          "dts": 0,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/12800",
+            "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+            "es_size_bytes": 289591,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 9791,
+            "au_index": 0,
+            "nal_indices": [
+              3
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 4,
+          "poc": 8,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 9791,
+          "size_bytes": 6085,
+          "slice_count": 1,
+          "slice_qp": 27.0,
+          "pts": 512,
+          "dts": 512,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/12800",
+            "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+            "es_size_bytes": 289591,
+            "packet_es_offset": 9791,
+            "packet_es_size_bytes": 6085,
+            "au_index": 1,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 2,
+          "display_order": 2,
+          "poc": 4,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 15876,
+          "size_bytes": 4210,
+          "slice_count": 1,
+          "slice_qp": 32.0,
+          "pts": 1024,
+          "dts": 1024,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 2,
+            "time_base": "1/12800",
+            "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+            "es_size_bytes": 289591,
+            "packet_es_offset": 15876,
+            "packet_es_size_bytes": 4210,
+            "au_index": 2,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 3,
+          "display_order": 1,
+          "poc": 2,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 20086,
+          "size_bytes": 3472,
+          "slice_count": 1,
+          "slice_qp": 34.0,
+          "pts": 1536,
+          "dts": 1536,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 3,
+            "time_base": "1/12800",
+            "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+            "es_size_bytes": 289591,
+            "packet_es_offset": 20086,
+            "packet_es_size_bytes": 3472,
+            "au_index": 3,
+            "nal_indices": [
+              6
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "tests/fixtures/basic.mkv",
+      "source_sha256": "75d21a7243aa125191ba0d5283371f743deea69293fc6579a539cecef9ba9cef",
+      "codec": "h264",
+      "absolute_stream_index": 0,
+      "frame_count": 60,
+      "verified": 60,
+      "unavailable": 0,
+      "unverified": 0,
+      "time_base": "1/1000",
+      "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+      "light_verified": 0,
+      "report_version": "1.4",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": true,
+          "byte_offset": 711,
+          "size_bytes": 9791,
+          "slice_count": 1,
+          "slice_qp": 26.0,
+          "pts": 0,
+          "dts": null,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/1000",
+            "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+            "es_size_bytes": 289591,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 9791,
+            "au_index": 0,
+            "nal_indices": [
+              3
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 4,
+          "poc": 8,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 9791,
+          "size_bytes": 6085,
+          "slice_count": 1,
+          "slice_qp": 27.0,
+          "pts": 40,
+          "dts": null,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/1000",
+            "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+            "es_size_bytes": 289591,
+            "packet_es_offset": 9791,
+            "packet_es_size_bytes": 6085,
+            "au_index": 1,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 2,
+          "display_order": 2,
+          "poc": 4,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 15876,
+          "size_bytes": 4210,
+          "slice_count": 1,
+          "slice_qp": 32.0,
+          "pts": 80,
+          "dts": 0,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 2,
+            "time_base": "1/1000",
+            "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+            "es_size_bytes": 289591,
+            "packet_es_offset": 15876,
+            "packet_es_size_bytes": 4210,
+            "au_index": 2,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 3,
+          "display_order": 1,
+          "poc": 2,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 20086,
+          "size_bytes": 3472,
+          "slice_count": 1,
+          "slice_qp": 34.0,
+          "pts": 120,
+          "dts": 40,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 3,
+            "time_base": "1/1000",
+            "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+            "es_size_bytes": 289591,
+            "packet_es_offset": 20086,
+            "packet_es_size_bytes": 3472,
+            "au_index": 3,
+            "nal_indices": [
+              6
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "tests/fixtures/basic.ts",
+      "source_sha256": "d162f44c70f74b1bdf8ea47a00af6470463b39e00a9accd86a4ab99c0bf79aa9",
+      "codec": "h264",
+      "absolute_stream_index": 0,
+      "frame_count": 60,
+      "verified": 60,
+      "unavailable": 0,
+      "unverified": 0,
+      "time_base": "1/90000",
+      "es_sha256": "0f9a4d38a980e57891999e7a07c81e5ade6a15ec8b67be6fb4cffbfba8553ada",
+      "light_verified": 0,
+      "report_version": "1.4",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": true,
+          "byte_offset": 717,
+          "size_bytes": 9797,
+          "slice_count": 1,
+          "slice_qp": 26.0,
+          "pts": 126000,
+          "dts": 126000,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "0f9a4d38a980e57891999e7a07c81e5ade6a15ec8b67be6fb4cffbfba8553ada",
+            "es_size_bytes": 289951,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 9797,
+            "au_index": 0,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 4,
+          "poc": 8,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 9803,
+          "size_bytes": 6091,
+          "slice_count": 1,
+          "slice_qp": 27.0,
+          "pts": 129600,
+          "dts": 129600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "0f9a4d38a980e57891999e7a07c81e5ade6a15ec8b67be6fb4cffbfba8553ada",
+            "es_size_bytes": 289951,
+            "packet_es_offset": 9797,
+            "packet_es_size_bytes": 6091,
+            "au_index": 1,
+            "nal_indices": [
+              6
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 2,
+          "display_order": 2,
+          "poc": 4,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 15894,
+          "size_bytes": 4216,
+          "slice_count": 1,
+          "slice_qp": 32.0,
+          "pts": 133200,
+          "dts": 133200,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 2,
+            "time_base": "1/90000",
+            "es_sha256": "0f9a4d38a980e57891999e7a07c81e5ade6a15ec8b67be6fb4cffbfba8553ada",
+            "es_size_bytes": 289951,
+            "packet_es_offset": 15888,
+            "packet_es_size_bytes": 4216,
+            "au_index": 2,
+            "nal_indices": [
+              8
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 3,
+          "display_order": 1,
+          "poc": 2,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 20110,
+          "size_bytes": 3478,
+          "slice_count": 1,
+          "slice_qp": 34.0,
+          "pts": 136800,
+          "dts": 136800,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 3,
+            "time_base": "1/90000",
+            "es_sha256": "0f9a4d38a980e57891999e7a07c81e5ade6a15ec8b67be6fb4cffbfba8553ada",
+            "es_size_bytes": 289951,
+            "packet_es_offset": 20104,
+            "packet_es_size_bytes": 3478,
+            "au_index": 3,
+            "nal_indices": [
+              10
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "tests/fixtures/hevc_basic.mp4",
+      "source_sha256": "98c00b1fc111f331400d766fffcaf0782b9ab132ccb0b60cc550193a535f8a1e",
+      "codec": "hevc",
+      "absolute_stream_index": 0,
+      "frame_count": 30,
+      "verified": 0,
+      "unavailable": 0,
+      "unverified": 30,
+      "time_base": "1/12800",
+      "es_sha256": "096cc3ad7bb251f661182e1b9b66b06e1d11dfcabea9eb942060048ac455c9d0",
+      "light_verified": 0
+    },
+    {
+      "source": "tests/fixtures/av1_basic.mp4",
+      "source_sha256": "16ec78fac292dbe6649175ee3c0f8ba3937455f80edac8a759fddcd764c6ac63",
+      "codec": "av1",
+      "absolute_stream_index": 0,
+      "frame_count": 44,
+      "verified": 0,
+      "unavailable": 0,
+      "unverified": 44,
+      "time_base": "1/12800",
+      "es_sha256": "8429bdf8beffdf834575b53e731ece45bd5f421622c24ec409ebb6de24eaf1d2",
+      "light_verified": 0
+    },
+    {
+      "source": "/tmp/va-frame-time-proof-4lz190j0/audio-first.mp4",
+      "source_sha256": "ac48494576e36c4edf200b454bef533f451801d338119c6c49bb0cb294710897",
+      "codec": "h264",
+      "absolute_stream_index": 1,
+      "frame_count": 10,
+      "verified": 10,
+      "unavailable": 0,
+      "unverified": 0,
+      "time_base": "1/90000",
+      "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+      "light_verified": 0,
+      "report_version": "1.4",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": true,
+          "byte_offset": 726,
+          "size_bytes": 1640,
+          "slice_count": 1,
+          "slice_qp": 27.0,
+          "pts": 0,
+          "dts": -7200,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 1,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+            "es_size_bytes": 1873,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 1640,
+            "au_index": 0,
+            "nal_indices": [
+              3
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 6,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 1640,
+          "size_bytes": 69,
+          "slice_count": 1,
+          "slice_qp": 28.0,
+          "pts": 10800,
+          "dts": -3600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 1,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+            "es_size_bytes": 1873,
+            "packet_es_offset": 1640,
+            "packet_es_size_bytes": 69,
+            "au_index": 1,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 2,
+          "display_order": 1,
+          "poc": 2,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 1709,
+          "size_bytes": 26,
+          "slice_count": 1,
+          "slice_qp": 32.0,
+          "pts": 3600,
+          "dts": 0,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 1,
+            "packet_ordinal": 2,
+            "time_base": "1/90000",
+            "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+            "es_size_bytes": 1873,
+            "packet_es_offset": 1709,
+            "packet_es_size_bytes": 26,
+            "au_index": 2,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 3,
+          "display_order": 2,
+          "poc": 4,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 1735,
+          "size_bytes": 30,
+          "slice_count": 1,
+          "slice_qp": 34.0,
+          "pts": 7200,
+          "dts": 3600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 1,
+            "packet_ordinal": 3,
+            "time_base": "1/90000",
+            "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+            "es_size_bytes": 1873,
+            "packet_es_offset": 1735,
+            "packet_es_size_bytes": 30,
+            "au_index": 3,
+            "nal_indices": [
+              6
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ],
+      "decoded_frame_reference_pts_matches": true,
+      "decoded_frames_checked": 10,
+      "coded_picture_packets_without_decoded_frame": [],
+      "discard_packet_positions": []
+    },
+    {
+      "source": "/tmp/va-frame-time-proof-4lz190j0/audio-first.mp4",
+      "source_sha256": "ac48494576e36c4edf200b454bef533f451801d338119c6c49bb0cb294710897",
+      "codec": "h264",
+      "absolute_stream_index": 2,
+      "frame_count": 10,
+      "verified": 10,
+      "unavailable": 0,
+      "unverified": 0,
+      "time_base": "1/90000",
+      "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+      "light_verified": 0,
+      "report_version": "1.4",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": true,
+          "byte_offset": 726,
+          "size_bytes": 1640,
+          "slice_count": 1,
+          "slice_qp": 27.0,
+          "pts": 0,
+          "dts": -7200,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 2,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+            "es_size_bytes": 1873,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 1640,
+            "au_index": 0,
+            "nal_indices": [
+              3
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 6,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 1640,
+          "size_bytes": 69,
+          "slice_count": 1,
+          "slice_qp": 28.0,
+          "pts": 10800,
+          "dts": -3600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 2,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+            "es_size_bytes": 1873,
+            "packet_es_offset": 1640,
+            "packet_es_size_bytes": 69,
+            "au_index": 1,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 2,
+          "display_order": 1,
+          "poc": 2,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 1709,
+          "size_bytes": 26,
+          "slice_count": 1,
+          "slice_qp": 32.0,
+          "pts": 3600,
+          "dts": 0,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 2,
+            "packet_ordinal": 2,
+            "time_base": "1/90000",
+            "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+            "es_size_bytes": 1873,
+            "packet_es_offset": 1709,
+            "packet_es_size_bytes": 26,
+            "au_index": 2,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 3,
+          "display_order": 2,
+          "poc": 4,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 1735,
+          "size_bytes": 30,
+          "slice_count": 1,
+          "slice_qp": 34.0,
+          "pts": 7200,
+          "dts": 3600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 2,
+            "packet_ordinal": 3,
+            "time_base": "1/90000",
+            "es_sha256": "5c8b403d755f68c2b881839b111d55c7d850b25ae5c5f441f6e76d5dc919db77",
+            "es_size_bytes": 1873,
+            "packet_es_offset": 1735,
+            "packet_es_size_bytes": 30,
+            "au_index": 3,
+            "nal_indices": [
+              6
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ],
+      "decoded_frame_reference_pts_matches": true,
+      "decoded_frames_checked": 10,
+      "coded_picture_packets_without_decoded_frame": [],
+      "discard_packet_positions": []
+    },
+    {
+      "source": "/tmp/va-frame-time-proof-4lz190j0/vfr.mp4",
+      "source_sha256": "cea1dac69c757534b89770899e34c2baa26a88db3020fde44ae5896cec3758d0",
+      "codec": "h264",
+      "absolute_stream_index": 0,
+      "frame_count": 10,
+      "verified": 10,
+      "unavailable": 0,
+      "unverified": 0,
+      "time_base": "1/90000",
+      "es_sha256": "19c465ab0bbdbbeeb614a9fc1caf44862275fcdf7f59d839fa53b949b766dac6",
+      "light_verified": 0,
+      "report_version": "1.4",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": true,
+          "byte_offset": 728,
+          "size_bytes": 1643,
+          "slice_count": 1,
+          "slice_qp": 27.0,
+          "pts": 90000,
+          "dts": 82800,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "19c465ab0bbdbbeeb614a9fc1caf44862275fcdf7f59d839fa53b949b766dac6",
+            "es_size_bytes": 1860,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 1643,
+            "au_index": 0,
+            "nal_indices": [
+              3
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 6,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 1643,
+          "size_bytes": 79,
+          "slice_count": 1,
+          "slice_qp": 27.0,
+          "pts": 100800,
+          "dts": 86400,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "19c465ab0bbdbbeeb614a9fc1caf44862275fcdf7f59d839fa53b949b766dac6",
+            "es_size_bytes": 1860,
+            "packet_es_offset": 1643,
+            "packet_es_size_bytes": 79,
+            "au_index": 1,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 2,
+          "display_order": 1,
+          "poc": 2,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": true,
+          "byte_offset": 1722,
+          "size_bytes": 13,
+          "slice_count": 1,
+          "slice_qp": 28.0,
+          "pts": 93600,
+          "dts": 90000,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 2,
+            "time_base": "1/90000",
+            "es_sha256": "19c465ab0bbdbbeeb614a9fc1caf44862275fcdf7f59d839fa53b949b766dac6",
+            "es_size_bytes": 1860,
+            "packet_es_offset": 1722,
+            "packet_es_size_bytes": 13,
+            "au_index": 2,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 3,
+          "display_order": 2,
+          "poc": 4,
+          "frame_type": "B",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 1735,
+          "size_bytes": 13,
+          "slice_count": 1,
+          "slice_qp": 30.0,
+          "pts": 97200,
+          "dts": 93600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU 边界和渐进编码图像标识；时间为原始 ticks，不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.0",
+            "verification_contract": "h264-full-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 3,
+            "time_base": "1/90000",
+            "es_sha256": "19c465ab0bbdbbeeb614a9fc1caf44862275fcdf7f59d839fa53b949b766dac6",
+            "es_size_bytes": 1860,
+            "packet_es_offset": 1735,
+            "packet_es_size_bytes": 13,
+            "au_index": 3,
+            "nal_indices": [
+              6
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ],
+      "decoded_frame_reference_pts_matches": true,
+      "decoded_frames_checked": 9,
+      "coded_picture_packets_without_decoded_frame": [
+        7
+      ],
+      "discard_packet_positions": [
+        1809
+      ]
+    }
+  ],
+  "note": "Temporary fixture sources and ES snapshots were removed. Only the stated H.264 full progressive contract publishes verified frame time. Raw ticks remain unchanged; decoded AVFrame pkt_dts is not substituted for original packet DTS. Linux validation does not close Windows acceptance, other-codec association, VVC POC identity, or VFR playback.",
+  "regression": {
+    "passed": 1182,
+    "skipped": 22,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit tests/gui tests/contract tests/integration/test_cli_contract.py tests/integration/test_cli_lifecycle.py tests/integration/test_git_ffmpeg_workflow.py tests/integration/test_demux.py tests/integration/test_backend_parity.py tests/integration/test_timestamp_container_evidence.py tests/integration/test_extraction_lineage_integration.py tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_block_cache.py tests/native/test_vvc_timestamp_lineage.py -q --disable-warnings",
+    "note": "Broad run includes the primary-coded-picture subject contract. Final additional slice/IDR value-range checks are covered by the focused run below. Counts overlap and must not be added."
+  },
+  "final_focused_regression": {
+    "passed": 123,
+    "skipped": 0,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit/test_frame_time_association.py tests/unit/test_timestamp_evidence.py tests/unit/test_extraction_lineage.py tests/integration/test_extraction_lineage_integration.py tests/integration/test_timestamp_container_evidence.py tests/contract/test_timestamp_schema.py tests/contract/test_stream_analysis_schema.py tests/gui/test_frame_timestamp_provenance.py tests/native/test_vvc_timestamp_lineage.py -q --disable-warnings"
+  },
+  "cli_check": {
+    "command": ".venv/bin/python -m video_analyzer.cli.main frames tests/fixtures/basic.mp4 --json",
+    "frames": 60,
+    "verified_coded_picture_timestamps": 60,
+    "first_packet_ordinal": 0,
+    "first_pts": 0,
+    "first_clock": "1/12800"
+  }
+}

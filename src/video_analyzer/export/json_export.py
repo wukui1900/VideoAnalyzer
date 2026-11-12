@@ -18,7 +18,7 @@ from video_analyzer.core.session import AnalysisSession
 from video_analyzer.core.statistics import compute_statistics
 from video_analyzer.models.enums import AvailabilityState
 
-SCHEMA_VERSION = "1.3"
+SCHEMA_VERSION = "1.4"
 
 
 @session_operation
@@ -177,6 +177,7 @@ def _frame_entry(e) -> dict:
         'dts': e.dts if e.timestamp_status == 'verified' else None,
         'timestamp_status': e.timestamp_status,
         'timestamp_reason_zh': e.timestamp_reason_zh,
+        'timestamp_association': e.timestamp_association.model_dump(mode='json') if e.timestamp_association is not None else None,
         'legacy_timestamp_claim': asdict(e.legacy_timestamp_claim) if e.legacy_timestamp_claim is not None else None,
         "sps_ref": list(e.sps_ref) if e.sps_ref else None,
         "pps_ref": list(e.pps_ref) if e.pps_ref else None,

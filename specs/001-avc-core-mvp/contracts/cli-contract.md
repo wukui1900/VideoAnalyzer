@@ -201,6 +201,8 @@ $ va doctor
 
 ## 测试要求
 
+2026-11-12 T1b.2a：报告 1.4 的每个帧项增加必需的 `timestamp_association`；`verified` 要求非空逐编码图像关联和至少一个原始时间值，未知字段为 null。CLI `frames --json` 同时输出该字段。当前仅完整 H.264 普通渐进结构可通过核验；编码图像时间不证明解码输出/显示身份。子契约及兼容范围见 [帧时间关联](../../../docs/frame-timestamp-association.md)。
+
 2026-11-12 T1b.1 补充：报告 1.3 增加必需的 `elementary_stream.extraction_lineage`（子版本 1.0），包含包序号、ES 输出范围、摘要及未验证帧关联状态。原始时间子版本仍为 2.0；CLI 回退无同次范围时明确不可用。帧时间保持 T1a 的未知语义，详见 [同次抽取证据](../../../docs/packet-es-lineage.md)。
 
 2026-11-12 时间契约补充：`probe --json` 的轨道增加真实 `time_base`；`frames --json` 保持数组形式，增加 `timestamp_status`、`timestamp_reason_zh`、`legacy_timestamp_claim`。未验证关联时帧 PTS/DTS 为 null。`analyze` 写出的报告为 1.2，原始时间子契约为 2.0；完整包/解封装记录、时钟和轨道来源在报告的 `elementary_stream.timestamps` 中，CLI `--json` 完成摘要不代替该报告。历史版本兼容与迁移见 [时间证据说明](../../../docs/timestamp-evidence.md)。

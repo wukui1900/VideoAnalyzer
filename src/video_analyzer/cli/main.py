@@ -313,6 +313,7 @@ def cmd_frames(args: argparse.Namespace) -> int:
                         'dts': e.dts if e.timestamp_status == 'verified' else None,
                         'timestamp_status': e.timestamp_status,
                         'timestamp_reason_zh': e.timestamp_reason_zh,
+                        'timestamp_association': e.timestamp_association.model_dump(mode='json') if e.timestamp_association is not None else None,
                         'legacy_timestamp_claim': e.model_dump(include={'legacy_timestamp_claim'})['legacy_timestamp_claim'],
                         "sps_ref": list(e.sps_ref) if e.sps_ref else None,
                         "pps_ref": list(e.pps_ref) if e.pps_ref else None,

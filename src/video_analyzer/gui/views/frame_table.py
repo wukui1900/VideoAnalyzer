@@ -45,7 +45,10 @@ class FrameTableModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.ForegroundRole and index.column() == 2:
             return QColor(*labels.frame_type_color(e.frame_type))
         if role == Qt.ItemDataRole.ToolTipRole:
-            if index.column() in (8, 9):return e.timestamp_reason_zh
+            if index.column() in (8, 9):
+                proof = e.timestamp_association
+                return e.timestamp_reason_zh + (f"\n时间基 {proof.time_base} 秒/tick；轨道 {proof.stream_index}；原始包 {proof.packet_ordinal}"
+                                                if proof is not None else '')
             return "数据来自帧索引；— 表示不可用。PTS / DTS 为原始时间戳，不推测时间基。"
         return None
 

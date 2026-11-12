@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 from typing import Literal
 from dataclasses import dataclass
+from fractions import Fraction
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from video_analyzer.models.enums import AvailabilityState, FrameType, SourceKind
@@ -18,6 +19,42 @@ from video_analyzer.models.enums import AvailabilityState, FrameType, SourceKind
 class LegacyTimestampClaim:
     pts: int | None = None
     dts: int | None = None
+
+
+class FrameTimestampAssociation(BaseModel):
+    """Audit reference for the bounded H.264 full-index timing contract."""
+
+    model_config = {'frozen': True}
+
+    schema_version: Literal['1.0'] = '1.0'
+    verification_contract: Literal['h264-full-progressive-v1'] = 'h264-full-progressive-v1'
+    subject: Literal['primary_coded_picture'] = 'primary_coded_picture'
+    provider: Literal['pyav'] = 'pyav'
+    stream_index: int = Field(ge=0)
+    packet_ordinal: int = Field(ge=0)
+    time_base: str
+    es_sha256: str = Field(pattern=r'^[0-9a-f]{64}$')
+    es_size_bytes: int = Field(gt=0)
+    packet_es_offset: int = Field(ge=0)
+    packet_es_size_bytes: int = Field(gt=0)
+    au_index: int = Field(ge=0)
+    nal_indices: tuple[int, ...] = Field(min_length=1)
+    sps_ref: tuple[int, int]
+    pps_ref: tuple[int, int]
+
+    @model_validator(mode='after')
+    def validate_binding(self):
+        try:
+            clock = Fraction(self.time_base)
+        except (ValueError, ZeroDivisionError) as exc:
+            raise ValueError('关联时间基无效') from exc
+        if clock <= 0:
+            raise ValueError('关联时间基必须为正数')
+        if self.packet_es_offset + self.packet_es_size_bytes > self.es_size_bytes:
+            raise ValueError('关联包范围超出 ES')
+        if any(n < 0 for n in self.nal_indices) or len(set(self.nal_indices)) != len(self.nal_indices):
+            raise ValueError('关联 slice 序号必须非负且不重复')
+        return self
 
 
 class FrameIndexEntry(BaseModel):
@@ -48,6 +85,7 @@ class FrameIndexEntry(BaseModel):
     timestamp_status: Literal['unverified', 'unavailable', 'verified'] = 'unverified'
     timestamp_reason_zh: str = '尚未核对帧与原始时间记录的关联'
     legacy_timestamp_claim: LegacyTimestampClaim | None = None
+    timestamp_association: FrameTimestampAssociation | None = None
 
     @model_validator(mode='before')
     @classmethod
@@ -64,6 +102,17 @@ class FrameIndexEntry(BaseModel):
         default=None, description="(ps_id, version) —— 不是仅 ps_id"
     )
     pps_ref: tuple[int, int] | None = None
+
+    @model_validator(mode='after')
+    def validate_timestamp_association(self):
+        association = self.timestamp_association
+        if association is not None:
+            if (self.timestamp_status == 'unverified' or association.nal_indices != self.nal_indices or
+                    association.sps_ref != self.sps_ref or association.pps_ref != self.pps_ref):
+                raise ValueError('时间关联与索引图像/参数集引用不一致')
+            if self.timestamp_status == 'verified' and self.pts is None and self.dts is None:
+                raise ValueError('无时间数值时不能声明已验证时间')
+        return self
 
     @property
     def is_intra(self) -> bool:
