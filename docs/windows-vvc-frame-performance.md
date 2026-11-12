@@ -4,13 +4,15 @@
 
 ## Windows 原生构建与持续验证
 
-`vvc-native-windows` 作业使用原生 `QT_QPA_PLATFORM=windows`，固定 VTM-23.14 提交 `ba166fd31acc050329d40012cd945b52023fdf57`，应用四份仓库补丁，构建 Release tracing DecoderApp。缓存键包含构建脚本、验证脚本、补丁及 workflow；缓存命中仍检查二进制/补丁摘要与实际运行通道。
+`vvc-native-windows` 作业使用原生 `QT_QPA_PLATFORM=windows`，固定 VTM-23.14 提交 `ba166fd31acc050329d40012cd945b52023fdf57`，应用四份仓库补丁，显式使用 Visual Studio 2022 x64 生成器构建 Release tracing DecoderApp，避免普通终端继承 NMake 而找不到 cl/nmake；其他已安装 VS 版本可通过 `-Generator` 指定。构建目录按生成器/架构区分，不删除旧构建。缓存键包含构建脚本、验证脚本、补丁及 workflow；缓存命中仍检查二进制/补丁摘要与实际运行通道。
 
 构建脚本新增 `build-manifest.json`，记录源提交、补丁顺序与 SHA-256、DecoderApp SHA-256、Release/tracing 配置和 CMake 版本；同时保留官方 COPYING。`verify_vtm_build.py` 拒绝源版本、配置、二进制或补丁不匹配，并检查增量块与完整目标帧通道实际可用。
 
 CI 从既有 ITU/JVET 校验清单获取 `STILL_B_ERICSSON_1`（5 帧）和 `APSLMCS_D_Dolby_1`（1080p/10bit/32 帧），继续校验归档/码流 SHA-256 与官方 MD5。原生测试覆盖增量与独立 stop 的逐块一致、进程复用、后退缓存未命中重启、通道切换退休、取消退出、两个前端 QP 导航，以及端到端报告与预算失败。CI 强制至少 8 项且无 skip/failure/error，避免缺后端时跳过后变绿。
 
 随后短样本运行 3 个新进程的端到端测量；1080p 样本按 AB/BA 顺序运行 3 对增量/旧 stop 比较，共 6 个新进程。初始严重退化预算为打开至首图 30s、每个帧请求至 Paint 15s、最大心跳间隔 1.5s；这些是托管 runner 的宽松门禁，体验目标需同机基线后再收紧。artifact `vvc-native-windows` 保留 30 天，包含 DecoderApp.exe、COPYING、构建清单、测试 XML 和性能 JSON。首轮实际结果以 Actions 为准；未完成的构建不视为通过。
+
+首轮 [运行 43207698442](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43207698442) 在 CMake 配置阶段因自动选择 NMake 而失败，未产出通过验证的 exe；上述显式生成器修复已补入，后续结果另列。
 
 ## 本机运行
 

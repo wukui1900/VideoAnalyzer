@@ -1,5 +1,10 @@
-# Run from a Visual Studio Developer PowerShell with C++ tools, Git and CMake.
-param([string]$Destination = (Join-Path $PSScriptRoot '..\vendor\vtm'), [int]$Jobs = 3)
+# Requires Visual Studio C++ tools, Git and CMake; no Developer Shell required.
+param(
+    [string]$Destination = (Join-Path $PSScriptRoot '..\vendor\vtm'),
+    [int]$Jobs = 3,
+    [string]$Generator = 'Visual Studio 17 2022',
+    [string]$Architecture = 'x64'
+)
 $ErrorActionPreference = 'Stop'
 if ($Jobs -lt 1) { throw 'Jobs must be positive' }
 foreach ($Command in @('git', 'cmake')) { Get-Command $Command -ErrorAction Stop | Out-Null }
@@ -36,8 +41,11 @@ if (-not (Test-AppliedPatch $Patches[3])) {
         if ($LASTEXITCODE -ne 0) { throw "Failed to apply $Patch" }
     }
 }
-$Build = Join-Path $Source '_build_stats_windows'
-& cmake -S $Source -B $Build -DENABLE_TRACING=ON -DCMAKE_BUILD_TYPE=Release
+$BuildName = '_build_stats_windows_' + ($Generator -replace '[^A-Za-z0-9]', '_') + '_' + ($Architecture -replace '[^A-Za-z0-9]', '_')
+$Build = Join-Path $Source $BuildName
+# An inherited NMake default needs cl/nmake on PATH. The VS generator discovers
+# the installed toolchain, including in an ordinary Actions PowerShell shell.
+& cmake -S $Source -B $Build -G $Generator -A $Architecture -DENABLE_TRACING=ON
 if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
 & cmake --build $Build --target DecoderApp --config Release --parallel $Jobs
 if ($LASTEXITCODE -ne 0) { throw 'DecoderApp build failed' }
@@ -66,6 +74,8 @@ $Manifest = [ordered]@{
     source_commit = $PinnedCommit
     source_url = 'https://vcgit.hhi.fraunhofer.de/jvet/VVCSoftware_VTM.git'
     configuration = 'Release'
+    generator = $Generator
+    architecture = $Architecture
     tracing = $true
     decoder_sha256 = (Get-FileHash $Installed -Algorithm SHA256).Hash.ToLowerInvariant()
     cmake_version = (& cmake --version | Out-String).Trim()
