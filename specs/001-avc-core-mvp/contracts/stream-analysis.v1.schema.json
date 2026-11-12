@@ -1,9 +1,102 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/wendong/video_analyzer/contracts/stream-analysis.v1.schema.json",
-  "title": "流分析报告 v1",
+  "title": "流分析报告 v1.0–1.2",
   "description": "FR-037：导出的流分析 JSON。含容器信息、参数集、工具清单、逐帧索引与统计。",
-  "allOf": [{"if": {"properties": {"schema_version": {"const": "1.1"}}}, "then": {"properties": {"statistics": {"properties": {"gop_summary": {"required": ["closed_gop_estimate", "closed_gop_assessment", "closed_gop_basis"], "allOf": [{"if": {"properties": {"closed_gop_assessment": {"enum": ["estimated", "unknown"]}}}, "then": {"properties": {"is_closed_gop": {"type": "null"}}}}]}}}}}}],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "enum": [
+              "1.1",
+              "1.2"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "statistics": {
+            "properties": {
+              "gop_summary": {
+                "required": [
+                  "closed_gop_estimate",
+                  "closed_gop_assessment",
+                  "closed_gop_basis"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "closed_gop_assessment": {
+                          "enum": [
+                            "estimated",
+                            "unknown"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "is_closed_gop": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": "1.2"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "elementary_stream": {
+            "properties": {
+              "timestamps": {
+                "required": [
+                  "availability",
+                  "time_base",
+                  "reason_zh",
+                  "schema_version",
+                  "provider",
+                  "record_unit",
+                  "source_path",
+                  "stream_index",
+                  "track_id",
+                  "video_ordinal",
+                  "frame_mapping",
+                  "records",
+                  "legacy_pts_list",
+                  "legacy_dts_list",
+                  "legacy_declared_time_base"
+                ]
+              }
+            }
+          },
+          "frame_index": {
+            "items": {
+              "required": [
+                "timestamp_status",
+                "timestamp_reason_zh"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
   "type": "object",
   "required": [
     "schema_version",
@@ -20,7 +113,13 @@
   ],
   "additionalProperties": false,
   "properties": {
-    "schema_version": { "enum": ["1.0", "1.1"] },
+    "schema_version": {
+      "enum": [
+        "1.0",
+        "1.1",
+        "1.2"
+      ]
+    },
     "generated_at": { "type": "string", "format": "date-time" },
     "analyzer_version": { "type": "string" },
     "media_source": { "$ref": "#/$defs/MediaSource" },
@@ -107,22 +206,83 @@
       "required": ["index", "codec", "is_supported"],
       "additionalProperties": false,
       "properties": {
-        "index": { "type": "integer", "minimum": 0 },
-        "track_id": { "type": ["integer", "null"], "description": "TS 场景为 PID" },
-        "codec": { "type": "string" },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "track_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "TS 场景为 PID"
+        },
+        "codec": {
+          "type": "string"
+        },
         "codec_type": {
           "type": "string",
           "description": "video / audio / subtitle 等，供消费者筛选轨道"
         },
-        "width": { "type": ["integer", "null"] },
-        "height": { "type": ["integer", "null"] },
-        "frame_rate": { "type": ["string", "null"], "description": "分数字符串，如 25/1" },
-        "profile": { "type": ["string", "null"] },
-        "level": { "type": ["string", "null"] },
-        "pixel_format": { "type": ["string", "null"] },
-        "bit_depth": { "type": ["integer", "null"] },
-        "nb_frames": { "type": ["integer", "null"] },
-        "is_supported": { "type": "boolean" }
+        "width": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "height": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "frame_rate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "分数字符串，如 25/1"
+        },
+        "profile": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pixel_format": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bit_depth": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nb_frames": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "is_supported": {
+          "type": "boolean"
+        },
+        "time_base": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "真实 stream time_base；不由帧率推算"
+        }
       }
     },
     "ElementaryStream": {
@@ -139,12 +299,114 @@
         "au_count": { "type": ["integer", "null"], "minimum": 0 },
         "timestamps": {
           "type": "object",
-          "required": ["availability"],
+          "required": [
+            "availability"
+          ],
           "additionalProperties": false,
           "properties": {
-            "availability": { "$ref": "#/$defs/AvailabilityState" },
-            "time_base": { "type": ["string", "null"] },
-            "reason_zh": { "type": ["string", "null"] }
+            "availability": {
+              "$ref": "#/$defs/AvailabilityState"
+            },
+            "time_base": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason_zh": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "schema_version": {
+              "const": "2.0"
+            },
+            "provider": {
+              "enum": [
+                "ffprobe",
+                "pyav",
+                "ivf",
+                "legacy",
+                "unknown"
+              ]
+            },
+            "record_unit": {
+              "enum": [
+                "container_packet",
+                "ivf_frame_record",
+                "legacy_arrays",
+                "unknown"
+              ]
+            },
+            "source_path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "stream_index": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "track_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "video_ordinal": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "frame_mapping": {
+              "const": "unverified"
+            },
+            "records": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/$defs/PacketTimestamp"
+              }
+            },
+            "legacy_pts_list": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "legacy_dts_list": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "legacy_declared_time_base": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         }
       }
@@ -185,39 +447,156 @@
       ],
       "additionalProperties": false,
       "properties": {
-        "decode_order": { "type": "integer", "minimum": 0 },
-        "display_order": { "type": ["integer", "null"] },
-        "poc": { "type": ["integer", "null"] },
-        "frame_type": { "$ref": "#/$defs/FrameType" },
-        "is_idr": { "type": "boolean" },
-        "is_reference": { "type": ["boolean", "null"] },
+        "decode_order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "display_order": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "poc": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "frame_type": {
+          "$ref": "#/$defs/FrameType"
+        },
+        "is_idr": {
+          "type": "boolean"
+        },
+        "is_reference": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "byte_offset": {
           "type": "integer",
           "minimum": 0,
           "description": "该访问单元在 ES 中的起始字节偏移"
         },
-        "size_bytes": { "type": "integer", "minimum": 0 },
-        "slice_count": { "type": ["integer", "null"], "minimum": 1 },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "slice_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
         "slice_qp": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "description": "多 slice 时为各 slice QP 均值；单 slice 时为其 SliceQPY"
         },
-        "pts": { "type": ["integer", "null"] },
-        "dts": { "type": ["integer", "null"] },
+        "pts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "dts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "sps_ref": {
-          "type": ["array", "null"],
+          "type": [
+            "array",
+            "null"
+          ],
           "description": "[ps_id, version] 二元组",
-          "items": { "type": "integer" },
+          "items": {
+            "type": "integer"
+          },
           "minItems": 2,
           "maxItems": 2
         },
         "pps_ref": {
-          "type": ["array", "null"],
-          "items": { "type": "integer" },
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          },
           "minItems": 2,
           "maxItems": 2
+        },
+        "timestamp_status": {
+          "enum": [
+            "unverified",
+            "unavailable",
+            "verified"
+          ]
+        },
+        "timestamp_reason_zh": {
+          "type": "string"
+        },
+        "legacy_timestamp_claim": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "pts",
+            "dts"
+          ],
+          "properties": {
+            "pts": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "dts": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "description": "旧版未验证帧时间原值，仅供审计，不参与帧时间计算"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "timestamp_status"
+            ],
+            "properties": {
+              "timestamp_status": {
+                "enum": [
+                  "unverified",
+                  "unavailable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "pts": {
+                "type": "null"
+              },
+              "dts": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
     },
     "StreamStatistics": {
       "type": "object",
@@ -278,6 +657,64 @@
         "bit_offset": { "type": ["integer", "null"] },
         "byte_offset": { "type": ["integer", "null"] },
         "source": { "$ref": "#/$defs/SourceKind" }
+      }
+    },
+    "PacketTimestamp": {
+      "description": "所选轨道原始解封装记录；ordinal 不是帧序号，byte_offset 属于原容器，empty_or_flush 保留为歧义记录",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ordinal",
+        "pts",
+        "dts",
+        "duration",
+        "byte_offset",
+        "size_bytes",
+        "kind"
+      ],
+      "properties": {
+        "ordinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "dts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "duration": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "byte_offset": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "kind": {
+          "enum": [
+            "packet",
+            "empty_or_flush"
+          ]
+        }
       }
     }
   }

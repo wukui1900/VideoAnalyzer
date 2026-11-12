@@ -7,9 +7,17 @@
 from __future__ import annotations
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
+from dataclasses import dataclass
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from video_analyzer.models.enums import AvailabilityState, FrameType, SourceKind
+
+
+@dataclass(frozen=True, slots=True)
+class LegacyTimestampClaim:
+    pts: int | None = None
+    dts: int | None = None
 
 
 class FrameIndexEntry(BaseModel):
@@ -37,6 +45,20 @@ class FrameIndexEntry(BaseModel):
 
     pts: int | None = None
     dts: int | None = None
+    timestamp_status: Literal['unverified', 'unavailable', 'verified'] = 'unverified'
+    timestamp_reason_zh: str = '尚未核对帧与原始时间记录的关联'
+    legacy_timestamp_claim: LegacyTimestampClaim | None = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def retain_unverified_claim(cls, value):
+        if isinstance(value, dict) and value.get('timestamp_status') != 'verified' and (
+                value.get('pts') is not None or value.get('dts') is not None):
+            value = dict(value)
+            value['legacy_timestamp_claim'] = dict(pts=value.get('pts'), dts=value.get('dts'))
+            value.update(pts=None, dts=None, timestamp_status='unverified',
+                timestamp_reason_zh='旧帧时间声明未验证，原值仅保留供审计')
+        return value
 
     sps_ref: tuple[int, int] | None = Field(
         default=None, description="(ps_id, version) —— 不是仅 ps_id"

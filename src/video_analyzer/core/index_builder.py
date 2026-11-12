@@ -233,8 +233,11 @@ def _build_index_data(es, data, *, cancel, light):
                 nal_indices=tuple(s.nal_index for s in au_slices),
                 slice_count=len(au_slices),
                 slice_qp=slice_qp,
-                pts=es.timestamps.pts_at(i),
-                dts=es.timestamps.dts_at(i),
+                # A packet can contain several AUs or only part of one picture.
+                # Matching counts do not establish packet/AU/picture identity.
+                pts=None, dts=None,
+                timestamp_status='unverified' if es.timestamps.availability.ok else 'unavailable',
+                timestamp_reason_zh=es.timestamps.frame_reason_zh,
                 sps_ref=first.sps_key,
                 pps_ref=first.pps_key,
             )
@@ -303,8 +306,9 @@ def _build_light(
                 nal_indices=tuple(s.nal_index for s in au_slices),
                 slice_count=len(au_slices),
                 slice_qp=None,
-                pts=es.timestamps.pts_at(i),
-                dts=es.timestamps.dts_at(i),
+                pts=None, dts=None,
+                timestamp_status='unverified' if es.timestamps.availability.ok else 'unavailable',
+                timestamp_reason_zh=es.timestamps.frame_reason_zh,
                 sps_ref=None,
                 pps_ref=None,
             )

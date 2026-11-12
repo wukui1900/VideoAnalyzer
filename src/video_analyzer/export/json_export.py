@@ -13,11 +13,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from video_analyzer.core.lifetime import session_operation
+from dataclasses import asdict
 from video_analyzer.core.session import AnalysisSession
 from video_analyzer.core.statistics import compute_statistics
 from video_analyzer.models.enums import AvailabilityState
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 
 
 @session_operation
@@ -84,6 +85,7 @@ def _media_source(session: AnalysisSession) -> dict:
                 "width": t.width,
                 "height": t.height,
                 "frame_rate": str(t.frame_rate) if t.frame_rate else None,
+                'time_base': str(t.time_base) if t.time_base is not None else None,
                 "profile": t.profile,
                 "level": t.level,
                 "pixel_format": t.pixel_format,
@@ -108,11 +110,7 @@ def _elementary_stream(session: AnalysisSession, index) -> dict:
         "origin_track": es.origin_track,
         "nal_count": len(index.parse_result.nals) if index.parse_result else None,
         "au_count": index.frame_count,
-        "timestamps": {
-            "availability": ts.availability.value,
-            "time_base": str(ts.time_base) if ts.time_base else None,
-            "reason_zh": ts.reason_zh or None,
-        },
+        'timestamps': ts.to_contract_dict(),
     }
 
 
@@ -174,8 +172,11 @@ def _frame_entry(e) -> dict:
         "size_bytes": e.size_bytes,
         "slice_count": e.slice_count,
         "slice_qp": e.slice_qp,
-        "pts": e.pts,
-        "dts": e.dts,
+        'pts': e.pts if e.timestamp_status == 'verified' else None,
+        'dts': e.dts if e.timestamp_status == 'verified' else None,
+        'timestamp_status': e.timestamp_status,
+        'timestamp_reason_zh': e.timestamp_reason_zh,
+        'legacy_timestamp_claim': asdict(e.legacy_timestamp_claim) if e.legacy_timestamp_claim is not None else None,
         "sps_ref": list(e.sps_ref) if e.sps_ref else None,
         "pps_ref": list(e.pps_ref) if e.pps_ref else None,
     }

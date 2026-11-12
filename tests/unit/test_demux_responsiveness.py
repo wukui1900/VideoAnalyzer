@@ -8,7 +8,8 @@ import pytest
 from video_analyzer.adapters.ffmpeg.runner import Cancelled, CancelToken
 from video_analyzer.demux import ffmpeg_demux as demux
 from video_analyzer.models.enums import ContainerKind
-from video_analyzer.models.stream import MediaSource, TrackInfo
+from video_analyzer.models.stream import MediaSource, TrackInfo, PacketTimestamp, StreamTimestamps
+from video_analyzer.models.enums import AvailabilityState
 
 
 class CancelAfterChecks(CancelToken):
@@ -85,13 +86,16 @@ def test_selected_video_track_uses_its_own_timestamps(tmp_path, monkeypatch):
 
     def timestamps(path, *, track_index, cancel):
         called.append((track_index, cancel))
-        return [900, 925], [875, 900]
+        return StreamTimestamps(availability=AvailabilityState.AVAILABLE,
+            records=(PacketTimestamp(0, 900, 875), PacketTimestamp(1, 925, 900)),
+            time_base=Fraction(1, 90000), stream_index=3, provider='ffprobe', record_unit='container_packet')
 
-    monkeypatch.setattr(demux, "probe_frame_timestamps", timestamps)
+    monkeypatch.setattr(demux, "probe_packet_timestamps", timestamps)
     cancel = CancelToken()
     result = demux._collect_timestamps(source, selected, cancel=cancel, issues=[])
     assert called == [(1, cancel)]
     assert result.pts_list == (900, 925)
+    assert result.time_base == Fraction(1, 90000)
 
 
 def test_backend_forwards_cancellation_to_both_pyav_probe_paths(monkeypatch, tmp_path):

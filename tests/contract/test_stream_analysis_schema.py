@@ -102,7 +102,9 @@ def test_container_stream_has_timestamps(fixture_path, tmp_path):
     session = _session(fixture_path("basic.mp4"), tmp_path)
     report = build_report(session)
     assert report["elementary_stream"]["timestamps"]["availability"] == "available"
-    assert report["frame_index"][0]["pts"] is not None
+    assert report['elementary_stream']['timestamps']['records'][0]['pts'] is not None
+    assert report['frame_index'][0]['pts'] is None
+    assert report['frame_index'][0]['timestamp_status'] == 'unverified'
 
 
 def test_parameter_set_versions_exported(fixture_path, tmp_path):

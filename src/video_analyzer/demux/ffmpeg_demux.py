@@ -12,7 +12,7 @@ from pathlib import Path
 
 from video_analyzer.adapters.backend import (
     extract_annexb,
-    probe_frame_timestamps,
+    probe_packet_timestamps,
     probe_media,
     supported_codecs,
 )
@@ -28,6 +28,7 @@ from video_analyzer.models.stream import (
     MediaSource,
     StreamTimestamps,
     TrackInfo,
+    PacketTimestamp,
 )
 
 class UnsupportedInput(Exception):
@@ -108,8 +109,14 @@ def extract_es(
                     message_zh=msg,
                 )
             )
-        pts_list = [pts for pts, _payload in iter_frames(raw)]
-        if pts_list:
+        records = []
+        from video_analyzer.demux.ivf import parse_header
+        position = parse_header(raw).header_size
+        for ordinal, (pts, payload) in enumerate(iter_frames(raw)):
+            if cancel is not None:cancel.raise_if_cancelled()
+            records.append(PacketTimestamp(ordinal, pts, None, None, position, len(payload)))
+            position += 12 + len(payload)
+        if records:
             from fractions import Fraction
 
             from video_analyzer.demux.ivf import parse_header
@@ -118,14 +125,15 @@ def extract_es(
             # IVF 帧头的 PTS 以文件头声明的帧率为单位 → time_base = den/num
             time_base = (
                 Fraction(hdr.frame_rate_den, hdr.frame_rate_num)
-                if hdr.frame_rate_num
+                if hdr.frame_rate_num and hdr.frame_rate_den
                 else None
             )
             timestamps = StreamTimestamps(
                 availability=AvailabilityState.AVAILABLE,
-                pts_list=tuple(pts_list),
-                dts_list=None,  # IVF 只有一个时间戳字段，无独立 DTS（不猜）
+                records=tuple(records),
                 time_base=time_base,
+                provider='ivf', record_unit='ivf_frame_record', source_path=source.path.resolve(),
+                stream_index=track.index, track_id=track.track_id, video_ordinal=0,
                 reason_zh="",
             )
         else:
@@ -175,13 +183,15 @@ def _collect_timestamps(
         # absolute stream index (audio streams can occur before video).
         video_index = next(i for i, candidate in enumerate(source.video_tracks)
                            if candidate.index == track.index)
-        pts, dts = probe_frame_timestamps(source.path, track_index=video_index, cancel=cancel)
-    except ExternalToolError as exc:
+        result = probe_packet_timestamps(source.path, track_index=video_index, cancel=cancel)
+        if result.stream_index != track.index:
+            raise ValueError('时间记录轨道与当前选择的真实 stream index 不一致')
+    except (ExternalToolError, OSError, ValueError) as exc:
         issues.append(
             AnalysisIssue(
                 severity=Severity.WARNING,
                 code="INPUT_TIMESTAMP_PROBE_FAILED",
-                message_zh=f"时间戳探测失败：{exc.message_zh}",
+                message_zh=f"时间戳探测失败：{getattr(exc, 'message_zh', str(exc))}",
             )
         )
         return StreamTimestamps(
@@ -189,15 +199,7 @@ def _collect_timestamps(
             reason_zh="时间戳探测失败",
         )
 
-    if not pts or all(p is None for p in pts):
-        return StreamTimestamps.unavailable("容器未提供时间戳")
-
-    return StreamTimestamps(
-        availability=AvailabilityState.AVAILABLE,
-        pts_list=tuple(p for p in pts if p is not None),
-        dts_list=tuple(d for d in dts if d is not None),
-        time_base=track.frame_rate and (1 / track.frame_rate) or None,
-    )
+    return result
 
 
 def open_source(path: Path, *, cancel: CancelToken | None = None) -> MediaSource:

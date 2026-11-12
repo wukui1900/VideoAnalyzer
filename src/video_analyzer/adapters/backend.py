@@ -20,6 +20,7 @@ bsf 特性），但那只在 SC-004 的测试里用，不影响分发。
 from __future__ import annotations
 
 from enum import Enum
+from video_analyzer.adapters.ffmpeg.runner import Cancelled
 
 
 class Backend(str, Enum):
@@ -85,6 +86,19 @@ def probe_frame_timestamps(
 
     from video_analyzer.adapters.ffmpeg.probe import probe_frame_timestamps as fn
 
+    return fn(path, track_index=track_index, cancel=cancel)
+
+
+def probe_packet_timestamps(path, *, track_index=0, backend=None, cancel=None):
+    if select_backend(backend) is Backend.PYAV:
+        from video_analyzer.adapters.pyav.probe import probe_packet_timestamps as fn
+        from video_analyzer.adapters.pyav.probe import ProbeError
+        try:return fn(path, track_index=track_index, cancel=cancel)
+        except Cancelled:raise
+        except (ProbeError, OSError, ValueError):
+            from video_analyzer.adapters.ffmpeg.probe import probe_packet_timestamps as ff
+            return ff(path, track_index=track_index, cancel=cancel)
+    from video_analyzer.adapters.ffmpeg.probe import probe_packet_timestamps as fn
     return fn(path, track_index=track_index, cancel=cancel)
 
 

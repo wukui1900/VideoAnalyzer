@@ -33,7 +33,9 @@ class FrameTableModel(QAbstractTableModel):
             return None
         e = self.entries[index.row()]
         values = (e.decode_order, e.display_order, e.label_zh(), e.poc, e.size_bytes,
-                  e.slice_qp, e.slice_count, e.byte_offset, e.pts, e.dts)
+                  e.slice_qp, e.slice_count, e.byte_offset,
+                  e.pts if e.timestamp_status == 'verified' else None,
+                  e.dts if e.timestamp_status == 'verified' else None)
         value = values[index.column()]
         if role == Qt.ItemDataRole.DisplayRole:
             return "—" if value is None else value
@@ -43,6 +45,7 @@ class FrameTableModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.ForegroundRole and index.column() == 2:
             return QColor(*labels.frame_type_color(e.frame_type))
         if role == Qt.ItemDataRole.ToolTipRole:
+            if index.column() in (8, 9):return e.timestamp_reason_zh
             return "数据来自帧索引；— 表示不可用。PTS / DTS 为原始时间戳，不推测时间基。"
         return None
 

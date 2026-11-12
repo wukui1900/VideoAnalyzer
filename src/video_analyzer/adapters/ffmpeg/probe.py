@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from fractions import Fraction
 from pathlib import Path
+import re
 
 from video_analyzer.adapters.ffmpeg.runner import CancelToken, run_json
-from video_analyzer.models.enums import ContainerKind, SourceKind
-from video_analyzer.models.stream import MediaSource, TrackInfo
+from video_analyzer.models.enums import AvailabilityState, ContainerKind, SourceKind
+from video_analyzer.models.stream import MediaSource, TrackInfo, PacketTimestamp, StreamTimestamps
 
 SUPPORTED_CODECS = frozenset({"h264", "hevc", "av1", "vvc"})
 """v0.1 支持的编码。后续版本扩展此集合。"""
@@ -47,7 +48,7 @@ def _parse_fraction(text: str | None) -> Fraction | None:
         n, d = int(num), int(den)
     except ValueError:
         return None
-    if d == 0 or n == 0:
+    if d <= 0 or n <= 0:
         return None
     return Fraction(n, d)
 
@@ -101,6 +102,7 @@ def _track_from_stream(stream: dict) -> TrackInfo:
         height=_parse_int(stream.get("height")),
         frame_rate=_parse_fraction(stream.get("avg_frame_rate"))
         or _parse_fraction(stream.get("r_frame_rate")),
+        time_base=_parse_fraction(stream.get('time_base')),
         profile=stream.get("profile"),
         level=str(stream["level"]) if stream.get("level") not in (None, -99) else None,
         pixel_format=stream.get("pix_fmt"),
@@ -147,13 +149,21 @@ def probe_media(path: Path, *, cancel: CancelToken | None = None) -> MediaSource
     )
 
 
-def probe_frame_timestamps(
+def _timestamp_int(value):
+    if type(value) is int:return value
+    if isinstance(value, str) and re.fullmatch(r'[+-]?\d+', value.strip()):return int(value)
+    return None
+
+
+def probe_packet_timestamps(
     path: Path,
     *,
     track_index: int = 0,
     cancel: CancelToken | None = None,
-) -> tuple[list[int | None], list[int | None]]:
-    """取逐帧 PTS/DTS（FR-005）。缺失的帧填 None，不填 0。"""
+) -> StreamTimestamps:
+    """Retain selected-stream packet slots and the stream's actual clock."""
+    if type(track_index) is not int or track_index < 0:raise ValueError('视频轨道序号无效')
+    if cancel is not None:cancel.raise_if_cancelled()
     data = run_json(
         [
             "ffprobe",
@@ -162,16 +172,40 @@ def probe_frame_timestamps(
             "-select_streams",
             f"v:{track_index}",
             "-show_entries",
-            "packet=pts,dts",
+            "stream=index,id,time_base:packet=stream_index,pts,dts,duration,size,pos",
+            '-show_packets',
+            '-show_streams',
             "-of",
             "json",
             str(path),
         ],
         cancel=cancel,
     )
-    pts: list[int | None] = []
-    dts: list[int | None] = []
-    for pkt in data.get("packets", []):
-        pts.append(_parse_int(pkt.get("pts")))
-        dts.append(_parse_int(pkt.get("dts")))
-    return pts, dts
+    streams = data.get('streams', [])
+    if len(streams) != 1:raise ValueError('无法唯一确认时间戳的所选视频轨道')
+    stream = streams[0]
+    index = _timestamp_int(stream.get('index'))
+    if index is None or index < 0:raise ValueError('时间戳探测缺少真实 stream index')
+    records = []
+    for ordinal, packet in enumerate(data.get('packets', [])):
+        if cancel is not None:cancel.raise_if_cancelled()
+        if _timestamp_int(packet.get('stream_index')) != index:raise ValueError('时间记录混入其他轨道')
+        offset = _timestamp_int(packet.get('pos'))
+        size = _timestamp_int(packet.get('size'))
+        records.append(PacketTimestamp(ordinal, _timestamp_int(packet.get('pts')), _timestamp_int(packet.get('dts')),
+            _timestamp_int(packet.get('duration')), offset if offset is not None and offset >= 0 else None,
+            size if size is not None and size >= 0 else None))
+    known = any(row.pts is not None or row.dts is not None for row in records)
+    time_base = _parse_fraction(stream.get('time_base'))
+    if time_base is not None and time_base <= 0:time_base = None
+    if cancel is not None:cancel.raise_if_cancelled()
+    return StreamTimestamps(availability=AvailabilityState.AVAILABLE if known else AvailabilityState.UNAVAILABLE_UNSUPPORTED,
+        records=tuple(records), time_base=time_base, provider='ffprobe', record_unit='container_packet',
+        source_path=path.resolve(), stream_index=index, track_id=_parse_track_id(stream.get('id')),
+        video_ordinal=track_index, reason_zh='' if known else '所选轨道原始包没有 PTS/DTS，包记录仍完整保留')
+
+
+def probe_frame_timestamps(path, *, track_index=0, cancel=None):
+    """Legacy raw packet lists; this name does not assert a packet/frame mapping."""
+    result = probe_packet_timestamps(path, track_index=track_index, cancel=cancel)
+    return list(result.pts_list or ()), list(result.dts_list or ())

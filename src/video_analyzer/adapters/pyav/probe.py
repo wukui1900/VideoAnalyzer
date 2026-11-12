@@ -15,8 +15,8 @@ from fractions import Fraction
 from pathlib import Path
 
 from video_analyzer.adapters.ffmpeg.runner import Cancelled, CancelToken
-from video_analyzer.models.enums import ContainerKind, SourceKind
-from video_analyzer.models.stream import MediaSource, TrackInfo
+from video_analyzer.models.enums import AvailabilityState, ContainerKind, SourceKind
+from video_analyzer.models.stream import MediaSource, TrackInfo, PacketTimestamp, StreamTimestamps
 
 SUPPORTED_CODECS = frozenset({"h264", "hevc", "av1", "vvc"})
 
@@ -184,6 +184,7 @@ def _track_from_stream(stream) -> TrackInfo:
         width=width,
         height=height,
         frame_rate=frame_rate,
+        time_base=Fraction(stream.time_base) if getattr(stream, 'time_base', None) and stream.time_base > 0 else None,
         profile=profile,
         level=level,
         pixel_format=pixel_format,
@@ -240,22 +241,50 @@ def _media_from_container(path, container, time_base):
     )
 
 
-def probe_frame_timestamps(
+def _packet_timestamps(
     path: Path, *, track_index: int = 0, cancel: CancelToken | None = None
-) -> tuple[list[int | None], list[int | None]]:
-    """取逐帧 PTS/DTS（FR-005）。缺失填 None，不填 0。"""
+) -> StreamTimestamps:
+    """Keep untimed payload packets and ambiguous empty/flush demux emissions."""
+    if type(track_index) is not int or track_index < 0:raise ValueError('视频轨道序号无效')
+    if cancel is not None:cancel.raise_if_cancelled()
     with _open_container(path, cancel) as container:
         streams = [s for s in container.streams if s.type == "video"]
         if not 0 <= track_index < len(streams):
-            return [], []
+            raise ValueError('不存在所选视频轨道')
         stream = streams[track_index]
-        pts: list[int | None] = []
-        dts: list[int | None] = []
-        for packet in container.demux(stream):
+        records = []
+        for ordinal, packet in enumerate(container.demux(stream)):
             if cancel is not None:
                 cancel.raise_if_cancelled()
-            if packet.pts is None and packet.dts is None:
-                continue  # flush 包
-            pts.append(packet.pts)
-            dts.append(packet.dts)
-        return pts, dts
+            size = getattr(packet, 'size', None)
+            offset = getattr(packet, 'pos', None)
+            if offset is not None and offset < 0:offset = None
+            duration = getattr(packet, 'duration', None)
+            ambiguous = size == 0 and packet.pts is None and packet.dts is None and offset is None and not duration
+            records.append(PacketTimestamp(ordinal, packet.pts, packet.dts, duration, offset, size,
+                'empty_or_flush' if ambiguous else 'packet'))
+        known = any(row.pts is not None or row.dts is not None for row in records)
+        clock = getattr(stream, 'time_base', None)
+        time_base = Fraction(clock) if clock is not None and clock > 0 else None
+        if cancel is not None:cancel.raise_if_cancelled()
+        return StreamTimestamps(availability=AvailabilityState.AVAILABLE if known else AvailabilityState.UNAVAILABLE_UNSUPPORTED,
+            records=tuple(records), time_base=time_base, provider='pyav', record_unit='container_packet',
+            source_path=path.resolve(), stream_index=getattr(stream, 'index', None),
+            track_id=getattr(stream, 'id', None), video_ordinal=track_index,
+            reason_zh='' if known else '所选轨道原始包没有 PTS/DTS，含空记录仍完整保留')
+
+
+def probe_packet_timestamps(path: Path, *, track_index=0, cancel=None):
+    try:
+        return _packet_timestamps(path, track_index=track_index, cancel=cancel)
+    except (Cancelled, ProbeError):
+        raise
+    except Exception as exc:
+        raise ProbeError(f'无法读取原始包时间记录：{exc}') from exc
+
+
+def probe_frame_timestamps(path, *, track_index=0, cancel=None):
+    """Legacy packet-list view, excluding explicitly ambiguous empty emissions."""
+    result = probe_packet_timestamps(path, track_index=track_index, cancel=cancel)
+    records = [row for row in result.records or () if row.kind == 'packet']
+    return [row.pts for row in records], [row.dts for row in records]

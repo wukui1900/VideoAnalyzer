@@ -1,0 +1,965 @@
+{
+  "schema_version": 1,
+  "report_type": "timestamp-evidence-validation",
+  "date": "2026-11-12",
+  "base_commit": "d46d69ba43a9eb9d98d1c9d28533969b6b9e0df5",
+  "working_tree_dirty": true,
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "generated_source_sha256": "ac48494576e36c4edf200b454bef533f451801d338119c6c49bb0cb294710897",
+  "fixture": "tests/integration/test_timestamp_container_evidence.py::multiplexed; audio first, two 25 fps B-frame video tracks, 90000 Hz clocks",
+  "tracks": [
+    {
+      "video_ordinal": 0,
+      "ffprobe": {
+        "schema_version": "2.0",
+        "availability": "available",
+        "time_base": "1/90000",
+        "provider": "ffprobe",
+        "record_unit": "container_packet",
+        "source_path": "/tmp/va-timestamp-evidence-ydt6akqn/audio-first.mp4",
+        "stream_index": 1,
+        "track_id": 2,
+        "video_ordinal": 0,
+        "frame_mapping": "unverified",
+        "reason_zh": null,
+        "records": [
+          {
+            "ordinal": 0,
+            "pts": 0,
+            "dts": -7200,
+            "duration": 3600,
+            "byte_offset": 48,
+            "size_bytes": 1603,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 1,
+            "pts": 10800,
+            "dts": -3600,
+            "duration": 3600,
+            "byte_offset": 3254,
+            "size_bytes": 69,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 2,
+            "pts": 3600,
+            "dts": 0,
+            "duration": 3600,
+            "byte_offset": 3908,
+            "size_bytes": 26,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 3,
+            "pts": 7200,
+            "dts": 3600,
+            "duration": 3600,
+            "byte_offset": 4106,
+            "size_bytes": 30,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 4,
+            "pts": 21600,
+            "dts": 7200,
+            "duration": 3600,
+            "byte_offset": 4567,
+            "size_bytes": 23,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 5,
+            "pts": 14400,
+            "dts": 10800,
+            "duration": 3600,
+            "byte_offset": 5028,
+            "size_bytes": 14,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 6,
+            "pts": 18000,
+            "dts": 14400,
+            "duration": 3600,
+            "byte_offset": 5246,
+            "size_bytes": 12,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 7,
+            "pts": 32400,
+            "dts": 18000,
+            "duration": 3600,
+            "byte_offset": 5709,
+            "size_bytes": 26,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 8,
+            "pts": 25200,
+            "dts": 21600,
+            "duration": 3600,
+            "byte_offset": 6220,
+            "size_bytes": 21,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 9,
+            "pts": 28800,
+            "dts": 25200,
+            "duration": 3600,
+            "byte_offset": 6625,
+            "size_bytes": 12,
+            "kind": "packet"
+          }
+        ],
+        "legacy_pts_list": null,
+        "legacy_dts_list": null,
+        "legacy_declared_time_base": null
+      },
+      "pyav": {
+        "schema_version": "2.0",
+        "availability": "available",
+        "time_base": "1/90000",
+        "provider": "pyav",
+        "record_unit": "container_packet",
+        "source_path": "/tmp/va-timestamp-evidence-ydt6akqn/audio-first.mp4",
+        "stream_index": 1,
+        "track_id": 2,
+        "video_ordinal": 0,
+        "frame_mapping": "unverified",
+        "reason_zh": null,
+        "records": [
+          {
+            "ordinal": 0,
+            "pts": 0,
+            "dts": -7200,
+            "duration": 3600,
+            "byte_offset": 48,
+            "size_bytes": 1603,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 1,
+            "pts": 10800,
+            "dts": -3600,
+            "duration": 3600,
+            "byte_offset": 3254,
+            "size_bytes": 69,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 2,
+            "pts": 3600,
+            "dts": 0,
+            "duration": 3600,
+            "byte_offset": 3908,
+            "size_bytes": 26,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 3,
+            "pts": 7200,
+            "dts": 3600,
+            "duration": 3600,
+            "byte_offset": 4106,
+            "size_bytes": 30,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 4,
+            "pts": 21600,
+            "dts": 7200,
+            "duration": 3600,
+            "byte_offset": 4567,
+            "size_bytes": 23,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 5,
+            "pts": 14400,
+            "dts": 10800,
+            "duration": 3600,
+            "byte_offset": 5028,
+            "size_bytes": 14,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 6,
+            "pts": 18000,
+            "dts": 14400,
+            "duration": 3600,
+            "byte_offset": 5246,
+            "size_bytes": 12,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 7,
+            "pts": 32400,
+            "dts": 18000,
+            "duration": 3600,
+            "byte_offset": 5709,
+            "size_bytes": 26,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 8,
+            "pts": 25200,
+            "dts": 21600,
+            "duration": 3600,
+            "byte_offset": 6220,
+            "size_bytes": 21,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 9,
+            "pts": 28800,
+            "dts": 25200,
+            "duration": 3600,
+            "byte_offset": 6625,
+            "size_bytes": 12,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 10,
+            "pts": null,
+            "dts": null,
+            "duration": 0,
+            "byte_offset": null,
+            "size_bytes": 0,
+            "kind": "empty_or_flush"
+          }
+        ],
+        "legacy_pts_list": null,
+        "legacy_dts_list": null,
+        "legacy_declared_time_base": null
+      }
+    },
+    {
+      "video_ordinal": 1,
+      "ffprobe": {
+        "schema_version": "2.0",
+        "availability": "available",
+        "time_base": "1/90000",
+        "provider": "ffprobe",
+        "record_unit": "container_packet",
+        "source_path": "/tmp/va-timestamp-evidence-ydt6akqn/audio-first.mp4",
+        "stream_index": 2,
+        "track_id": 3,
+        "video_ordinal": 1,
+        "frame_mapping": "unverified",
+        "reason_zh": null,
+        "records": [
+          {
+            "ordinal": 0,
+            "pts": 0,
+            "dts": -7200,
+            "duration": 3600,
+            "byte_offset": 1651,
+            "size_bytes": 1603,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 1,
+            "pts": 10800,
+            "dts": -3600,
+            "duration": 3600,
+            "byte_offset": 3323,
+            "size_bytes": 69,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 2,
+            "pts": 3600,
+            "dts": 0,
+            "duration": 3600,
+            "byte_offset": 3934,
+            "size_bytes": 26,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 3,
+            "pts": 7200,
+            "dts": 3600,
+            "duration": 3600,
+            "byte_offset": 4136,
+            "size_bytes": 30,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 4,
+            "pts": 21600,
+            "dts": 7200,
+            "duration": 3600,
+            "byte_offset": 4590,
+            "size_bytes": 23,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 5,
+            "pts": 14400,
+            "dts": 10800,
+            "duration": 3600,
+            "byte_offset": 5042,
+            "size_bytes": 14,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 6,
+            "pts": 18000,
+            "dts": 14400,
+            "duration": 3600,
+            "byte_offset": 5258,
+            "size_bytes": 12,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 7,
+            "pts": 32400,
+            "dts": 18000,
+            "duration": 3600,
+            "byte_offset": 5735,
+            "size_bytes": 26,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 8,
+            "pts": 25200,
+            "dts": 21600,
+            "duration": 3600,
+            "byte_offset": 6241,
+            "size_bytes": 21,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 9,
+            "pts": 28800,
+            "dts": 25200,
+            "duration": 3600,
+            "byte_offset": 6637,
+            "size_bytes": 12,
+            "kind": "packet"
+          }
+        ],
+        "legacy_pts_list": null,
+        "legacy_dts_list": null,
+        "legacy_declared_time_base": null
+      },
+      "pyav": {
+        "schema_version": "2.0",
+        "availability": "available",
+        "time_base": "1/90000",
+        "provider": "pyav",
+        "record_unit": "container_packet",
+        "source_path": "/tmp/va-timestamp-evidence-ydt6akqn/audio-first.mp4",
+        "stream_index": 2,
+        "track_id": 3,
+        "video_ordinal": 1,
+        "frame_mapping": "unverified",
+        "reason_zh": null,
+        "records": [
+          {
+            "ordinal": 0,
+            "pts": 0,
+            "dts": -7200,
+            "duration": 3600,
+            "byte_offset": 1651,
+            "size_bytes": 1603,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 1,
+            "pts": 10800,
+            "dts": -3600,
+            "duration": 3600,
+            "byte_offset": 3323,
+            "size_bytes": 69,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 2,
+            "pts": 3600,
+            "dts": 0,
+            "duration": 3600,
+            "byte_offset": 3934,
+            "size_bytes": 26,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 3,
+            "pts": 7200,
+            "dts": 3600,
+            "duration": 3600,
+            "byte_offset": 4136,
+            "size_bytes": 30,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 4,
+            "pts": 21600,
+            "dts": 7200,
+            "duration": 3600,
+            "byte_offset": 4590,
+            "size_bytes": 23,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 5,
+            "pts": 14400,
+            "dts": 10800,
+            "duration": 3600,
+            "byte_offset": 5042,
+            "size_bytes": 14,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 6,
+            "pts": 18000,
+            "dts": 14400,
+            "duration": 3600,
+            "byte_offset": 5258,
+            "size_bytes": 12,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 7,
+            "pts": 32400,
+            "dts": 18000,
+            "duration": 3600,
+            "byte_offset": 5735,
+            "size_bytes": 26,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 8,
+            "pts": 25200,
+            "dts": 21600,
+            "duration": 3600,
+            "byte_offset": 6241,
+            "size_bytes": 21,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 9,
+            "pts": 28800,
+            "dts": 25200,
+            "duration": 3600,
+            "byte_offset": 6637,
+            "size_bytes": 12,
+            "kind": "packet"
+          },
+          {
+            "ordinal": 10,
+            "pts": null,
+            "dts": null,
+            "duration": 0,
+            "byte_offset": null,
+            "size_bytes": 0,
+            "kind": "empty_or_flush"
+          }
+        ],
+        "legacy_pts_list": null,
+        "legacy_dts_list": null,
+        "legacy_declared_time_base": null
+      }
+    }
+  ],
+  "media_source": {
+    "path": "/tmp/va-timestamp-evidence-ydt6akqn/audio-first.mp4",
+    "container": "mp4",
+    "size_bytes": 9911,
+    "duration_sec": 0.4,
+    "tracks": [
+      {
+        "index": 0,
+        "track_id": 1,
+        "codec": "aac",
+        "codec_type": "audio",
+        "width": null,
+        "height": null,
+        "frame_rate": null,
+        "time_base": "1/44100",
+        "profile": null,
+        "level": null,
+        "pixel_format": null,
+        "bit_depth": null,
+        "nb_frames": 19,
+        "is_supported": false
+      },
+      {
+        "index": 1,
+        "track_id": 2,
+        "codec": "h264",
+        "codec_type": "video",
+        "width": 64,
+        "height": 48,
+        "frame_rate": "25",
+        "time_base": "1/90000",
+        "profile": "High",
+        "level": "10",
+        "pixel_format": "yuv420p",
+        "bit_depth": 8,
+        "nb_frames": 10,
+        "is_supported": true
+      },
+      {
+        "index": 2,
+        "track_id": 3,
+        "codec": "h264",
+        "codec_type": "video",
+        "width": 64,
+        "height": 48,
+        "frame_rate": "25",
+        "time_base": "1/90000",
+        "profile": "High",
+        "level": "10",
+        "pixel_format": "yuv420p",
+        "bit_depth": 8,
+        "nb_frames": 10,
+        "is_supported": true
+      }
+    ],
+    "source": "ffmpeg_probe"
+  },
+  "unverified_frame_index": [
+    {
+      "decode_order": 0,
+      "display_order": 0,
+      "poc": 0,
+      "frame_type": "I",
+      "is_idr": true,
+      "is_reference": true,
+      "byte_offset": 726,
+      "size_bytes": 1640,
+      "slice_count": 1,
+      "slice_qp": 27.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    },
+    {
+      "decode_order": 1,
+      "display_order": 3,
+      "poc": 6,
+      "frame_type": "P",
+      "is_idr": false,
+      "is_reference": true,
+      "byte_offset": 1640,
+      "size_bytes": 69,
+      "slice_count": 1,
+      "slice_qp": 28.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    },
+    {
+      "decode_order": 2,
+      "display_order": 1,
+      "poc": 2,
+      "frame_type": "B",
+      "is_idr": false,
+      "is_reference": true,
+      "byte_offset": 1709,
+      "size_bytes": 26,
+      "slice_count": 1,
+      "slice_qp": 32.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    },
+    {
+      "decode_order": 3,
+      "display_order": 2,
+      "poc": 4,
+      "frame_type": "B",
+      "is_idr": false,
+      "is_reference": false,
+      "byte_offset": 1735,
+      "size_bytes": 30,
+      "slice_count": 1,
+      "slice_qp": 34.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    },
+    {
+      "decode_order": 4,
+      "display_order": 6,
+      "poc": 12,
+      "frame_type": "P",
+      "is_idr": false,
+      "is_reference": true,
+      "byte_offset": 1765,
+      "size_bytes": 23,
+      "slice_count": 1,
+      "slice_qp": 30.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    },
+    {
+      "decode_order": 5,
+      "display_order": 4,
+      "poc": 8,
+      "frame_type": "B",
+      "is_idr": false,
+      "is_reference": true,
+      "byte_offset": 1788,
+      "size_bytes": 14,
+      "slice_count": 1,
+      "slice_qp": 32.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    },
+    {
+      "decode_order": 6,
+      "display_order": 5,
+      "poc": 10,
+      "frame_type": "B",
+      "is_idr": false,
+      "is_reference": false,
+      "byte_offset": 1802,
+      "size_bytes": 12,
+      "slice_count": 1,
+      "slice_qp": 34.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    },
+    {
+      "decode_order": 7,
+      "display_order": 9,
+      "poc": 18,
+      "frame_type": "P",
+      "is_idr": false,
+      "is_reference": true,
+      "byte_offset": 1814,
+      "size_bytes": 26,
+      "slice_count": 1,
+      "slice_qp": 34.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    },
+    {
+      "decode_order": 8,
+      "display_order": 7,
+      "poc": 14,
+      "frame_type": "B",
+      "is_idr": false,
+      "is_reference": true,
+      "byte_offset": 1840,
+      "size_bytes": 21,
+      "slice_count": 1,
+      "slice_qp": 32.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    },
+    {
+      "decode_order": 9,
+      "display_order": 8,
+      "poc": 16,
+      "frame_type": "B",
+      "is_idr": false,
+      "is_reference": false,
+      "byte_offset": 1861,
+      "size_bytes": 12,
+      "slice_count": 1,
+      "slice_qp": 34.0,
+      "pts": null,
+      "dts": null,
+      "timestamp_status": "unverified",
+      "timestamp_reason_zh": "原始时间记录尚未验证与 ES/AU/图像的关联；帧 PTS/DTS 未知",
+      "legacy_timestamp_claim": null,
+      "sps_ref": [
+        0,
+        1
+      ],
+      "pps_ref": [
+        0,
+        1
+      ]
+    }
+  ],
+  "regression": {
+    "passed": 1107,
+    "skipped": 22,
+    "scope": "tests/unit tests/gui tests/contract; CLI lifecycle/contract, git FFmpeg workflow, demux, backend parity and timestamp container integration; VVC incremental/cache native tests",
+    "note": "Broad regression before final legacy-clock migration refinements; the final focused run below covers those refinements. Counts overlap and must not be added."
+  },
+  "note": "Generated source and session snapshots were removed after validation; source paths are provenance, not retained exports. Raw demux counts differ by marked empty/flush records. No packet/AU/picture association is asserted.",
+  "final_focused_regression": {
+    "passed": 56,
+    "skipped": 0,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit/test_timestamp_evidence.py tests/gui/test_frame_timestamp_provenance.py tests/integration/test_timestamp_container_evidence.py tests/unit/test_demux_responsiveness.py tests/contract/test_timestamp_schema.py tests/integration/test_backend_parity.py -q --disable-warnings"
+  },
+  "native_validation": {
+    "command": ".venv/bin/python scripts/check_vvc_samples.py --out /tmp/timestamp-native-validation.json",
+    "samples": 6,
+    "frames": 113,
+    "checks_passed": true,
+    "results": [
+      {
+        "name": "STILL_B_ERICSSON_1",
+        "frames": 5,
+        "cbs_fields_checked": 171,
+        "yuv_md5": "64ef9f7915c500aabfa83d6a278d7579",
+        "expected_yuv_md5": "64ef9f7915c500aabfa83d6a278d7579",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 1846,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 4,
+            "count": 661,
+            "status": "available"
+          },
+          {
+            "frame": 4,
+            "poc": 3,
+            "count": 254,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "8b420_A_Bytedance_2",
+        "frames": 49,
+        "cbs_fields_checked": 1642,
+        "yuv_md5": "da63784a3f1adb4eb171a0207e7c8d0f",
+        "expected_yuv_md5": "da63784a3f1adb4eb171a0207e7c8d0f",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 3406,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 16,
+            "count": 993,
+            "status": "available"
+          },
+          {
+            "frame": 48,
+            "poc": 47,
+            "count": 210,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "CodingToolsSets_A_Tencent_2",
+        "frames": 2,
+        "cbs_fields_checked": 25,
+        "yuv_md5": "fda2476f1f0ca046c0b3428689db314c",
+        "expected_yuv_md5": "fda2476f1f0ca046c0b3428689db314c",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 1173,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 1,
+            "count": 1147,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "APSALF_A_Qualcomm_2",
+        "frames": 8,
+        "cbs_fields_checked": 239,
+        "yuv_md5": "7aebfea44c63e17ca00d39886e71d1fb",
+        "expected_yuv_md5": "7aebfea44c63e17ca00d39886e71d1fb",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 5659,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 1,
+            "count": 273,
+            "status": "available"
+          },
+          {
+            "frame": 7,
+            "poc": 7,
+            "count": 708,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "APSLMCS_D_Dolby_1",
+        "frames": 32,
+        "cbs_fields_checked": 1129,
+        "yuv_md5": "2aa1e8a92bb5fb2b93099d56ee9d53e2",
+        "expected_yuv_md5": "2aa1e8a92bb5fb2b93099d56ee9d53e2",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 1554,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 16,
+            "count": 798,
+            "status": "available"
+          },
+          {
+            "frame": 31,
+            "poc": 31,
+            "count": 458,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "IBC_B_Tencent_2",
+        "frames": 17,
+        "cbs_fields_checked": 476,
+        "yuv_md5": "62f32ae1c7a4f56f1492468dd85095f2",
+        "expected_yuv_md5": "62f32ae1c7a4f56f1492468dd85095f2",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "status": "unsupported_ibc",
+            "reason": "该码流含 IBC 或 Palette 编码的块，VTM 的 block statistics 设施不支持（其 switch 只覆盖 MODE_INTRA/MODE_INTER，遇到 MODE_IBC/MODE_PLT 会抛异常）。这是 VTM 自身的限制，非本工具的缺陷。用 --IBC=0 编码的流可正常取数。"
+          },
+          {
+            "frame": 1,
+            "status": "unsupported_ibc",
+            "reason": "该码流含 IBC 或 Palette 编码的块，VTM 的 block statistics 设施不支持（其 switch 只覆盖 MODE_INTRA/MODE_INTER，遇到 MODE_IBC/MODE_PLT 会抛异常）。这是 VTM 自身的限制，非本工具的缺陷。用 --IBC=0 编码的流可正常取数。"
+          },
+          {
+            "frame": 16,
+            "poc": 15,
+            "count": 26,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      }
+    ],
+    "note": "Official decoded YUV hashes match; CBS and sampled block checks pass. IBC/Palette block statistics retain the existing unsupported status; this does not establish timestamp/picture association."
+  }
+}

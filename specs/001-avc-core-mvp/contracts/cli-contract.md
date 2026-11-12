@@ -201,6 +201,8 @@ $ va doctor
 
 ## 测试要求
 
+2026-11-12 时间契约补充：`probe --json` 的轨道增加真实 `time_base`；`frames --json` 保持数组形式，增加 `timestamp_status`、`timestamp_reason_zh`、`legacy_timestamp_claim`。未验证关联时帧 PTS/DTS 为 null。`analyze` 写出的报告为 1.2，原始时间子契约为 2.0；完整包/解封装记录、时钟和轨道来源在报告的 `elementary_stream.timestamps` 中，CLI `--json` 完成摘要不代替该报告。历史版本兼容与迁移见 [时间证据说明](../../../docs/timestamp-evidence.md)。
+
 `tests/integration/test_cli_contract.py` 必须覆盖：
 
 1. 每个命令的 `--json` 输出通过对应 schema 校验

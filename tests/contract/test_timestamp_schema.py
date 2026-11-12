@@ -1,0 +1,32 @@
+import copy
+import json
+
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+
+from video_analyzer.core.session import AnalysisSession
+from video_analyzer.export.json_export import build_report
+
+
+def test_new_timing_fields_and_unverified_null_invariant(fixture_path, contract_dir):
+    with AnalysisSession.open(fixture_path('basic.mp4')) as session:
+        session.build_index()
+        report=build_report(session)
+    names=('stream-analysis.v1.schema.json','coding-tools.v1.schema.json','block-info.v1.schema.json')
+    schemas={name:json.loads((contract_dir/name).read_text()) for name in names}
+    registry=Registry().with_resources([(name,Resource.from_contents(schema)) for name,schema in schemas.items()])
+    validator=Draft202012Validator(schemas[names[0]],registry=registry)
+    assert not list(validator.iter_errors(report))
+    missing=copy.deepcopy(report);missing['elementary_stream']['timestamps'].pop('records')
+    assert list(validator.iter_errors(missing))
+    wrong=copy.deepcopy(report);wrong['frame_index'][0]['pts']=0
+    assert list(validator.iter_errors(wrong))
+    # Historical reports remain readable as their declared versions; validation
+    # does not upgrade their old timestamp claims to verified facts.
+    for version in ('1.0','1.1'):
+        old=copy.deepcopy(report);old['schema_version']=version
+        old['elementary_stream']['timestamps']={'availability':'available','time_base':'1/25'}
+        for row in old['frame_index']:
+            row.pop('timestamp_status');row.pop('timestamp_reason_zh');row.pop('legacy_timestamp_claim')
+        old['frame_index'][0]['pts']=0
+        assert not list(validator.iter_errors(old))
