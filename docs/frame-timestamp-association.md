@@ -50,6 +50,8 @@ CLI `frames --json` 和分析报告同时输出关联对象。Widgets 帧表显�
 
 测试在 Linux/offscreen 进行。摘要增加一次 ES 顺序读取，未复用未经核对的旧哈希；没有 Windows 实机性能收益或文件锁验收结论。
 
+后续 T1b.2b.1 已开放受限 HEVC 单层渐进关联，报告升级 1.5，并导出实际 VPS 引用；见 [HEVC 增量](hevc-timestamp-association.md)。以下保留本批结束时的剩余范围，已交付 HEVC 子集不重复立项。
+
 ## 剩余工作
 
 T1b.2b 继续按编码/结构扩展：先建立 HEVC/VVC/AV1 各自的图像身份前置和拒绝规则，再允许对应时间值；跨包 AU、多 AU 包、场/层等需要单独的关联证据。区分编码图像、容器裁剪/丢弃、解码输出和显示身份，不把 packet 序号、POC LSB 或 PTS 代替它们。VVC POC MSB/回绕、CRA/GDR 和多层规范修复仍按 D1a 推进；E0 的公共导出取消及已登记 AV1 全报告缺陷继续单列。

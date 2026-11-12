@@ -17,7 +17,7 @@ def test_new_timing_fields_and_unverified_null_invariant(fixture_path, contract_
     registry=Registry().with_resources([(name,Resource.from_contents(schema)) for name,schema in schemas.items()])
     validator=Draft202012Validator(schemas[names[0]],registry=registry)
     assert not list(validator.iter_errors(report))
-    assert report['schema_version'] == '1.4'
+    assert report['schema_version'] == '1.5'
     lineage=report['elementary_stream']['extraction_lineage']
     assert lineage['status'] == 'recorded'
     no_lineage=copy.deepcopy(report);no_lineage['elementary_stream'].pop('extraction_lineage')

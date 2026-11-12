@@ -1,4 +1,4 @@
-"""Conservative packet/AU/picture timing: full progressive H.264 only.
+"""Conservative packet/AU/picture timing: full progressive H.264 and bounded single-layer HEVC.
 
 Never match by frame count, POC, PTS ordering, or container/ES offset equality.
 The hash is computed from the same mapped bytes used by the parser.
@@ -41,7 +41,7 @@ def resolve_frame_times(es, data, parsed, *, light, cancel=None):
                          timestamp_reason_zh=reason)
 
     result = FrameTimes(unknown(ts.frame_reason_zh))
-    if es.codec != 'h264':
+    if es.codec not in ('h264', 'hevc'):
         result.default = unknown('该编码尚未验证包/AU/图像时间关联')
         return result
     if light:
@@ -50,7 +50,7 @@ def resolve_frame_times(es, data, parsed, *, light, cancel=None):
     if lineage.status != 'recorded' or ts.records is None:
         return result
     if (lineage.provider != 'pyav' or ts.provider != 'pyav' or
-            ts.record_unit != 'container_packet' or lineage.transform != 'h264_mp4toannexb' or
+            ts.record_unit != 'container_packet' or lineage.transform != {'h264': 'h264_mp4toannexb', 'hevc': 'hevc_mp4toannexb'}[es.codec] or
             lineage.stream_index != es.origin_track or ts.stream_index != es.origin_track or
             es.origin_track is None):
         result.default = unknown('抽取证据的提供者、变换或轨道不一致')
@@ -90,6 +90,12 @@ def resolve_frame_times(es, data, parsed, *, light, cancel=None):
         result.default = unknown('原始时间基未知，不能发布确定帧时间')
         return result
 
+    if es.codec == 'hevc' and any(n.nuh_layer_id != 0 for n in parsed.raw_nals):
+        result.default = unknown('HEVC 多层图像的时间关联尚未验证')
+        return result
+    allowed_nals = ({1, 5, 6, 7, 8, 9, 10, 11, 12} if es.codec == 'h264' else
+                    set(range(10)) | set(range(16, 22)) | set(range(32, 41)))
+
     # Associate every NAL (including AU prefixes) by byte containment. Including
     # all NALs prevents silently selecting one timestamp from a split AU.
     au_packets, packet_aus, bad = {}, {}, set()
@@ -113,8 +119,12 @@ def resolve_frame_times(es, data, parsed, *, light, cancel=None):
         au_packets.setdefault(au, set()).update(touched)
         if (len(touched) != 1 or p >= len(lineage.spans) or
                 start < lineage.spans[p].es_offset or end > lineage.spans[p].es_offset + lineage.spans[p].size_bytes or
-                nal.truncated or nal.forbidden_zero_bit or nal.nal_type not in (1, 5, 6, 7, 8, 9, 10, 11, 12)):
+                nal.truncated or nal.forbidden_zero_bit or nal.nal_type not in allowed_nals or (es.codec == 'hevc' and not 0 <= nal.temporal_id <= 6)):
             bad.add(au)
+
+    if es.codec == 'hevc':
+        return _resolve_hevc_times(es, parsed, result, unknown, raw_by_au,
+                                   au_packets, packet_aus, bad, cancel)
 
     slices_by_au = parsed.slices_by_au()
     nals_by_index = {n.index: n for n in parsed.nals}
@@ -190,5 +200,138 @@ def resolve_frame_times(es, data, parsed, *, light, cancel=None):
         if identity is not None and identity == previous_identity:
             for duplicate in (previous_au, au):
                 result.by_au[duplicate] = unknown('相邻访问单元图像标识重复；不能确认独立图像')
+        previous_au, previous_identity = au, identity
+    return result
+
+
+def _hevc_parameter_scope(sps, pps, vps):
+    """No inference from absent progressive flags or unparsed extensions."""
+    if (sps.general_profile_idc not in (1, 2, 3) or vps.general_profile_idc not in (1, 2, 3) or
+            sps.chroma_format_idc != 1 or sps.separate_colour_plane_flag or
+            sps.bit_depth_luma not in (8, 10) or sps.bit_depth_chroma not in (8, 10) or
+            not 4 <= sps.log2_max_pic_order_cnt_lsb <= 16 or
+            sps.width <= 0 or sps.height <= 0 or sps.ctb_size not in (16, 32, 64)):
+        return False
+    for root in (sps.root, vps.root):
+        if (root.get_int('general_profile_space') != 0 or
+                root.get_int('general_progressive_source_flag') != 1 or
+                root.get_int('general_interlaced_source_flag') != 0 or
+                root.get_int('general_frame_only_constraint_flag') != 1):
+            return False
+    return (vps.vps_max_layers == 1 and vps.root.get_int('vps_max_layer_id') == 0 and
+            vps.root.get_int('vps_num_layer_sets_minus1') == 0 and vps.root.get_int('vps_extension_flag') == 0 and
+            1 <= sps.sps_max_sub_layers <= vps.vps_max_sub_layers <= 7 and
+            sps.root.get_int('sps_extension_present_flag') == 0 and
+            pps.root.get_int('pps_extension_present_flag') == 0 and
+            sps.root.get_int('field_seq_flag') in (None, 0) and
+            sps.root.get_int('frame_field_info_present_flag') in (None, 0) and
+            not pps.dependent_slice_segments_enabled_flag and not pps.tiles_enabled_flag and
+            not pps.slice_segment_header_extension_present_flag and pps.num_extra_slice_header_bits == 0)
+
+
+def _resolve_hevc_times(es, parsed, result, unknown, raw_by_au, au_packets, packet_aus, bad, cancel):
+    ts, lineage = es.timestamps, es.extraction_lineage
+    nals = {n.index: n for n in parsed.nals}
+    raw_nals = {n.index: n for n in parsed.raw_nals}
+    spans = {s.packet_ordinal: s for s in lineage.spans}
+    # VPS activation is not captured by ParsedSlice. Admit only a unique,
+    # completely parsed version per ID, already seen before the picture.
+    vps_keys = {}
+    for key in parsed.store.vps_versions:
+        vps_keys.setdefault(key[0], []).append(key)
+    identities = {}
+    for i, (au, slices) in enumerate(sorted(parsed.slices_by_au().items())):
+        if cancel is not None and i % 32 == 0:
+            cancel.raise_if_cancelled()
+        reason = ''
+        identity = None
+        addresses, first_flags = [], []
+        vps_ref = None
+        for s in slices:
+            h = s.header
+            sps, pps = parsed.store.sps_versions.get(s.sps_key), parsed.store.pps_versions.get(s.pps_key)
+            nal, raw = nals.get(s.nal_index), raw_nals.get(s.nal_index)
+            if sps is None or pps is None or nal is None or raw is None or nal.parse_state != ParseState.PARSED:
+                reason = 'HEVC slice 或参数集头部未完整解析'
+                break
+            keys = vps_keys.get(sps.sps_video_parameter_set_id, ())
+            if len(keys) != 1:
+                reason = 'HEVC VPS 缺失或重定义，当前无法确认激活版本'
+                break
+            candidate = keys[0]
+            vps = parsed.store.vps_versions[candidate]
+            vps_index = parsed.store.vps_nal_index.get(candidate)
+            bindings = ((vps_index, 32), (parsed.store.sps_nal_index.get(s.sps_key), 33),
+                        (parsed.store.pps_nal_index.get(s.pps_key), 34))
+            if (any(index is None or index >= s.nal_index or index not in nals or
+                    nals[index].nal_type != kind or nals[index].parse_state != ParseState.PARSED
+                    for index, kind in bindings) or
+                    vps.vps_video_parameter_set_id != candidate[0] or
+                    sps.sps_seq_parameter_set_id != s.sps_key[0] or
+                    pps.pps_pic_parameter_set_id != s.pps_key[0] or pps.pps_seq_parameter_set_id != s.sps_key[0] or
+                    not _hevc_parameter_scope(sps, pps, vps)):
+                reason = '当前仅验证已解析 VPS 的单层渐进 Main/Main10 图像；依赖 slice、Tile、场或扩展结构未知'
+                break
+            if (h.dependent_slice_segment_flag or s.nal_type != raw.nal_type or h.slice_type_raw not in (0, 1, 2) or
+                    h.slice_pic_parameter_set_id != s.pps_key[0] or
+                    not 0 <= raw.temporal_id < sps.sps_max_sub_layers or
+                    (s.nal_type in range(16, 22) and (h.slice_type_raw != 2 or raw.temporal_id != 0)) or
+                    (s.nal_type in (19, 20) and h.slice_pic_order_cnt_lsb is not None) or
+                    (s.nal_type not in (19, 20) and (h.slice_pic_order_cnt_lsb is None or
+                     not 0 <= h.slice_pic_order_cnt_lsb < 1 << sps.log2_max_pic_order_cnt_lsb))):
+                reason = 'HEVC slice 类型、时间层或图像头字段无效'
+                break
+            output_flag = h.root.get_int('pic_output_flag') if pps.output_flag_present_flag else 1
+            prior_flag = h.root.get_int('no_output_of_prior_pics_flag') if s.nal_type in range(16, 22) else None
+            if output_flag not in (0, 1) or (s.nal_type in range(16, 22) and prior_flag not in (0, 1)):
+                reason = 'HEVC 图像输出标志未完整解析'
+                break
+            key = (s.sps_key, s.pps_key, candidate, raw.nuh_layer_id, raw.temporal_id,
+                   s.nal_type, h.slice_pic_order_cnt_lsb, output_flag, prior_flag)
+            if identity is not None and identity != key:
+                reason = 'HEVC 同一 AU 的独立 slice 图像标识不一致'
+            identity, vps_ref = key, candidate
+            addresses.append(h.slice_segment_address)
+            first_flags.append(h.first_slice_segment_in_pic_flag)
+            if not 0 <= h.slice_segment_address < sps.ctb_width * sps.ctb_height:
+                reason = 'HEVC slice 地址超出图像范围'
+        identities[au] = identity
+        raw = raw_by_au.get(au, ())
+        if ({n.index for n in raw if n.is_vcl} != {s.nal_index for s in slices} or
+                any(n.index not in nals or nals[n.index].parse_state != ParseState.PARSED
+                    for n in raw if n.nal_type in (32, 33, 34))):
+            reason = 'HEVC VCL 或参数集头部存在缺失/失败'
+        if (not addresses or addresses[0] != 0 or addresses != sorted(set(addresses)) or
+                first_flags != [1] + [0] * (len(first_flags)-1)):
+            reason = reason or 'HEVC first_slice 标志或独立 slice 地址缺失、重复或乱序'
+        packets = au_packets.get(au, set())
+        if au in bad or len(packets) != 1:
+            reason = reason or 'HEVC 访问单元跨越多个包或含不支持的 NAL 边界'
+        elif len(packet_aus[next(iter(packets))]) != 1:
+            reason = reason or 'HEVC 一个原始包包含多个访问单元，时间归属不唯一'
+        if reason:
+            result.by_au[au] = unknown(reason)
+            continue
+        ordinal = next(iter(packets))
+        row, span = ts.records[ordinal], spans[ordinal]
+        association = FrameTimestampAssociation(
+            verification_contract='hevc-full-single-layer-progressive-v1', vps_ref=vps_ref,
+            stream_index=es.origin_track, packet_ordinal=ordinal, time_base=str(ts.time_base),
+            es_sha256=lineage.es_sha256, es_size_bytes=lineage.es_size_bytes,
+            packet_es_offset=span.es_offset, packet_es_size_bytes=span.size_bytes, au_index=au,
+            nal_indices=tuple(s.nal_index for s in slices), sps_ref=slices[0].sps_key, pps_ref=slices[0].pps_key)
+        known = row.pts is not None or row.dts is not None
+        result.by_au[au] = FrameTime(row.pts, row.dts, 'verified' if known else 'unavailable',
+            '已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号' if known else
+            'HEVC 编码图像关联已核对，但原始包没有 PTS/DTS', association)
+    previous_au, previous_identity = None, None
+    for i, (au, identity) in enumerate(sorted(identities.items())):
+        if cancel is not None and i % 256 == 0:
+            cancel.raise_if_cancelled()
+        # Repeated IDRs legally have the same inferred POC. For other pictures,
+        # do not attempt to disambiguate duplicates using an LSB or PTS alone.
+        if identity is not None and identity[5] not in (19, 20) and identity == previous_identity:
+            for duplicate in (previous_au, au):
+                result.by_au[duplicate] = unknown('HEVC 相邻非 IDR 图像标识重复；时间归属保持未知')
         previous_au, previous_identity = au, identity
     return result

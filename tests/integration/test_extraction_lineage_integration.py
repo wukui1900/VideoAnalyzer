@@ -34,7 +34,7 @@ def test_real_same_pass_records_cover_exact_es_but_do_not_publish_frame_time(fix
         for light in (False, True):
             index = build_index(es, light=light)
             assert index.frame_count > 0
-            if es.codec == 'h264' and not light:
+            if es.codec in ('h264', 'hevc') and not light:
                 for e in index.entries:
                     proof = e.timestamp_association
                     assert proof is not None and e.timestamp_status == 'verified'

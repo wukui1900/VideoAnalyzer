@@ -201,6 +201,8 @@ $ va doctor
 
 ## 测试要求
 
+2026-11-12 T1b.2b.1：报告 1.5 支持 AVC/HEVC，时间关联子契约 1.1 增加 `vps_ref`（H.264 为 null，HEVC 必需）；HEVC 参数集列表包含实际 VPS。HEVC 工具对象按报告 schema 的 `$defs/HevcCodingTools` 校验，复用原工具项定义；旧独立 AVC 工具 schema 不放宽。受限完整 HEVC 索引可发布原始编码图像时间，其余结构未知，见 [HEVC 关联范围](../../../docs/hevc-timestamp-association.md)。
+
 2026-11-12 T1b.2a：报告 1.4 的每个帧项增加必需的 `timestamp_association`；`verified` 要求非空逐编码图像关联和至少一个原始时间值，未知字段为 null。CLI `frames --json` 同时输出该字段。当前仅完整 H.264 普通渐进结构可通过核验；编码图像时间不证明解码输出/显示身份。子契约及兼容范围见 [帧时间关联](../../../docs/frame-timestamp-association.md)。
 
 2026-11-12 T1b.1 补充：报告 1.3 增加必需的 `elementary_stream.extraction_lineage`（子版本 1.0），包含包序号、ES 输出范围、摘要及未验证帧关联状态。原始时间子版本仍为 2.0；CLI 回退无同次范围时明确不可用。帧时间保持 T1a 的未知语义，详见 [同次抽取证据](../../../docs/packet-es-lineage.md)。

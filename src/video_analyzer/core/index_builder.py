@@ -184,7 +184,7 @@ def _build_index_data(es, data, *, cancel, light):
     )
 
     from video_analyzer.core.timestamp_association import resolve_frame_times
-    if es.codec == 'h264' and not light and es.extraction_lineage.status == 'recorded':
+    if es.codec in ('h264', 'hevc') and not light and es.extraction_lineage.status == 'recorded':
         yield IndexProgress(done=0, total=1, stage_zh='核对帧时间关联')
     timing = resolve_frame_times(es, data, parse_result, light=light, cancel=cancel)
 

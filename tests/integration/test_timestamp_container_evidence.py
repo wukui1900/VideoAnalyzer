@@ -41,7 +41,7 @@ def test_real_audio_first_two_video_tracks_preserve_clock_and_packet_evidence(mu
         assert session.track.time_base == session.es.timestamps.time_base == Fraction(1,90000)
         assert session.es.timestamps.stream_index == 2
         report = build_report(session)
-        assert report['schema_version'] == '1.4'
+        assert report['schema_version'] == '1.5'
         timestamps = report['elementary_stream']['timestamps']
         assert timestamps['time_base'] == '1/90000' and timestamps['frame_mapping'] == 'unverified'
         for row in report['frame_index']:

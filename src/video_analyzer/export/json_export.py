@@ -18,7 +18,7 @@ from video_analyzer.core.session import AnalysisSession
 from video_analyzer.core.statistics import compute_statistics
 from video_analyzer.models.enums import AvailabilityState
 
-SCHEMA_VERSION = "1.4"
+SCHEMA_VERSION = "1.5"
 
 
 @session_operation
@@ -37,7 +37,7 @@ def build_report(session: AnalysisSession) -> dict:
         "analyzer_version": version,
         "media_source": _media_source(session),
         "elementary_stream": _elementary_stream(session, index),
-        "parameter_sets": _parameter_sets(index),
+        "parameter_sets": _parameter_sets(index, codec=session.es.codec),
         "coding_tools": (
             session.tools().to_contract_dict()
             if not index.is_light
@@ -115,12 +115,20 @@ def _elementary_stream(session: AnalysisSession, index) -> dict:
     }
 
 
-def _parameter_sets(index) -> list[dict]:
+def _parameter_sets(index, *, codec='h264') -> list[dict]:
     """参数集摘要。完整语法树不进 JSON（体积），只导出元素平铺映射。"""
     if index.parse_result is None:
         return []
     store = index.parse_result.store
     out = []
+    if codec == 'hevc':
+        for (ps_id, version), vps in sorted(store.vps_versions.items()):
+            out.append({
+                'kind': 'vps', 'ps_id': ps_id, 'version': version,
+                'first_nal_index': store.vps_nal_index[(ps_id, version)],
+                'bit_offset': vps.root.bit_offset, 'referenced_sps_version': None,
+                'elements': _elements(vps.root),
+            })
     for (ps_id, version), sps in sorted(store.sps_versions.items()):
         out.append(
             {

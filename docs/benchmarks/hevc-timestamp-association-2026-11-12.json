@@ -1,0 +1,1346 @@
+{
+  "schema_version": 1,
+  "report_type": "hevc-coded-picture-timestamp-validation",
+  "date": "2026-11-12",
+  "base_commit": "bb1f1e3713690bf0d547f25d558e580427241d1f",
+  "working_tree_dirty": true,
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "verification_contract": "hevc-full-single-layer-progressive-v1",
+  "cases": [
+    {
+      "source": "tests/fixtures/hevc_basic.mp4",
+      "source_sha256": "98c00b1fc111f331400d766fffcaf0782b9ab132ccb0b60cc550193a535f8a1e",
+      "codec": "hevc",
+      "stream_index": 0,
+      "video_ordinal": 0,
+      "profile_ids": [
+        1
+      ],
+      "luma_bit_depths": [
+        8
+      ],
+      "time_base": "1/12800",
+      "es_sha256": "096cc3ad7bb251f661182e1b9b66b06e1d11dfcabea9eb942060048ac455c9d0",
+      "frame_count": 30,
+      "verified": 30,
+      "decoded_frame_count": 30,
+      "decoded_frames_with_source_pts": 30,
+      "source_ticks_match": true,
+      "decoded_source_positions_match": true,
+      "decoded_pts_match_when_present": true,
+      "light_verified": 0,
+      "parameter_set_keys": [
+        {
+          "kind": "vps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 1
+        },
+        {
+          "kind": "sps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 2
+        },
+        {
+          "kind": "pps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 3
+        }
+      ],
+      "suffix_sei_count": 0,
+      "multiple_independent_slices": false,
+      "report_version": "1.5",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": false,
+          "byte_offset": 2410,
+          "size_bytes": 6059,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 0,
+          "dts": 0,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/12800",
+            "es_sha256": "096cc3ad7bb251f661182e1b9b66b06e1d11dfcabea9eb942060048ac455c9d0",
+            "es_size_bytes": 38065,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 6059,
+            "au_index": 0,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 3,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 6059,
+          "size_bytes": 2222,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 512,
+          "dts": 512,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/12800",
+            "es_sha256": "096cc3ad7bb251f661182e1b9b66b06e1d11dfcabea9eb942060048ac455c9d0",
+            "es_size_bytes": 38065,
+            "packet_es_offset": 6059,
+            "packet_es_size_bytes": 2222,
+            "au_index": 1,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "tests/fixtures/hevc_basic.mkv",
+      "source_sha256": "839882297f88f50b40a73c3fefc0995461c643c0c5136ae5055251d2ebade2de",
+      "codec": "hevc",
+      "stream_index": 0,
+      "video_ordinal": 0,
+      "profile_ids": [
+        1
+      ],
+      "luma_bit_depths": [
+        8
+      ],
+      "time_base": "1/1000",
+      "es_sha256": "096cc3ad7bb251f661182e1b9b66b06e1d11dfcabea9eb942060048ac455c9d0",
+      "frame_count": 30,
+      "verified": 30,
+      "decoded_frame_count": 30,
+      "decoded_frames_with_source_pts": 30,
+      "source_ticks_match": true,
+      "decoded_source_positions_match": true,
+      "decoded_pts_match_when_present": true,
+      "light_verified": 0,
+      "parameter_set_keys": [
+        {
+          "kind": "vps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 1
+        },
+        {
+          "kind": "sps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 2
+        },
+        {
+          "kind": "pps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 3
+        }
+      ],
+      "suffix_sei_count": 0,
+      "multiple_independent_slices": false,
+      "report_version": "1.5",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": false,
+          "byte_offset": 2410,
+          "size_bytes": 6059,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 0,
+          "dts": null,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/1000",
+            "es_sha256": "096cc3ad7bb251f661182e1b9b66b06e1d11dfcabea9eb942060048ac455c9d0",
+            "es_size_bytes": 38065,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 6059,
+            "au_index": 0,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 3,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 6059,
+          "size_bytes": 2222,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 40,
+          "dts": null,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/1000",
+            "es_sha256": "096cc3ad7bb251f661182e1b9b66b06e1d11dfcabea9eb942060048ac455c9d0",
+            "es_size_bytes": 38065,
+            "packet_es_offset": 6059,
+            "packet_es_size_bytes": 2222,
+            "au_index": 1,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "tests/fixtures/hevc_basic.ts",
+      "source_sha256": "4f75f6bb756d9bc1a6cecea41e9e0c09b7179ceec4652f0d78ed69abe19f9ff9",
+      "codec": "hevc",
+      "stream_index": 0,
+      "video_ordinal": 0,
+      "profile_ids": [
+        1
+      ],
+      "luma_bit_depths": [
+        8
+      ],
+      "time_base": "1/90000",
+      "es_sha256": "98d419636980a4b6b2e9522cb5cc380a96011a29979378803ed06647dc07f019",
+      "frame_count": 30,
+      "verified": 30,
+      "decoded_frame_count": 30,
+      "decoded_frames_with_source_pts": 30,
+      "source_ticks_match": true,
+      "decoded_source_positions_match": true,
+      "decoded_pts_match_when_present": true,
+      "light_verified": 0,
+      "parameter_set_keys": [
+        {
+          "kind": "vps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 2
+        },
+        {
+          "kind": "sps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 3
+        },
+        {
+          "kind": "pps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 4
+        }
+      ],
+      "suffix_sei_count": 0,
+      "multiple_independent_slices": false,
+      "report_version": "1.5",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": false,
+          "byte_offset": 2417,
+          "size_bytes": 6066,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 126000,
+          "dts": 126000,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "98d419636980a4b6b2e9522cb5cc380a96011a29979378803ed06647dc07f019",
+            "es_size_bytes": 38275,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 6066,
+            "au_index": 0,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 3,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 6073,
+          "size_bytes": 2229,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 129600,
+          "dts": 129600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "98d419636980a4b6b2e9522cb5cc380a96011a29979378803ed06647dc07f019",
+            "es_size_bytes": 38275,
+            "packet_es_offset": 6066,
+            "packet_es_size_bytes": 2229,
+            "au_index": 1,
+            "nal_indices": [
+              7
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "/tmp/va-hevc-timing-proof-wwo2zevo/main10/main10.mp4",
+      "source_sha256": "593ab79a7b870865f44be0f476d14960393adca9a4741b1121593ba842f182b8",
+      "codec": "hevc",
+      "stream_index": 0,
+      "video_ordinal": 0,
+      "profile_ids": [
+        2
+      ],
+      "luma_bit_depths": [
+        10
+      ],
+      "time_base": "1/90000",
+      "es_sha256": "55055a0c8ae69696b1ceb4051381153877e74a557a3d163ad126ca076c8dda7d",
+      "frame_count": 20,
+      "verified": 20,
+      "decoded_frame_count": 18,
+      "decoded_frames_with_source_pts": 18,
+      "source_ticks_match": true,
+      "decoded_source_positions_match": true,
+      "decoded_pts_match_when_present": true,
+      "light_verified": 0,
+      "parameter_set_keys": [
+        {
+          "kind": "vps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 0
+        },
+        {
+          "kind": "sps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 1
+        },
+        {
+          "kind": "pps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 2
+        }
+      ],
+      "suffix_sei_count": 0,
+      "multiple_independent_slices": false,
+      "report_version": "1.5",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": false,
+          "byte_offset": 2486,
+          "size_bytes": 6148,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": -7200,
+          "dts": -7200,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "55055a0c8ae69696b1ceb4051381153877e74a557a3d163ad126ca076c8dda7d",
+            "es_size_bytes": 29002,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 6148,
+            "au_index": 0,
+            "nal_indices": [
+              7
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 3,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 6148,
+          "size_bytes": 2041,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": -3600,
+          "dts": -3600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "55055a0c8ae69696b1ceb4051381153877e74a557a3d163ad126ca076c8dda7d",
+            "es_size_bytes": 29002,
+            "packet_es_offset": 6148,
+            "packet_es_size_bytes": 2041,
+            "au_index": 1,
+            "nal_indices": [
+              8
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "/tmp/va-hevc-timing-proof-wwo2zevo/slices/slices-hash.mp4",
+      "source_sha256": "4cc2d4a7a6ae9418ff54a324a9c7468e98fbe9ab46195cb6cd86bc9ce1724aa0",
+      "codec": "hevc",
+      "stream_index": 0,
+      "video_ordinal": 0,
+      "profile_ids": [
+        1
+      ],
+      "luma_bit_depths": [
+        8
+      ],
+      "time_base": "1/90000",
+      "es_sha256": "ccc5963c8c7a535ecfe499d4929b6702d37ded8ec34fba43cccee95b379f21e0",
+      "frame_count": 4,
+      "verified": 4,
+      "decoded_frame_count": 4,
+      "decoded_frames_with_source_pts": 4,
+      "source_ticks_match": true,
+      "decoded_source_positions_match": true,
+      "decoded_pts_match_when_present": true,
+      "light_verified": 0,
+      "parameter_set_keys": [
+        {
+          "kind": "vps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 0
+        },
+        {
+          "kind": "sps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 1
+        },
+        {
+          "kind": "pps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 2
+        }
+      ],
+      "suffix_sei_count": 4,
+      "multiple_independent_slices": true,
+      "report_version": "1.5",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": false,
+          "byte_offset": 2423,
+          "size_bytes": 4253,
+          "slice_count": 2,
+          "slice_qp": 33.0,
+          "pts": 0,
+          "dts": -7200,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "ccc5963c8c7a535ecfe499d4929b6702d37ded8ec34fba43cccee95b379f21e0",
+            "es_size_bytes": 5750,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 4253,
+            "au_index": 0,
+            "nal_indices": [
+              4,
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 3,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 4253,
+          "size_bytes": 696,
+          "slice_count": 2,
+          "slice_qp": 33.0,
+          "pts": 10800,
+          "dts": -3600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "ccc5963c8c7a535ecfe499d4929b6702d37ded8ec34fba43cccee95b379f21e0",
+            "es_size_bytes": 5750,
+            "packet_es_offset": 4253,
+            "packet_es_size_bytes": 696,
+            "au_index": 1,
+            "nal_indices": [
+              7,
+              8
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "/tmp/va-hevc-timing-proof-wwo2zevo/tracks/two-hevc.mp4",
+      "source_sha256": "600909506559d2f726fa27be53eb23b39169d11212e485ca2a0e999db444cbe3",
+      "codec": "hevc",
+      "stream_index": 1,
+      "video_ordinal": 0,
+      "profile_ids": [
+        1
+      ],
+      "luma_bit_depths": [
+        8
+      ],
+      "time_base": "1/90000",
+      "es_sha256": "3b05228a8aa73193cdefd6bf82bab348ac325dffcf6ebd98d600105cbb0cb373",
+      "frame_count": 10,
+      "verified": 10,
+      "decoded_frame_count": 10,
+      "decoded_frames_with_source_pts": 10,
+      "source_ticks_match": true,
+      "decoded_source_positions_match": true,
+      "decoded_pts_match_when_present": true,
+      "light_verified": 0,
+      "parameter_set_keys": [
+        {
+          "kind": "vps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 0
+        },
+        {
+          "kind": "sps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 1
+        },
+        {
+          "kind": "pps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 2
+        }
+      ],
+      "suffix_sei_count": 0,
+      "multiple_independent_slices": false,
+      "report_version": "1.5",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": false,
+          "byte_offset": 2419,
+          "size_bytes": 3476,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 0,
+          "dts": -7200,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 1,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "3b05228a8aa73193cdefd6bf82bab348ac325dffcf6ebd98d600105cbb0cb373",
+            "es_size_bytes": 4954,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 3476,
+            "au_index": 0,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 3,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 3476,
+          "size_bytes": 349,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 10800,
+          "dts": -3600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 1,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "3b05228a8aa73193cdefd6bf82bab348ac325dffcf6ebd98d600105cbb0cb373",
+            "es_size_bytes": 4954,
+            "packet_es_offset": 3476,
+            "packet_es_size_bytes": 349,
+            "au_index": 1,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "/tmp/va-hevc-timing-proof-wwo2zevo/tracks/two-hevc.mp4",
+      "source_sha256": "600909506559d2f726fa27be53eb23b39169d11212e485ca2a0e999db444cbe3",
+      "codec": "hevc",
+      "stream_index": 2,
+      "video_ordinal": 1,
+      "profile_ids": [
+        1
+      ],
+      "luma_bit_depths": [
+        8
+      ],
+      "time_base": "1/90000",
+      "es_sha256": "3b05228a8aa73193cdefd6bf82bab348ac325dffcf6ebd98d600105cbb0cb373",
+      "frame_count": 10,
+      "verified": 10,
+      "decoded_frame_count": 10,
+      "decoded_frames_with_source_pts": 10,
+      "source_ticks_match": true,
+      "decoded_source_positions_match": true,
+      "decoded_pts_match_when_present": true,
+      "light_verified": 0,
+      "parameter_set_keys": [
+        {
+          "kind": "vps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 0
+        },
+        {
+          "kind": "sps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 1
+        },
+        {
+          "kind": "pps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 2
+        }
+      ],
+      "suffix_sei_count": 0,
+      "multiple_independent_slices": false,
+      "report_version": "1.5",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": false,
+          "byte_offset": 2419,
+          "size_bytes": 3476,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 0,
+          "dts": -7200,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 2,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "3b05228a8aa73193cdefd6bf82bab348ac325dffcf6ebd98d600105cbb0cb373",
+            "es_size_bytes": 4954,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 3476,
+            "au_index": 0,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 3,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 3476,
+          "size_bytes": 349,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 10800,
+          "dts": -3600,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 2,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "3b05228a8aa73193cdefd6bf82bab348ac325dffcf6ebd98d600105cbb0cb373",
+            "es_size_bytes": 4954,
+            "packet_es_offset": 3476,
+            "packet_es_size_bytes": 349,
+            "au_index": 1,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "/tmp/va-hevc-timing-proof-wwo2zevo/vfr/vfr-hevc.mp4",
+      "source_sha256": "017ecd29cd13971e797e5ef9602313f30863a5860fe6559df0d75a3f40a272ef",
+      "codec": "hevc",
+      "stream_index": 0,
+      "video_ordinal": 0,
+      "profile_ids": [
+        1
+      ],
+      "luma_bit_depths": [
+        8
+      ],
+      "time_base": "1/90000",
+      "es_sha256": "3b05228a8aa73193cdefd6bf82bab348ac325dffcf6ebd98d600105cbb0cb373",
+      "frame_count": 10,
+      "verified": 10,
+      "decoded_frame_count": 9,
+      "decoded_frames_with_source_pts": 9,
+      "source_ticks_match": true,
+      "decoded_source_positions_match": true,
+      "decoded_pts_match_when_present": true,
+      "light_verified": 0,
+      "parameter_set_keys": [
+        {
+          "kind": "vps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 0
+        },
+        {
+          "kind": "sps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 1
+        },
+        {
+          "kind": "pps",
+          "ps_id": 0,
+          "version": 1,
+          "first_nal_index": 2
+        }
+      ],
+      "suffix_sei_count": 0,
+      "multiple_independent_slices": false,
+      "report_version": "1.5",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": false,
+          "byte_offset": 2419,
+          "size_bytes": 3476,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 90000,
+          "dts": 82800,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 0,
+            "time_base": "1/90000",
+            "es_sha256": "3b05228a8aa73193cdefd6bf82bab348ac325dffcf6ebd98d600105cbb0cb373",
+            "es_size_bytes": 4954,
+            "packet_es_offset": 0,
+            "packet_es_size_bytes": 3476,
+            "au_index": 0,
+            "nal_indices": [
+              4
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        },
+        {
+          "decode_order": 1,
+          "display_order": 3,
+          "poc": 3,
+          "frame_type": "P",
+          "is_idr": false,
+          "is_reference": false,
+          "byte_offset": 3476,
+          "size_bytes": 349,
+          "slice_count": 1,
+          "slice_qp": 33.0,
+          "pts": 100800,
+          "dts": 86400,
+          "timestamp_status": "verified",
+          "timestamp_reason_zh": "已核对 ES 摘要、包/AU、VPS 和单层渐进 HEVC 图像标识；原始 ticks 不代表解码输出序号",
+          "timestamp_association": {
+            "schema_version": "1.1",
+            "verification_contract": "hevc-full-single-layer-progressive-v1",
+            "subject": "primary_coded_picture",
+            "provider": "pyav",
+            "stream_index": 0,
+            "packet_ordinal": 1,
+            "time_base": "1/90000",
+            "es_sha256": "3b05228a8aa73193cdefd6bf82bab348ac325dffcf6ebd98d600105cbb0cb373",
+            "es_size_bytes": 4954,
+            "packet_es_offset": 3476,
+            "packet_es_size_bytes": 349,
+            "au_index": 1,
+            "nal_indices": [
+              5
+            ],
+            "sps_ref": [
+              0,
+              1
+            ],
+            "pps_ref": [
+              0,
+              1
+            ],
+            "vps_ref": [
+              0,
+              1
+            ]
+          },
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "source": "/tmp/va-hevc-timing-proof-wwo2zevo/still/mainstill.mp4",
+      "source_sha256": "b3647b63488e575f21418c4655cd72a45669a5fd5f7d8abfb303f718ec39b250",
+      "codec": "hevc",
+      "requested_encoder_profile": "mainstillpicture",
+      "profile_ids": [
+        4
+      ],
+      "frame_count": 1,
+      "verified": 0,
+      "rejection_expected": true,
+      "reason": "当前仅验证已解析 VPS 的单层渐进 Main/Main10 图像；依赖 slice、Tile、场或扩展结构未知",
+      "frame_samples": [
+        {
+          "decode_order": 0,
+          "display_order": 0,
+          "poc": 0,
+          "frame_type": "I",
+          "is_idr": true,
+          "is_reference": false,
+          "byte_offset": 4810,
+          "size_bytes": 5944,
+          "slice_count": 1,
+          "slice_qp": 25.0,
+          "pts": null,
+          "dts": null,
+          "timestamp_status": "unverified",
+          "timestamp_reason_zh": "当前仅验证已解析 VPS 的单层渐进 Main/Main10 图像；依赖 slice、Tile、场或扩展结构未知",
+          "timestamp_association": null,
+          "legacy_timestamp_claim": null,
+          "sps_ref": [
+            0,
+            1
+          ],
+          "pps_ref": [
+            0,
+            1
+          ]
+        }
+      ],
+      "generation_command": [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=64x64:rate=25:duration=0.04",
+        "-frames:v",
+        "1",
+        "-c:v",
+        "libx265",
+        "-profile:v",
+        "mainstillpicture",
+        "-x265-params",
+        "log-level=error:pools=1:frame-threads=1",
+        "/tmp/va-hevc-timing-proof-wwo2zevo/still/mainstill.mp4"
+      ]
+    }
+  ],
+  "note": "Sources generated under /tmp and all owned ES snapshots were cleaned up. Coded-picture time does not establish decoder output/display, pixel/block/POC identity, a global LSB mapping, or Windows performance acceptance. Only the stated single-layer progressive HEVC contract is admitted; dependent segments, tiles, fields, extensions and VPS redefinitions remain unknown.",
+  "regression": {
+    "passed": 1274,
+    "skipped": 29,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit tests/gui tests/contract tests/integration/test_cli_contract.py tests/integration/test_cli_lifecycle.py tests/integration/test_git_ffmpeg_workflow.py tests/integration/test_demux.py tests/integration/test_backend_parity.py tests/integration/test_timestamp_container_evidence.py tests/integration/test_extraction_lineage_integration.py tests/integration/test_hevc_timestamp_evidence.py tests/integration/test_hevc_blockdata.py tests/integration/test_hevc_cross_validation.py tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_block_cache.py tests/native/test_vvc_timestamp_lineage.py -q --disable-warnings",
+    "note": "Optional backend and serial-test skip conditions remain explicit; Linux/offscreen validation does not establish Windows acceptance."
+  },
+  "focused_regression": {
+    "passed": 176,
+    "skipped": 0,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit/test_hevc_timestamp_association.py tests/unit/test_frame_time_association.py tests/unit/test_timestamp_evidence.py tests/unit/test_extraction_lineage.py tests/integration/test_hevc_timestamp_evidence.py tests/integration/test_extraction_lineage_integration.py tests/integration/test_timestamp_container_evidence.py tests/contract/test_hevc_timestamp_schema.py tests/contract/test_timestamp_schema.py tests/contract/test_stream_analysis_schema.py tests/gui/test_frame_timestamp_provenance.py tests/native/test_vvc_timestamp_lineage.py -q --disable-warnings",
+    "note": "Overlaps the broad run; counts must not be added."
+  },
+  "cli_validation": {
+    "frames": 30,
+    "verified_coded_picture_times": 30,
+    "vps_ref": [
+      0,
+      1
+    ],
+    "frames_command": ".venv/bin/python -m video_analyzer.cli.main frames tests/fixtures/hevc_basic.mp4 --json",
+    "tools_command": ".venv/bin/python -m video_analyzer.cli.main tools tests/fixtures/hevc_basic.mp4 --json",
+    "tools_schema": "stream-analysis.v1.schema.json#/$defs/HevcCodingTools"
+  }
+}

@@ -29,8 +29,9 @@ AU_DELIMITER_TYPES = frozenset({6, 7, 8, 9, 13, 14, 15})
 
 # HEVC（§7.4.2.2）：VCL 是 0–31，非 VCL 是 32–63
 HEVC_VCL_TYPES = frozenset(range(0, 32))
-HEVC_AU_DELIMITER_TYPES = frozenset({32, 33, 34, 35, 39, 40})
-"""VPS/SPS/PPS/AUD/前缀SEI/后缀SEI —— 出现在 VCL 之后时标志新 AU。"""
+HEVC_AU_DELIMITER_TYPES = frozenset({32, 33, 34, 35, 39})
+"""VPS/SPS/PPS/AUD/前缀 SEI —— 出现在 VCL 之后时标志新 AU。
+后缀 SEI(40) 属于当前 AU，不为下一图像开号。"""
 
 # VVC/H.266（§7.4.2.2）：VCL 是 0–11，非 VCL 是 12–31。
 # **与 HEVC 的分界线不同** —— HEVC 在 32 处分界，VVC 在 12 处。

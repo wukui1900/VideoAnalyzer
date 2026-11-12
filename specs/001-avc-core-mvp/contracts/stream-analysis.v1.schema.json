@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/wendong/video_analyzer/contracts/stream-analysis.v1.schema.json",
-  "title": "流分析报告 v1.0–1.4",
+  "title": "流分析报告 v1.0–1.5",
   "description": "FR-037：导出的流分析 JSON。含容器信息、参数集、工具清单、逐帧索引与统计。",
   "allOf": [
     {
@@ -12,7 +12,8 @@
               "1.1",
               "1.2",
               "1.3",
-              "1.4"
+              "1.4",
+              "1.5"
             ]
           }
         }
@@ -58,7 +59,12 @@
       "if": {
         "properties": {
           "schema_version": {
-            "enum": ["1.2", "1.3", "1.4"]
+            "enum": [
+              "1.2",
+              "1.3",
+              "1.4",
+              "1.5"
+            ]
           }
         }
       },
@@ -99,10 +105,24 @@
       }
     },
     {
-      "if": { "properties": { "schema_version": { "enum": ["1.3", "1.4"] } } },
+      "if": {
+        "properties": {
+          "schema_version": {
+            "enum": [
+              "1.3",
+              "1.4",
+              "1.5"
+            ]
+          }
+        }
+      },
       "then": {
         "properties": {
-          "elementary_stream": { "required": ["extraction_lineage"] }
+          "elementary_stream": {
+            "required": [
+              "extraction_lineage"
+            ]
+          }
         }
       }
     },
@@ -110,7 +130,10 @@
       "if": {
         "properties": {
           "schema_version": {
-            "const": "1.4"
+            "enum": [
+              "1.4",
+              "1.5"
+            ]
           }
         }
       },
@@ -181,6 +204,179 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "enum": [
+              "1.0",
+              "1.1",
+              "1.2",
+              "1.3",
+              "1.4"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "elementary_stream": {
+            "properties": {
+              "codec": {
+                "const": "h264"
+              }
+            }
+          },
+          "coding_tools": {
+            "properties": {
+              "codec": {
+                "const": "h264"
+              }
+            }
+          },
+          "parameter_sets": {
+            "items": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "sps",
+                    "pps"
+                  ]
+                }
+              }
+            }
+          },
+          "frame_index": {
+            "items": {
+              "properties": {
+                "timestamp_association": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "properties": {
+                        "verification_contract": {
+                          "const": "h264-full-progressive-v1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": "1.5"
+          },
+          "elementary_stream": {
+            "properties": {
+              "codec": {
+                "const": "h264"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "coding_tools": {
+            "properties": {
+              "codec": {
+                "const": "h264"
+              }
+            }
+          },
+          "frame_index": {
+            "items": {
+              "properties": {
+                "timestamp_association": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "vps_ref"
+                      ],
+                      "properties": {
+                        "schema_version": {
+                          "const": "1.1"
+                        },
+                        "verification_contract": {
+                          "const": "h264-full-progressive-v1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": "1.5"
+          },
+          "elementary_stream": {
+            "properties": {
+              "codec": {
+                "const": "hevc"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "coding_tools": {
+            "properties": {
+              "codec": {
+                "const": "hevc"
+              }
+            }
+          },
+          "frame_index": {
+            "items": {
+              "properties": {
+                "timestamp_association": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "vps_ref"
+                      ],
+                      "properties": {
+                        "schema_version": {
+                          "const": "1.1"
+                        },
+                        "verification_contract": {
+                          "const": "hevc-full-single-layer-progressive-v1"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "type": "object",
@@ -205,7 +401,8 @@
         "1.1",
         "1.2",
         "1.3",
-        "1.4"
+        "1.4",
+        "1.5"
       ]
     },
     "generated_at": { "type": "string", "format": "date-time" },
@@ -217,8 +414,15 @@
       "items": { "$ref": "#/$defs/ParameterSetSummary" }
     },
     "coding_tools": {
-      "description": "结构见 coding-tools.v1.schema.json",
-      "$ref": "coding-tools.v1.schema.json"
+      "description": "AVC 使用原 v1 工具契约；HEVC 复用工具项结构并保留编码标识",
+      "oneOf": [
+        {
+          "$ref": "coding-tools.v1.schema.json"
+        },
+        {
+          "$ref": "#/$defs/HevcCodingTools"
+        }
+      ]
     },
     "frame_index": {
       "type": "array",
@@ -378,7 +582,12 @@
       "required": ["codec", "format", "size_bytes", "timestamps"],
       "additionalProperties": false,
       "properties": {
-        "codec": { "enum": ["h264"] },
+        "codec": {
+          "enum": [
+            "h264",
+            "hevc"
+          ]
+        },
         "format": { "enum": ["annexb", "obu"] },
         "size_bytes": { "type": "integer", "minimum": 0 },
         "exported_path": { "type": ["string", "null"] },
@@ -506,7 +715,13 @@
       "required": ["kind", "ps_id", "version", "first_nal_index", "elements"],
       "additionalProperties": false,
       "properties": {
-        "kind": { "enum": ["sps", "pps"] },
+        "kind": {
+          "enum": [
+            "sps",
+            "pps",
+            "vps"
+          ]
+        },
         "ps_id": { "type": "integer", "minimum": 0 },
         "version": {
           "type": "integer",
@@ -1015,17 +1230,23 @@
       ]
     },
     "FrameTimestampAssociation": {
-      "description": "Audit reference for the bounded H.264 full-index timing contract.",
+      "description": "Audit reference for the bounded full-index coded-picture timing contracts.",
       "properties": {
         "schema_version": {
-          "const": "1.0",
-          "default": "1.0",
+          "default": "1.1",
+          "enum": [
+            "1.0",
+            "1.1"
+          ],
           "title": "Schema Version",
           "type": "string"
         },
         "verification_contract": {
-          "const": "h264-full-progressive-v1",
           "default": "h264-full-progressive-v1",
+          "enum": [
+            "h264-full-progressive-v1",
+            "hevc-full-single-layer-progressive-v1"
+          ],
           "title": "Verification Contract",
           "type": "string"
         },
@@ -1115,6 +1336,28 @@
           ],
           "title": "Pps Ref",
           "type": "array"
+        },
+        "vps_ref": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vps Ref"
         }
       },
       "required": [
@@ -1136,7 +1379,84 @@
       ],
       "title": "FrameTimestampAssociation",
       "type": "object",
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "schema_version": {
+                "const": "1.1"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "vps_ref"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verification_contract": {
+                "const": "hevc-full-single-layer-progressive-v1"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "vps_ref"
+            ],
+            "properties": {
+              "schema_version": {
+                "const": "1.1"
+              },
+              "vps_ref": {
+                "type": "array"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verification_contract": {
+                "const": "h264-full-progressive-v1"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "vps_ref": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "HevcCodingTools": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "codec",
+        "tools"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "codec": {
+          "const": "hevc"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "coding-tools.v1.schema.json#/$defs/CodingToolReport"
+          }
+        }
+      }
     }
   }
 }

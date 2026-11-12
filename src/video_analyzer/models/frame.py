@@ -22,12 +22,12 @@ class LegacyTimestampClaim:
 
 
 class FrameTimestampAssociation(BaseModel):
-    """Audit reference for the bounded H.264 full-index timing contract."""
+    """Audit reference for the bounded full-index coded-picture timing contracts."""
 
     model_config = {'frozen': True}
 
-    schema_version: Literal['1.0'] = '1.0'
-    verification_contract: Literal['h264-full-progressive-v1'] = 'h264-full-progressive-v1'
+    schema_version: Literal['1.0', '1.1'] = '1.1'
+    verification_contract: Literal['h264-full-progressive-v1', 'hevc-full-single-layer-progressive-v1'] = 'h264-full-progressive-v1'
     subject: Literal['primary_coded_picture'] = 'primary_coded_picture'
     provider: Literal['pyav'] = 'pyav'
     stream_index: int = Field(ge=0)
@@ -41,9 +41,15 @@ class FrameTimestampAssociation(BaseModel):
     nal_indices: tuple[int, ...] = Field(min_length=1)
     sps_ref: tuple[int, int]
     pps_ref: tuple[int, int]
+    vps_ref: tuple[int, int] | None = None
 
     @model_validator(mode='after')
     def validate_binding(self):
+        if self.verification_contract == 'hevc-full-single-layer-progressive-v1':
+            if self.schema_version != '1.1' or self.vps_ref is None:
+                raise ValueError('HEVC 时间关联需要新版 VPS 引用')
+        elif self.vps_ref is not None:
+            raise ValueError('H.264 时间关联不能包含 VPS 引用')
         try:
             clock = Fraction(self.time_base)
         except (ValueError, ZeroDivisionError) as exc:
