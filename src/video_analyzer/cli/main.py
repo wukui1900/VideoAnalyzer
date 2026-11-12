@@ -317,6 +317,8 @@ def cmd_frames(args: argparse.Namespace) -> int:
                         'legacy_timestamp_claim': e.model_dump(include={'legacy_timestamp_claim'})['legacy_timestamp_claim'],
                         "sps_ref": list(e.sps_ref) if e.sps_ref else None,
                         "pps_ref": list(e.pps_ref) if e.pps_ref else None,
+                        **({'picture_identity':e.picture_identity.model_dump(mode='json')}
+                           if e.picture_identity is not None else {}),
                     }
                     for e in entries
                 ],
@@ -519,7 +521,11 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         basename = Path(args.input).stem
         written: list[Path] = []
 
-        json_path = write_report(session, out_dir / f"{basename}_analysis.json")
+        from video_analyzer.export.json_export import UnsupportedReportError
+        try:
+            json_path = write_report(session, out_dir / f"{basename}_analysis.json")
+        except UnsupportedReportError as exc:
+            raise _CliExit(str(exc), EXIT_UNSUPPORTED) from exc
         written.append(json_path)
 
         csv_path = None

@@ -96,6 +96,10 @@ class SliceHeader:
     ph_gdr_pic_flag: int = 0
     ph_inter_slice_allowed_flag: int = 0
     root: SyntaxNode | None = None
+    ph_non_ref_pic_flag: int = 0
+    ph_poc_msb_present_flag: int = 0
+    ph_poc_msb_cycle_val: int | None = None
+    ph_recovery_poc_cnt: int | None = None
 
     @property
     def slice_type_zh(self) -> str:
@@ -141,9 +145,13 @@ def parse_slice_header(
     with tb.structure("slice_layer_rbsp"):
         ph_in_sh = tb.flag("sh_picture_header_in_slice_header_flag")
 
-        ph = _PhFields()
-        if ph_in_sh:
-            ph = _parse_picture_header(tb, sps=sps, pps=pps, nal_type=nal_type)
+        if not ph_in_sh:
+            raise NotImplementedError('SH 未内嵌 PH；独立图像头尚未关联，不能使用默认 POC/PPS')
+        if any(getattr(sps, 'extra_sh_bits', ())):
+            raise NotImplementedError('带额外 SH 位的图像头尚未覆盖')
+        if getattr(pps, 'root', None) is not None and pps.root.get_int('pps_output_flag_present_flag'):
+            raise NotImplementedError('PH 的显式图像输出标志尚未解析，不能猜测其后字段')
+        ph = _parse_picture_header(tb, sps=sps, pps=pps, nal_type=nal_type)
 
         # sh_subpic_id / sh_slice_address 在无子图像无 tile 时不存在
         if not pps.pps_no_pic_partition_flag or pps.pps_num_slices > 1:
@@ -247,6 +255,10 @@ def parse_slice_header(
             scaling_list_id=ph.ph_scaling_list_aps_id,
         ),
         root=tb.root(),
+        ph_non_ref_pic_flag=ph.ph_non_ref_pic_flag,
+        ph_poc_msb_present_flag=ph.ph_poc_msb_present_flag,
+        ph_poc_msb_cycle_val=ph.ph_poc_msb_cycle_val,
+        ph_recovery_poc_cnt=ph.ph_recovery_poc_cnt,
     )
 
 
@@ -263,6 +275,10 @@ class _PhFields:
     ph_lmcs_aps_id: int | None = None
     ph_scaling_list_aps_id: int | None = None
     ph_temporal_mvp_enabled_flag: int = 0
+    ph_non_ref_pic_flag: int = 0
+    ph_poc_msb_present_flag: int = 0
+    ph_poc_msb_cycle_val: int | None = None
+    ph_recovery_poc_cnt: int | None = None
 
 
 def _parse_picture_header(tb: TreeBuilder, *, sps, pps, nal_type: int) -> _PhFields:
@@ -272,7 +288,7 @@ def _parse_picture_header(tb: TreeBuilder, *, sps, pps, nal_type: int) -> _PhFie
     """
     ph = _PhFields()
     ph.ph_gdr_or_irap_pic_flag = tb.flag("ph_gdr_or_irap_pic_flag")
-    tb.flag("ph_non_ref_pic_flag")
+    ph.ph_non_ref_pic_flag = tb.flag("ph_non_ref_pic_flag")
     if ph.ph_gdr_or_irap_pic_flag:
         ph.ph_gdr_pic_flag = tb.flag("ph_gdr_pic_flag")
     ph.ph_inter_slice_allowed_flag = tb.flag("ph_inter_slice_allowed_flag")
@@ -283,11 +299,15 @@ def _parse_picture_header(tb: TreeBuilder, *, sps, pps, nal_type: int) -> _PhFie
         "ph_pic_order_cnt_lsb", sps.sps_log2_max_pic_order_cnt_lsb_minus4 + 4
     )
     if ph.ph_gdr_pic_flag:
-        tb.ue("ph_recovery_poc_cnt")
+        ph.ph_recovery_poc_cnt = tb.ue("ph_recovery_poc_cnt")
 
-    # sps_poc_msb_cycle_flag 为 1 时才有该字段。Sps 未保留该标志
-    # （解析时已消耗），此处按 vvenc 的默认（0）处理 —— 若遇到
-    # 启用的流，slice header 会因字段错位而报错，届时补该字段到 Sps。
+    for i, present in enumerate(getattr(sps, 'extra_ph_bits', ())):
+        if present:
+            tb.flag(f'ph_extra_bit[{i}]')
+    if getattr(sps, 'sps_poc_msb_cycle_flag', 0):
+        ph.ph_poc_msb_present_flag = tb.flag('ph_poc_msb_present_flag')
+        if ph.ph_poc_msb_present_flag:
+            ph.ph_poc_msb_cycle_val = tb.f('ph_poc_msb_cycle_val', sps.sps_poc_msb_cycle_len_minus1 + 1)
 
     if sps.sps_alf_enabled_flag and _alf_info_in_ph(pps):
         raise NotImplementedError("ALF 信息在 PH 中的形式尚未解析")

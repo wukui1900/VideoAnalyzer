@@ -47,6 +47,7 @@ class StreamIndex:
     parse_result: Any | None = None
     """语法层解析结果 —— 类型随 codec 而异（h264/hevc 各有自己的 ParseResult）。"""
     issues: tuple[AnalysisIssue, ...] = ()
+    source_stamp: tuple | None = None
     is_light: bool = False
     """轻量索引：poc/slice_qp/参数集引用为 None，工具识别不可用。
 
@@ -150,7 +151,14 @@ def build_index_iter(
 
         def publish(items):
             for item in items:
+                if isinstance(item, StreamIndex) and snapshot_unchanged() and es.codec == 'vvc':
+                    item.source_stamp = initial_signature
                 if isinstance(item, StreamIndex) and not snapshot_unchanged():
+                    if es.codec == 'vvc':
+                        item.entries = tuple(e.model_copy(update=dict(poc=None,display_order=None,
+                            picture_identity=e.picture_identity.model_copy(update=dict(status='unknown',poc=None,
+                                reason_zh='索引期间 VVC 输入发生变化')) if e.picture_identity is not None else None))
+                            for e in item.entries)
                     item.entries = tuple(e.model_copy(update=dict(pts=None, dts=None,
                         timestamp_status='unverified' if es.timestamps.availability.ok else 'unavailable',
                         timestamp_reason_zh='索引期间 ES 文件发生变化；拒绝发布帧时间',
@@ -187,9 +195,14 @@ def _build_index_data(es, data, *, cancel, light):
     if es.codec in ('h264', 'hevc') and not light and es.extraction_lineage.status == 'recorded':
         yield IndexProgress(done=0, total=1, stage_zh='核对帧时间关联')
     timing = resolve_frame_times(es, data, parse_result, light=light, cancel=cancel)
+    identities = {}
+    if es.codec == 'vvc':
+        from video_analyzer.core.vvc_identity import resolve_vvc_identities
+        identities = resolve_vvc_identities(parse_result,light=light,cancel=cancel)
+
 
     if light:
-        yield from _build_light(es, parse_result, backend, cancel=cancel, timing=timing)
+        yield from _build_light(es, parse_result, backend, cancel=cancel, timing=timing, identities=identities)
         return
 
     slices_by_au = parse_result.slices_by_au()
@@ -214,7 +227,7 @@ def _build_index_data(es, data, *, cancel, light):
 
         # IRAP 判定走 registry —— 判定依据因标准而异（H.264 看 nal_type==5、
         # HEVC 看 16–23、AV1 看 frame_type），属语法层知识
-        is_idr = backend.is_irap(nal_type=first.nal_type, header=header)
+        is_idr = (getattr(backend, 'is_idr', None) or backend.is_irap)(nal_type=first.nal_type, header=header)
         if is_idr:
             # PocState 用 reset_at_idr，HevcPocState 用 reset
             reset = getattr(poc_state, "reset_at_idr", None) or poc_state.reset
@@ -235,6 +248,8 @@ def _build_index_data(es, data, *, cancel, light):
                 )
             except Exception:  # noqa: BLE001 — POC 算不出不该阻断索引
                 poc = None
+        if es.codec == 'vvc':
+            poc = identities[au].poc
         pocs.append(poc)
 
         # 多 slice 时 QP 取均值；参数集缺失则为 None（不猜）
@@ -253,7 +268,9 @@ def _build_index_data(es, data, *, cancel, light):
                 poc=poc,
                 frame_type=header.frame_type,
                 is_idr=is_idr,
-                is_reference=None if nal is None else nal.nal_ref_idc != 0,
+                is_reference=(not header.ph_non_ref_pic_flag if identities[au].status == 'derived' else None)
+                    if es.codec == 'vvc' else (None if nal is None else nal.nal_ref_idc != 0),
+                picture_identity=identities.get(au),
                 byte_offset=byte_offset,
                 size_bytes=size_bytes,
                 nal_indices=tuple(s.nal_index for s in au_slices),
@@ -289,6 +306,7 @@ def _build_light(
     *,
     cancel: CancelToken | None,
     timing,
+    identities,
 ) -> Iterator[IndexProgress | StreamIndex]:
     """轻量索引：只用 slice 前三个 ue(v) 的信息建帧索引（章程 VI.1）。
 
@@ -312,7 +330,7 @@ def _build_light(
         # IRAP 判定走 registry（同 _build_full）。
         # LightSlice 无 header 属性 —— 轻量模式本就拿不到帧类型，
         # 传 None 让各标准自行处理（H.264/HEVC 只看 nal_type，不用 header）
-        is_idr = backend.is_irap(
+        is_idr = (getattr(backend, 'is_idr', None) or backend.is_irap)(
             nal_type=first.nal_type, header=getattr(first, "header", None)
         )
 
@@ -323,7 +341,8 @@ def _build_light(
                 poc=None,
                 frame_type=first.frame_type,
                 is_idr=is_idr,
-                is_reference=None if nal is None else nal.nal_ref_idc != 0,
+                is_reference=None if es.codec == 'vvc' or nal is None else nal.nal_ref_idc != 0,
+                picture_identity=identities.get(au),
                 byte_offset=min(s.byte_offset for s in au_slices),
                 size_bytes=au_sizes.get(au, 0),
                 nal_indices=tuple(s.nal_index for s in au_slices),

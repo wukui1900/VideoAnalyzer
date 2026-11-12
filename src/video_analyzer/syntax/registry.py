@@ -48,6 +48,8 @@ class CodecSyntax:
     故收进本协议。core/ 只调用，不再认识具体标准。
     """
     scan_stream: Callable[..., list[Any]]
+    is_idr: Callable[..., bool] | None = None
+    """Optional reset-domain predicate; IRAP may also include CRA."""
     supports_light_index: bool = True
     """Whether skipping complete slice headers actually saves parsing work."""
 
@@ -166,36 +168,20 @@ def _vvc() -> CodecSyntax:
     from video_analyzer.syntax.vvc.tools import analyze_tools
 
     class _VvcPocState:
-        """VVC 的 POC 与 HEVC 同构：MSB 累积 + LSB。
+        def reset(self):
+            pass
 
-        当前只解出 ph_pic_order_cnt_lsb（PH 内嵌形式），
-        MSB 推导需要参考图像状态机 —— 尚未实现，故发 LSB 序号。
-        """
-
-        def __init__(self) -> None:
-            self.prev_lsb = 0
-            self.msb = 0
-
-        def reset(self) -> None:
-            self.prev_lsb = 0
-            self.msb = 0
-
-    def _poc(*, header, sps, state, **_kw):
-        """POC = ph_pic_order_cnt_lsb（暂不推导 MSB）。
-
-        **范围限定**：完整的 POC 推导需要 MSB 状态机
-        （§8.3.1，依赖参考图像集）。当前流的 20 帧在单个 LSB 周期内，
-        LSB 已足够唯一标识。超出一个周期的流会出现显示顺序错乱 ——
-        届时补 MSB 推导。不假装已经正确（章程 I.1）。
-        """
-        return getattr(header, "ph_pic_order_cnt_lsb", None)
+    def _poc(**_kw):
+        # VVC requires temporal/layer/PH context unavailable in this generic
+        # callback. The bounded identity resolver derives it at index level.
+        return None
 
     def _irap(*, nal_type, **_kw) -> bool:
-        """VVC：IDR_W_RADL(7) / IDR_N_LP(8) / CRA(9)。
-
-        GDR(10) 不算 —— 见 nal_scanner.VVC_IRAP_TYPES。
-        """
         return nal_type in (7, 8, 9)
+
+    def _idr(*, nal_type, **_kw) -> bool:
+        """Only IDR begins a reset domain. CRA remains a real IRAP."""
+        return nal_type in (7, 8)
 
     return CodecSyntax(
         codec="vvc",
@@ -204,6 +190,7 @@ def _vvc() -> CodecSyntax:
         compute_poc=_poc,
         poc_state_factory=_VvcPocState,
         is_irap=_irap,
+        is_idr=_idr,
         scan_stream=partial(scan, codec="vvc"),
         supports_light_index=False,
     )

@@ -157,6 +157,8 @@ Windows 上 VVC 叠加层仍慢时，需同步更新原生 VTM 后端以启用�
 
 会话现支持终态 `close()`/上下文管理器：关闭、换源或候选打开取消后回收自建临时 ES，并等待在途消费者；显式 `es_out` 保留。`clear_caches()` 继续保留会话，详见 [资源所有权与关闭](docs/session-lifecycle.md)。
 
+VVC 新增受限单层、内嵌 PH 的完整 POC 推导与身份保护，CRA/GDR 不作 IDR 重置，未知身份或原生块 POC/序号错配时拒绝关联。帧表及 `frames --json` 显示依据；VVC 全报告尚未纳入 1.5，改为明确返回不支持并保留旧目标。见 [VVC 身份与验收范围](docs/vvc-picture-identity.md)。
+
 分析报告 1.5 覆盖 AVC/HEVC：完整 H.264 普通渐进、受限 HEVC 单层渐进索引在核对 ES、包/AU 和完整头部后恢复原始时间，并给出逐图像来源；HEVC 包含实际 VPS 引用与摘要。轻量索引、其他编码或未验证结构仍显示未知。见 [时间戳迁移](docs/timestamp-evidence.md)、[抽取证据](docs/packet-es-lineage.md)、[H.264 关联范围](docs/frame-timestamp-association.md) 和 [HEVC 关联范围](docs/hevc-timestamp-association.md)。
 
 阶段导航新增同坐标三视图：预测/有符号残差/重建算式，以及逆 LMCS、去块、SAO、ALF 的相邻阶段差分。缩放、固定像素、局部采样与 ROI 联动；播放时暂停阶段采集。入口为画布“详情”或 `Ctrl+Shift+D`，见 [阶段对照说明](docs/p1-stage-comparison.md)。

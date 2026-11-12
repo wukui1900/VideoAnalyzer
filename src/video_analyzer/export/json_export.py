@@ -21,11 +21,17 @@ from video_analyzer.models.enums import AvailabilityState
 SCHEMA_VERSION = "1.5"
 
 
+class UnsupportedReportError(ValueError):
+    """The current published report contract does not cover this codec."""
+
+
 @session_operation
 def build_report(session: AnalysisSession) -> dict:
     """构造分析报告（不落盘）。"""
     from video_analyzer import __version__ as version
 
+    if session.es.codec == 'vvc':
+        raise UnsupportedReportError('VVC 完整报告尚未纳入报告 1.5 契约；请使用 frames --json 导出身份与逐帧索引')
     index = session.require_index()
     stats = compute_statistics(index, frame_rate=session.track.frame_rate)
 
@@ -189,6 +195,8 @@ def _frame_entry(e) -> dict:
         'legacy_timestamp_claim': asdict(e.legacy_timestamp_claim) if e.legacy_timestamp_claim is not None else None,
         "sps_ref": list(e.sps_ref) if e.sps_ref else None,
         "pps_ref": list(e.pps_ref) if e.pps_ref else None,
+        **({'picture_identity':e.picture_identity.model_dump(mode='json')}
+           if e.picture_identity is not None else {}),
     }
 
 

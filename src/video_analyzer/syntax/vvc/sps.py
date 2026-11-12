@@ -113,6 +113,10 @@ class Sps:
     sps_virtual_boundaries_enabled_flag: int
 
     root: SyntaxNode
+    sps_poc_msb_cycle_flag: int = 0
+    sps_poc_msb_cycle_len_minus1: int = 0
+    extra_ph_bits: tuple[int, ...] = ()
+    extra_sh_bits: tuple[int, ...] = ()
     sps_idr_rpl_present_flag: int = 0
     ref_pic_list_sizes: tuple[tuple[int, ...], tuple[int, ...]] = ((), ())
 
@@ -198,15 +202,15 @@ def parse_sps(payload: bytes, base_bit_offset: int) -> Sps:
         entry_points = tb.flag("sps_entry_point_offsets_present_flag")
         log2_max_poc_lsb_minus4 = tb.f("sps_log2_max_pic_order_cnt_lsb_minus4", 4)
 
-        if tb.flag("sps_poc_msb_cycle_flag"):
-            tb.ue("sps_poc_msb_cycle_len_minus1")
+        poc_msb_cycle = tb.flag("sps_poc_msb_cycle_flag")
+        poc_msb_len = tb.ue("sps_poc_msb_cycle_len_minus1") if poc_msb_cycle else 0
+        if poc_msb_cycle and not 0 <= poc_msb_len < 32 - (log2_max_poc_lsb_minus4 + 4):
+            raise ValueError('VVC POC MSB cycle 位宽无效')
 
         num_extra_ph = tb.f("sps_num_extra_ph_bytes", 2)
-        for i in range(num_extra_ph * 8):
-            tb.flag(f"sps_extra_ph_bit_present_flag[{i}]")
+        extra_ph_bits = tuple(tb.flag(f"sps_extra_ph_bit_present_flag[{i}]") for i in range(num_extra_ph * 8))
         num_extra_sh = tb.f("sps_num_extra_sh_bytes", 2)
-        for i in range(num_extra_sh * 8):
-            tb.flag(f"sps_extra_sh_bit_present_flag[{i}]")
+        extra_sh_bits = tuple(tb.flag(f"sps_extra_sh_bit_present_flag[{i}]") for i in range(num_extra_sh * 8))
 
         if ptl_present:
             _skip_dpb_params(tb, max_sublayers_minus1)
@@ -231,6 +235,9 @@ def parse_sps(payload: bytes, base_bit_offset: int) -> Sps:
         sps_entry_point_offsets_present_flag=entry_points,
         sps_log2_max_pic_order_cnt_lsb_minus4=log2_max_poc_lsb_minus4,
         root=tb.root(),
+        sps_poc_msb_cycle_flag=poc_msb_cycle,
+        sps_poc_msb_cycle_len_minus1=poc_msb_len,
+        extra_ph_bits=extra_ph_bits, extra_sh_bits=extra_sh_bits,
         **fields,
     )
 

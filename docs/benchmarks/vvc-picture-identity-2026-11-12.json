@@ -1,0 +1,926 @@
+{
+  "schema_version": 1,
+  "report_type": "bounded-vvc-picture-identity-validation",
+  "date": "2026-11-12",
+  "base_commit": "32bf40bd55c8bd1ff5ad757d1416ee18170ecf2b",
+  "working_tree_dirty": true,
+  "contract": "vvc-single-layer-embedded-ph-v1",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "reference_vtm_commit": "e1e1eb4e715b74caebf60faa92d1d751bec08687",
+  "reference_files": {
+    "source/Lib/DecoderLib/VLCReader.cpp": "2289e674f8bc32668400bdd377dc5249389625f4c62f5ca726dc4f109f5db8bf",
+    "source/Lib/DecoderLib/DecLib.h": "9b54b67e42ea9cba01cf1240b1feed3e10bfea4e4bb8d8cac8c24ea697033788"
+  },
+  "cases": [
+    {
+      "source": "vendor/vvc-samples/8b420_A_Bytedance_2/8b420_A_Bytedance_2.bit",
+      "source_sha256": "d81c0734cebceea281f59db765d14648f285cdc4beaa8356c223189d35eeca1b",
+      "frames": 49,
+      "derived": 49,
+      "poc_sequence": [
+        0,
+        16,
+        8,
+        4,
+        2,
+        1,
+        3,
+        6,
+        5,
+        7,
+        12,
+        10,
+        9,
+        11,
+        14,
+        13,
+        15,
+        32,
+        24,
+        20,
+        18,
+        17,
+        19,
+        22,
+        21,
+        23,
+        28,
+        26,
+        25,
+        27,
+        30,
+        29,
+        31,
+        48,
+        40,
+        36,
+        34,
+        33,
+        35,
+        38,
+        37,
+        39,
+        44,
+        42,
+        41,
+        43,
+        46,
+        45,
+        47
+      ],
+      "idr_flags": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "display_order": [
+        0,
+        16,
+        8,
+        4,
+        2,
+        1,
+        3,
+        6,
+        5,
+        7,
+        12,
+        10,
+        9,
+        11,
+        14,
+        13,
+        15,
+        32,
+        24,
+        20,
+        18,
+        17,
+        19,
+        22,
+        21,
+        23,
+        28,
+        26,
+        25,
+        27,
+        30,
+        29,
+        31,
+        48,
+        40,
+        36,
+        34,
+        33,
+        35,
+        38,
+        37,
+        39,
+        44,
+        42,
+        41,
+        43,
+        46,
+        45,
+        47
+      ],
+      "sps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "pps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "identity_samples": [
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 0,
+          "poc_lsb": 0,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 0,
+          "access_point": "idr",
+          "domain": 0,
+          "decode_order": 0,
+          "nal_index": 4
+        },
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 48,
+          "poc_lsb": 48,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 0,
+          "access_point": "cra",
+          "domain": 0,
+          "decode_order": 33,
+          "nal_index": 78
+        },
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 47,
+          "poc_lsb": 47,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 4,
+          "access_point": "none",
+          "domain": 0,
+          "decode_order": 48,
+          "nal_index": 108
+        }
+      ]
+    },
+    {
+      "source": "vendor/vvc-samples/APSALF_A_Qualcomm_2/APSALF_A_Qualcomm_2.bit",
+      "source_sha256": "0f4202c5e114106dd01413961670129bb559b8f8f80d5728e6e9cf620baa9921",
+      "frames": 8,
+      "derived": 8,
+      "poc_sequence": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "idr_flags": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "display_order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "sps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "pps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "identity_samples": [
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 0,
+          "poc_lsb": 0,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 0,
+          "access_point": "idr",
+          "domain": 0,
+          "decode_order": 0,
+          "nal_index": 3
+        },
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 7,
+          "poc_lsb": 7,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 0,
+          "access_point": "none",
+          "domain": 0,
+          "decode_order": 7,
+          "nal_index": 22
+        }
+      ]
+    },
+    {
+      "source": "vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "frames": 32,
+      "derived": 32,
+      "poc_sequence": [
+        0,
+        16,
+        8,
+        4,
+        2,
+        1,
+        3,
+        6,
+        5,
+        7,
+        12,
+        10,
+        9,
+        11,
+        14,
+        13,
+        15,
+        24,
+        20,
+        18,
+        17,
+        19,
+        22,
+        21,
+        23,
+        28,
+        26,
+        25,
+        27,
+        30,
+        29,
+        31
+      ],
+      "idr_flags": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "display_order": [
+        0,
+        16,
+        8,
+        4,
+        2,
+        1,
+        3,
+        6,
+        5,
+        7,
+        12,
+        10,
+        9,
+        11,
+        14,
+        13,
+        15,
+        24,
+        20,
+        18,
+        17,
+        19,
+        22,
+        21,
+        23,
+        28,
+        26,
+        25,
+        27,
+        30,
+        29,
+        31
+      ],
+      "sps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "pps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "identity_samples": [
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 0,
+          "poc_lsb": 0,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 0,
+          "access_point": "idr",
+          "domain": 0,
+          "decode_order": 0,
+          "nal_index": 4
+        },
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 31,
+          "poc_lsb": 31,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 5,
+          "access_point": "none",
+          "domain": 0,
+          "decode_order": 31,
+          "nal_index": 68
+        }
+      ]
+    },
+    {
+      "source": "vendor/vvc-samples/CodingToolsSets_A_Tencent_2/CodingToolsSets_A_Tencent_2.bit",
+      "source_sha256": "f6ed0be5621fb45ff0fc0c55548757c690858507f45e0479839d118d4d24bfd7",
+      "frames": 2,
+      "derived": 2,
+      "poc_sequence": [
+        0,
+        1
+      ],
+      "idr_flags": [
+        true,
+        false
+      ],
+      "display_order": [
+        0,
+        1
+      ],
+      "sps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "pps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "identity_samples": [
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 0,
+          "poc_lsb": 0,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 0,
+          "access_point": "idr",
+          "domain": 0,
+          "decode_order": 0,
+          "nal_index": 2
+        },
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 1,
+          "poc_lsb": 1,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 0,
+          "access_point": "cra",
+          "domain": 0,
+          "decode_order": 1,
+          "nal_index": 6
+        }
+      ]
+    },
+    {
+      "source": "vendor/vvc-samples/IBC_B_Tencent_2/IBC_B_Tencent_2.bit",
+      "source_sha256": "6579441016c800cd33ea51c216539ee4d32849060e3c94b691905451868683c9",
+      "frames": 17,
+      "derived": 17,
+      "poc_sequence": [
+        0,
+        16,
+        8,
+        4,
+        2,
+        1,
+        3,
+        6,
+        5,
+        7,
+        12,
+        10,
+        9,
+        11,
+        14,
+        13,
+        15
+      ],
+      "idr_flags": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "display_order": [
+        0,
+        16,
+        8,
+        4,
+        2,
+        1,
+        3,
+        6,
+        5,
+        7,
+        12,
+        10,
+        9,
+        11,
+        14,
+        13,
+        15
+      ],
+      "sps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "pps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "identity_samples": [
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 0,
+          "poc_lsb": 0,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 0,
+          "access_point": "idr",
+          "domain": 0,
+          "decode_order": 0,
+          "nal_index": 4
+        },
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 15,
+          "poc_lsb": 15,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 4,
+          "access_point": "none",
+          "domain": 0,
+          "decode_order": 16,
+          "nal_index": 36
+        }
+      ]
+    },
+    {
+      "source": "vendor/vvc-samples/STILL_B_ERICSSON_1/STILL_B_ERICSSON_1.bit",
+      "source_sha256": "2dfd9fed35fab58ba24958698eee399f056a3cc372653f524281011215c0ae80",
+      "frames": 5,
+      "derived": 5,
+      "poc_sequence": [
+        0,
+        4,
+        2,
+        1,
+        3
+      ],
+      "idr_flags": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "display_order": [
+        0,
+        4,
+        2,
+        1,
+        3
+      ],
+      "sps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "pps_keys": [
+        [
+          0,
+          1
+        ]
+      ],
+      "identity_samples": [
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 0,
+          "poc_lsb": 0,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 0,
+          "access_point": "gdr",
+          "domain": 0,
+          "decode_order": 0,
+          "nal_index": 4
+        },
+        {
+          "schema_version": "1.0",
+          "contract": "vvc-single-layer-embedded-ph-v1",
+          "status": "derived",
+          "reason_zh": "单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对",
+          "poc": 3,
+          "poc_lsb": 3,
+          "max_poc_lsb": 256,
+          "layer_id": 0,
+          "temporal_id": 4,
+          "access_point": "none",
+          "domain": 0,
+          "decode_order": 4,
+          "nal_index": 12
+        }
+      ]
+    }
+  ],
+  "synthetic_poc_arithmetic": [
+    {
+      "bits": 4,
+      "previous_tid0": 14,
+      "lsb": 1,
+      "poc": 17
+    },
+    {
+      "bits": 4,
+      "previous_tid0": 1,
+      "lsb": 15,
+      "poc": -1
+    },
+    {
+      "bits": 4,
+      "previous_tid0": 8,
+      "lsb": 0,
+      "poc": 16
+    },
+    {
+      "bits": 4,
+      "previous_tid0": 0,
+      "lsb": 8,
+      "poc": 8
+    }
+  ],
+  "scope": "Syntax-derived identity for one layer, one embedded-PH slice, constant uncropped geometry and covered output rules. Native blocks/stages require matching native ordinal, complete POC and provider. This is not a native long-wrap, multilayer/field/recovery/output-model or VVC timestamp acceptance claim.",
+  "native_validation": {
+    "command": ".venv/bin/python scripts/check_vvc_samples.py --out /tmp/vvc-identity-release-native.json",
+    "streams": 6,
+    "frames": 113,
+    "checks_passed": true,
+    "results": [
+      {
+        "name": "STILL_B_ERICSSON_1",
+        "frames": 5,
+        "cbs_fields_checked": 171,
+        "yuv_md5": "64ef9f7915c500aabfa83d6a278d7579",
+        "expected_yuv_md5": "64ef9f7915c500aabfa83d6a278d7579",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 1846,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 4,
+            "count": 661,
+            "status": "available"
+          },
+          {
+            "frame": 4,
+            "poc": 3,
+            "count": 254,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "8b420_A_Bytedance_2",
+        "frames": 49,
+        "cbs_fields_checked": 1642,
+        "yuv_md5": "da63784a3f1adb4eb171a0207e7c8d0f",
+        "expected_yuv_md5": "da63784a3f1adb4eb171a0207e7c8d0f",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 3406,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 16,
+            "count": 993,
+            "status": "available"
+          },
+          {
+            "frame": 48,
+            "poc": 47,
+            "count": 210,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "CodingToolsSets_A_Tencent_2",
+        "frames": 2,
+        "cbs_fields_checked": 25,
+        "yuv_md5": "fda2476f1f0ca046c0b3428689db314c",
+        "expected_yuv_md5": "fda2476f1f0ca046c0b3428689db314c",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 1173,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 1,
+            "count": 1147,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "APSALF_A_Qualcomm_2",
+        "frames": 8,
+        "cbs_fields_checked": 239,
+        "yuv_md5": "7aebfea44c63e17ca00d39886e71d1fb",
+        "expected_yuv_md5": "7aebfea44c63e17ca00d39886e71d1fb",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 5659,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 1,
+            "count": 273,
+            "status": "available"
+          },
+          {
+            "frame": 7,
+            "poc": 7,
+            "count": 708,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "APSLMCS_D_Dolby_1",
+        "frames": 32,
+        "cbs_fields_checked": 1129,
+        "yuv_md5": "2aa1e8a92bb5fb2b93099d56ee9d53e2",
+        "expected_yuv_md5": "2aa1e8a92bb5fb2b93099d56ee9d53e2",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "poc": 0,
+            "count": 1554,
+            "status": "available"
+          },
+          {
+            "frame": 1,
+            "poc": 16,
+            "count": 798,
+            "status": "available"
+          },
+          {
+            "frame": 31,
+            "poc": 31,
+            "count": 458,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      },
+      {
+        "name": "IBC_B_Tencent_2",
+        "frames": 17,
+        "cbs_fields_checked": 476,
+        "yuv_md5": "62f32ae1c7a4f56f1492468dd85095f2",
+        "expected_yuv_md5": "62f32ae1c7a4f56f1492468dd85095f2",
+        "pixels_match_official": true,
+        "blocks": [
+          {
+            "frame": 0,
+            "status": "unsupported_ibc",
+            "reason": "该码流含 IBC 或 Palette 编码的块，VTM 的 block statistics 设施不支持（其 switch 只覆盖 MODE_INTRA/MODE_INTER，遇到 MODE_IBC/MODE_PLT 会抛异常）。这是 VTM 自身的限制，非本工具的缺陷。用 --IBC=0 编码的流可正常取数。"
+          },
+          {
+            "frame": 1,
+            "status": "unsupported_ibc",
+            "reason": "该码流含 IBC 或 Palette 编码的块，VTM 的 block statistics 设施不支持（其 switch 只覆盖 MODE_INTRA/MODE_INTER，遇到 MODE_IBC/MODE_PLT 会抛异常）。这是 VTM 自身的限制，非本工具的缺陷。用 --IBC=0 编码的流可正常取数。"
+          },
+          {
+            "frame": 16,
+            "poc": 15,
+            "count": 26,
+            "status": "available"
+          }
+        ],
+        "checks_passed": true
+      }
+    ]
+  },
+  "broad_regression": {
+    "passed": 1278,
+    "skipped": 22,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit tests/gui tests/contract tests/integration/test_cli_contract.py tests/integration/test_cli_lifecycle.py tests/integration/test_git_ffmpeg_workflow.py tests/integration/test_demux.py tests/integration/test_backend_parity.py tests/integration/test_timestamp_container_evidence.py tests/integration/test_extraction_lineage_integration.py tests/integration/test_hevc_timestamp_evidence.py tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_block_cache.py tests/native/test_vvc_timestamp_lineage.py tests/native/test_vvc_stage_cache.py tests/native/test_vvc_stages.py -q --disable-warnings",
+    "note": "Broad run before final source/reference/leading and unsupported-report refinements; final focused and native checks below cover those changes."
+  },
+  "final_focused_regression": {
+    "passed": 134,
+    "skipped": 1,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit/test_vvc_picture_identity.py tests/unit/test_vvc_session_identity.py tests/unit/test_vvc_native_regressions.py tests/unit/test_index_scalability.py tests/unit/test_poc.py tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_block_cache.py tests/native/test_vvc_timestamp_lineage.py tests/contract/test_stream_analysis_schema.py tests/contract/test_hevc_timestamp_schema.py tests/integration/test_cli_contract.py -q --disable-warnings",
+    "note": "Overlaps broad run; counts must not be added. Optional generated VVC fixture remains skipped."
+  },
+  "stage_focused_regression": {
+    "passed": 79,
+    "skipped": 1,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit/test_vvc_picture_identity.py tests/unit/test_vvc_session_identity.py tests/unit/test_vvc_native_regressions.py tests/unit/test_index_scalability.py tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_stage_cache.py tests/native/test_vvc_stages.py -q --disable-warnings",
+    "note": "Native prediction/residual/loop stages, including final pixel revalidation. Before final public IDR predicate split and leading/report refinements."
+  }
+}

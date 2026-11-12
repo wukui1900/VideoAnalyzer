@@ -30,7 +30,7 @@ from video_analyzer.core.index_builder import (
     build_index_iter,
 )
 from video_analyzer.models.blocks import BlockInfoSet
-from video_analyzer.models.enums import AvailabilityState, OverlayKind
+from video_analyzer.models.enums import AvailabilityState, OverlayKind, SourceKind
 from video_analyzer.models.frame import DecodedFrame, FrameIndexEntry
 from video_analyzer.models.stream import ElementaryStream, MediaSource, TrackInfo
 from video_analyzer.models.syntax import NalUnit
@@ -244,6 +244,9 @@ class AnalysisSession:
         if self.es.codec != 'vvc':
             return DecodedFrame.failed(decode_order, '中间解码阶段目前仅支持带分析补丁的 VTM / VVC')
         entry = self.require_index().entry(decode_order)
+        identity_error = self._vvc_identity_error(decode_order)
+        if identity_error:
+            return DecodedFrame.failed(decode_order,identity_error)
         if entry is None or entry.poc is None:
             return DecodedFrame.failed(decode_order, '该帧没有可靠 POC，无法核对阶段数据')
         if (self.track.width or 0) > 4096 or (self.track.height or 0) > 2160:
@@ -380,6 +383,37 @@ class AnalysisSession:
             self._tools = backend.analyze_tools(idx.parse_result)
         return self._tools
 
+    def _vvc_identity_error(self, decode_order):
+        if self.es.codec != 'vvc':
+            return None
+        idx = self.index
+        if idx is None:
+            return 'VVC 图像索引尚未建立'
+        entry = idx.entry(decode_order)
+        if entry is None:
+            return 'VVC 帧号超出索引范围'
+        identity = entry.picture_identity
+        if (identity is None or identity.status != 'derived' or identity.poc != entry.poc or
+                identity.decode_order != decode_order or entry.decode_order != decode_order or entry.poc is None or
+                entry.nal_indices != (identity.nal_index,) or identity.layer_id != 0 or entry.display_order is None):
+            return 'VVC 图像身份不可用：' + (identity.reason_zh if identity is not None else '旧索引没有身份核验记录')
+        try:
+            stat = self.es.data_path.stat()
+            stamp = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        except OSError:
+            return 'VVC 索引快照已不可用，请重新打开输入'
+        if stamp != idx.source_stamp:
+            return 'VVC 分析输入已变化，请重新打开码流以重建索引'
+        return None
+
+    def _validate_vvc_blocks(self, result, decode_order):
+        if self.es.codec == 'vvc' and result.ok:
+            entry = self.require_index().entry(decode_order)
+            if result.source != SourceKind.VTM_TRACE or result.poc != entry.poc or result.frame_decode_order != decode_order:
+                return BlockInfoSet.unavailable(decode_order,AvailabilityState.UNAVAILABLE_DECODE_FAILED,
+                    'VVC 原生块的来源、解码序号或完整 POC 与索引不一致，已拒绝关联')
+        return result
+
     # ------------------------------------------------------------ 帧
 
     @session_operation
@@ -392,6 +426,9 @@ class AnalysisSession:
         self, decode_order: int, *, cancel: CancelToken | None = None
     ) -> DecodedFrame:
         """取解码帧（按需解码 + 缓存，章程 VI.2）。"""
+        identity_error = self._vvc_identity_error(decode_order)
+        if identity_error:
+            return DecodedFrame.failed(decode_order,identity_error,state=AvailabilityState.UNAVAILABLE_UNSUPPORTED)
         cached = self._frame_cache.get(decode_order)
         if cached is not None:
             return cached
@@ -500,6 +537,9 @@ class AnalysisSession:
         profile = dict(frame=decode_order, provider_lock_wait_s=self._last_block_lock_wait, completed=False)
         self._last_block_profile = profile
         started = perf_counter()
+        identity_error = self._vvc_identity_error(decode_order)
+        if identity_error:
+            return BlockInfoSet.unavailable(decode_order,AvailabilityState.UNAVAILABLE_UNSUPPORTED,identity_error)
         if self.require_index().is_light:
             return BlockInfoSet.unavailable(decode_order,
                 AvailabilityState.UNAVAILABLE_NOT_LOADED,
@@ -508,7 +548,7 @@ class AnalysisSession:
         if cached is not None:
             self._last_block_profile = dict(profile, completed=True, mode='session_memory_cache',
                                             elapsed_s=perf_counter()-started)
-            return cached
+            return self._validate_vvc_blocks(cached,decode_order)
 
         provider = self._block_provider()
         if provider is None:
@@ -527,6 +567,7 @@ class AnalysisSession:
                       if cancellable is not None and cancel is not None
                       else provider.get_blocks(self.es, number))
             extracted = perf_counter()
+            result = self._validate_vvc_blocks(result,decode_order)
             result = result.model_copy(update={'frame_decode_order': decode_order})
             result = self._enrich_blocks(result, decode_order)
             self._last_block_profile = dict(profile, provider=type(provider).__name__,
@@ -557,6 +598,9 @@ class AnalysisSession:
         `core/` 不该写 `if codec == "vvc"`，那会让每加一个标准
         就改一次 core（SC-204/206 度量的正是这一点）。
         """
+        identity_error = self._vvc_identity_error(decode_order)
+        if identity_error:
+            return BlockInfoSet.unavailable(decode_order,AvailabilityState.UNAVAILABLE_UNSUPPORTED,identity_error)
         if kind in (OverlayKind.GEO_PARTITION, OverlayKind.AFFINE_CONTROL):
             provider = self._block_provider()
             getter = getattr(provider, "get_geometry", None)
@@ -567,9 +611,9 @@ class AnalysisSession:
                     "该编码标准无几何划分/仿射数据",
                 )
             cancellable = getattr(provider, 'get_geometry_cancellable', None)
-            return (cancellable(self.es, decode_order, cancel=cancel)
-                    if cancellable is not None and cancel is not None
-                    else getter(self.es, decode_order))
+            result = (cancellable(self.es, decode_order, cancel=cancel)
+                      if cancellable is not None and cancel is not None else getter(self.es, decode_order))
+            return self._validate_vvc_blocks(result,decode_order)
         return self.blocks(decode_order, cancel=cancel)
 
     @session_operation
@@ -581,6 +625,9 @@ class AnalysisSession:
         给 `blocks()` 加一个恒为 None 的分量参数会污染通用接口。
         provider 不支持时如实返回 unavailable。
         """
+        identity_error = self._vvc_identity_error(decode_order)
+        if identity_error:
+            return BlockInfoSet.unavailable(decode_order,AvailabilityState.UNAVAILABLE_UNSUPPORTED,identity_error)
         provider = self._block_provider()
         getter = getattr(provider, "get_chroma_blocks", None)
         if getter is None:
@@ -590,9 +637,9 @@ class AnalysisSession:
                 "该编码标准无独立的色度划分树",
             )
         cancellable = getattr(provider, 'get_chroma_blocks_cancellable', None)
-        return (cancellable(self.es, decode_order, cancel=cancel)
-                if cancellable is not None and cancel is not None
-                else getter(self.es, decode_order))
+        result = (cancellable(self.es, decode_order, cancel=cancel)
+                  if cancellable is not None and cancel is not None else getter(self.es, decode_order))
+        return self._validate_vvc_blocks(result,decode_order)
 
     def _block_output_order(self, provider, decode_order):
         if getattr(provider, 'frame_order', 'decode') == 'display':
@@ -715,12 +762,17 @@ class AnalysisSession:
     @session_operation
     def cached_frame(self, frame_no: int):
         """Non-blocking presentation lookup; never starts decoding."""
+        if self._vvc_identity_error(frame_no):
+            return None
         return self._frame_cache.peek(frame_no)
 
     @session_operation
     def cached_blocks(self, frame_no: int):
         """Non-blocking luma lookup; chroma snapshots are held by the presenter."""
-        return self._block_cache.peek(frame_no)
+        if self._vvc_identity_error(frame_no):
+            return None
+        result = self._block_cache.peek(frame_no)
+        return self._validate_vvc_blocks(result,frame_no) if result is not None else None
 
     @session_operation
     def stage_cache_status_zh(self, number):

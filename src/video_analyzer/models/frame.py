@@ -63,6 +63,34 @@ class FrameTimestampAssociation(BaseModel):
         return self
 
 
+class VvcPictureIdentity(BaseModel):
+    """Bounded syntax-derived identity, independently checked against native data."""
+
+    model_config = {'frozen': True}
+    schema_version: Literal['1.0'] = '1.0'
+    contract: Literal['vvc-single-layer-embedded-ph-v1'] = 'vvc-single-layer-embedded-ph-v1'
+    status: Literal['derived', 'unknown']
+    reason_zh: str
+    poc: int | None = None
+    poc_lsb: int | None = None
+    max_poc_lsb: int | None = None
+    layer_id: int | None = None
+    temporal_id: int | None = None
+    access_point: Literal['idr', 'cra', 'gdr', 'none', 'unknown'] = 'unknown'
+    domain: int | None = None
+    decode_order: int = Field(ge=0)
+    nal_index: int | None = None
+
+    @model_validator(mode='after')
+    def validate_identity(self):
+        if self.status == 'unknown' and self.poc is not None:
+            raise ValueError('未知图像身份不能发布完整 POC')
+        if self.status == 'derived' and any(value is None for value in
+                (self.poc, self.poc_lsb, self.max_poc_lsb, self.layer_id, self.temporal_id, self.domain, self.nal_index)):
+            raise ValueError('推导身份缺少原始字段或作用域')
+        return self
+
+
 class FrameIndexEntry(BaseModel):
     """一帧（访问单元）的索引项。索引完成后不可变。"""
 
@@ -92,6 +120,7 @@ class FrameIndexEntry(BaseModel):
     timestamp_reason_zh: str = '尚未核对帧与原始时间记录的关联'
     legacy_timestamp_claim: LegacyTimestampClaim | None = None
     timestamp_association: FrameTimestampAssociation | None = None
+    picture_identity: VvcPictureIdentity | None = None
 
     @model_validator(mode='before')
     @classmethod
@@ -118,6 +147,12 @@ class FrameIndexEntry(BaseModel):
                 raise ValueError('时间关联与索引图像/参数集引用不一致')
             if self.timestamp_status == 'verified' and self.pts is None and self.dts is None:
                 raise ValueError('无时间数值时不能声明已验证时间')
+        identity = self.picture_identity
+        if identity is not None:
+            if identity.decode_order != self.decode_order or identity.poc != self.poc:
+                raise ValueError('VVC 图像身份与帧索引不一致')
+            if identity.status == 'derived' and self.nal_indices != (identity.nal_index,):
+                raise ValueError('VVC 图像身份与 VCL 引用不一致')
         return self
 
     @property
@@ -125,8 +160,10 @@ class FrameIndexEntry(BaseModel):
         return self.frame_type is FrameType.I
 
     def label_zh(self) -> str:
-        idr = " IDR" if self.is_idr else ""
-        return f"{self.frame_type.value}{idr}"
+        kind = ' IDR' if self.is_idr else ''
+        if self.picture_identity is not None and self.picture_identity.access_point in ('cra','gdr'):
+            kind = ' ' + self.picture_identity.access_point.upper()
+        return f"{self.frame_type.value}{kind}"
 
 
 class DecodedFrame(BaseModel):

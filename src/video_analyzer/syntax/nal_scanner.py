@@ -37,10 +37,11 @@ HEVC_AU_DELIMITER_TYPES = frozenset({32, 33, 34, 35, 39})
 # **与 HEVC 的分界线不同** —— HEVC 在 32 处分界，VVC 在 12 处。
 # 硬套 HEVC 的表会把 SPS(15)/PPS(16)/APS(17) 误判为 VCL。
 VVC_VCL_TYPES = frozenset(range(0, 12))
-VVC_AU_DELIMITER_TYPES = frozenset({12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24})
-"""OPI/DCI/VPS/SPS/PPS/APS(前缀)/APS(后缀)/PH/AUD/EOS/EOB/SEI ——
+VVC_AU_DELIMITER_TYPES = frozenset({12, 13, 14, 15, 16, 17, 19, 20, 23})
+"""OPI/DCI/VPS/SPS/PPS/APS(前缀)/PH/AUD/前缀SEI ——
 出现在 VCL 之后时标志新 AU（VVC §7.4.2.4.3）。
 
+注意 APS_SUFFIX(18)、SUFFIX_SEI(24) 和 EOS/EOB 跟随当前 AU，不为下一图像开号。
 注意 VVC 新增了 **PH_NUT(19)**（图像头独立成 NAL），
 它是新 AU 的强信号；APS 有前缀(17)与后缀(18)两种。
 """
