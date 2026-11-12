@@ -18,7 +18,7 @@ from video_analyzer.core.session import AnalysisSession
 from video_analyzer.core.statistics import compute_statistics
 from video_analyzer.models.enums import AvailabilityState
 
-SCHEMA_VERSION = "1.2"
+SCHEMA_VERSION = "1.3"
 
 
 @session_operation
@@ -111,6 +111,7 @@ def _elementary_stream(session: AnalysisSession, index) -> dict:
         "nal_count": len(index.parse_result.nals) if index.parse_result else None,
         "au_count": index.frame_count,
         'timestamps': ts.to_contract_dict(),
+        'extraction_lineage': es.extraction_lineage.model_dump(mode='json'),
     }
 
 

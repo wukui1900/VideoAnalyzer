@@ -20,7 +20,12 @@ bsf 特性），但那只在 SC-004 的测试里用，不影响分发。
 from __future__ import annotations
 
 from enum import Enum
+from typing import TYPE_CHECKING
 from video_analyzer.adapters.ffmpeg.runner import Cancelled
+
+
+if TYPE_CHECKING:
+    from video_analyzer.models.stream import ExtractionTiming
 
 
 class Backend(str, Enum):
@@ -124,7 +129,8 @@ def extract_annexb(
     *,
     backend: Backend | None = None,
     cancel=None,
-) -> None:
+) -> ExtractionTiming | None:
+    """Return same-pass evidence when available; CLI fallback has no lineage."""
     if select_backend(backend) is Backend.PYAV:
         from video_analyzer.adapters.pyav.extract import (
             ExtractError,
@@ -132,8 +138,7 @@ def extract_annexb(
         )
 
         try:
-            fn(source_path, track_index, codec, out_path, cancel=cancel)
-            return
+            return fn(source_path, track_index, codec, out_path, cancel=cancel)
         except ExtractError as exc:
             # 真回退到 ffmpeg 子进程，同 probe_media 的理由 ——
             # PyAV 处理不了某些容器/编码组合（实测 Matroska + VVC

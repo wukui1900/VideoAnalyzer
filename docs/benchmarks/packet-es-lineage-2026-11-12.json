@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "report_type": "packet-es-lineage-validation",
+  "date": "2026-11-12",
+  "base_commit": "d2ad06c3f4209afc0793e1e80e3af6092437231f",
+  "working_tree_dirty": true,
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "cases": [
+    {
+      "source": "tests/fixtures/basic.mp4",
+      "source_sha256": "957d03d94ed451c378caffba786330091f78573c9c0c842bc66b2ae493f81d05",
+      "codec": "h264",
+      "absolute_stream_index": 0,
+      "time_base": "1/12800",
+      "records": 61,
+      "payload_records": 60,
+      "span_count": 60,
+      "frame_count": 60,
+      "independent_probe_matches": true,
+      "output_digest_matches": true,
+      "all_frame_timestamps_unverified": true,
+      "export_contract_version": "1.3",
+      "lineage_sample": {
+        "schema_version": "1.0",
+        "status": "recorded",
+        "provider": "pyav",
+        "transform": "h264_mp4toannexb",
+        "stream_index": 0,
+        "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+        "es_size_bytes": 289591,
+        "spans": [
+          {
+            "packet_ordinal": 0,
+            "es_offset": 0,
+            "size_bytes": 9791
+          },
+          {
+            "packet_ordinal": 1,
+            "es_offset": 9791,
+            "size_bytes": 6085
+          },
+          {
+            "packet_ordinal": 59,
+            "es_offset": 286157,
+            "size_bytes": 3434
+          }
+        ],
+        "reason_zh": "同次抽取记录包到 ES 的直接变换范围；AU/图像归属尚未验证",
+        "frame_mapping": "unverified"
+      }
+    },
+    {
+      "source": "tests/fixtures/basic.mkv",
+      "source_sha256": "75d21a7243aa125191ba0d5283371f743deea69293fc6579a539cecef9ba9cef",
+      "codec": "h264",
+      "absolute_stream_index": 0,
+      "time_base": "1/1000",
+      "records": 61,
+      "payload_records": 60,
+      "span_count": 60,
+      "frame_count": 60,
+      "independent_probe_matches": true,
+      "output_digest_matches": true,
+      "all_frame_timestamps_unverified": true,
+      "export_contract_version": "1.3",
+      "lineage_sample": {
+        "schema_version": "1.0",
+        "status": "recorded",
+        "provider": "pyav",
+        "transform": "h264_mp4toannexb",
+        "stream_index": 0,
+        "es_sha256": "24df2af51a8d1fba95fda548a7075c8aa1cc5e20448809351d08e241bcf1cf62",
+        "es_size_bytes": 289591,
+        "spans": [
+          {
+            "packet_ordinal": 0,
+            "es_offset": 0,
+            "size_bytes": 9791
+          },
+          {
+            "packet_ordinal": 1,
+            "es_offset": 9791,
+            "size_bytes": 6085
+          },
+          {
+            "packet_ordinal": 59,
+            "es_offset": 286157,
+            "size_bytes": 3434
+          }
+        ],
+        "reason_zh": "同次抽取记录包到 ES 的直接变换范围；AU/图像归属尚未验证",
+        "frame_mapping": "unverified"
+      }
+    },
+    {
+      "source": "tests/fixtures/basic.ts",
+      "source_sha256": "d162f44c70f74b1bdf8ea47a00af6470463b39e00a9accd86a4ab99c0bf79aa9",
+      "codec": "h264",
+      "absolute_stream_index": 0,
+      "time_base": "1/90000",
+      "records": 61,
+      "payload_records": 60,
+      "span_count": 60,
+      "frame_count": 60,
+      "independent_probe_matches": true,
+      "output_digest_matches": true,
+      "all_frame_timestamps_unverified": true,
+      "export_contract_version": "1.3",
+      "lineage_sample": {
+        "schema_version": "1.0",
+        "status": "recorded",
+        "provider": "pyav",
+        "transform": "h264_mp4toannexb",
+        "stream_index": 0,
+        "es_sha256": "0f9a4d38a980e57891999e7a07c81e5ade6a15ec8b67be6fb4cffbfba8553ada",
+        "es_size_bytes": 289951,
+        "spans": [
+          {
+            "packet_ordinal": 0,
+            "es_offset": 0,
+            "size_bytes": 9797
+          },
+          {
+            "packet_ordinal": 1,
+            "es_offset": 9797,
+            "size_bytes": 6091
+          },
+          {
+            "packet_ordinal": 59,
+            "es_offset": 286511,
+            "size_bytes": 3440
+          }
+        ],
+        "reason_zh": "同次抽取记录包到 ES 的直接变换范围；AU/图像归属尚未验证",
+        "frame_mapping": "unverified"
+      }
+    },
+    {
+      "source": "tests/fixtures/hevc_basic.mp4",
+      "source_sha256": "98c00b1fc111f331400d766fffcaf0782b9ab132ccb0b60cc550193a535f8a1e",
+      "codec": "hevc",
+      "absolute_stream_index": 0,
+      "time_base": "1/12800",
+      "records": 31,
+      "payload_records": 30,
+      "span_count": 30,
+      "frame_count": 30,
+      "independent_probe_matches": true,
+      "output_digest_matches": true,
+      "all_frame_timestamps_unverified": true,
+      "export_contract_version": "1.3",
+      "lineage_sample": {
+        "schema_version": "1.0",
+        "status": "recorded",
+        "provider": "pyav",
+        "transform": "hevc_mp4toannexb",
+        "stream_index": 0,
+        "es_sha256": "096cc3ad7bb251f661182e1b9b66b06e1d11dfcabea9eb942060048ac455c9d0",
+        "es_size_bytes": 38065,
+        "spans": [
+          {
+            "packet_ordinal": 0,
+            "es_offset": 0,
+            "size_bytes": 6059
+          },
+          {
+            "packet_ordinal": 1,
+            "es_offset": 6059,
+            "size_bytes": 2222
+          },
+          {
+            "packet_ordinal": 29,
+            "es_offset": 37640,
+            "size_bytes": 425
+          }
+        ],
+        "reason_zh": "同次抽取记录包到 ES 的直接变换范围；AU/图像归属尚未验证",
+        "frame_mapping": "unverified"
+      }
+    },
+    {
+      "source": "tests/fixtures/hevc_basic.mkv",
+      "source_sha256": "839882297f88f50b40a73c3fefc0995461c643c0c5136ae5055251d2ebade2de",
+      "codec": "hevc",
+      "absolute_stream_index": 0,
+      "time_base": "1/1000",
+      "records": 31,
+      "payload_records": 30,
+      "span_count": 30,
+      "frame_count": 30,
+      "independent_probe_matches": true,
+      "output_digest_matches": true,
+      "all_frame_timestamps_unverified": true,
+      "export_contract_version": "1.3",
+      "lineage_sample": {
+        "schema_version": "1.0",
+        "status": "recorded",
+        "provider": "pyav",
+        "transform": "hevc_mp4toannexb",
+        "stream_index": 0,
+        "es_sha256": "096cc3ad7bb251f661182e1b9b66b06e1d11dfcabea9eb942060048ac455c9d0",
+        "es_size_bytes": 38065,
+        "spans": [
+          {
+            "packet_ordinal": 0,
+            "es_offset": 0,
+            "size_bytes": 6059
+          },
+          {
+            "packet_ordinal": 1,
+            "es_offset": 6059,
+            "size_bytes": 2222
+          },
+          {
+            "packet_ordinal": 29,
+            "es_offset": 37640,
+            "size_bytes": 425
+          }
+        ],
+        "reason_zh": "同次抽取记录包到 ES 的直接变换范围；AU/图像归属尚未验证",
+        "frame_mapping": "unverified"
+      }
+    },
+    {
+      "source": "tests/fixtures/hevc_basic.ts",
+      "source_sha256": "4f75f6bb756d9bc1a6cecea41e9e0c09b7179ceec4652f0d78ed69abe19f9ff9",
+      "codec": "hevc",
+      "absolute_stream_index": 0,
+      "time_base": "1/90000",
+      "records": 31,
+      "payload_records": 30,
+      "span_count": 30,
+      "frame_count": 30,
+      "independent_probe_matches": true,
+      "output_digest_matches": true,
+      "all_frame_timestamps_unverified": true,
+      "export_contract_version": "1.3",
+      "lineage_sample": {
+        "schema_version": "1.0",
+        "status": "recorded",
+        "provider": "pyav",
+        "transform": "hevc_mp4toannexb",
+        "stream_index": 0,
+        "es_sha256": "98d419636980a4b6b2e9522cb5cc380a96011a29979378803ed06647dc07f019",
+        "es_size_bytes": 38275,
+        "spans": [
+          {
+            "packet_ordinal": 0,
+            "es_offset": 0,
+            "size_bytes": 6066
+          },
+          {
+            "packet_ordinal": 1,
+            "es_offset": 6066,
+            "size_bytes": 2229
+          },
+          {
+            "packet_ordinal": 29,
+            "es_offset": 37843,
+            "size_bytes": 432
+          }
+        ],
+        "reason_zh": "同次抽取记录包到 ES 的直接变换范围；AU/图像归属尚未验证",
+        "frame_mapping": "unverified"
+      }
+    },
+    {
+      "source": "tests/fixtures/av1_basic.mp4",
+      "source_sha256": "16ec78fac292dbe6649175ee3c0f8ba3937455f80edac8a759fddcd764c6ac63",
+      "codec": "av1",
+      "absolute_stream_index": 0,
+      "time_base": "1/12800",
+      "records": 31,
+      "payload_records": 30,
+      "span_count": 30,
+      "frame_count": 44,
+      "independent_probe_matches": true,
+      "output_digest_matches": true,
+      "all_frame_timestamps_unverified": true,
+      "export_contract_version": "1.3",
+      "lineage_sample": {
+        "schema_version": "1.0",
+        "status": "recorded",
+        "provider": "pyav",
+        "transform": "identity",
+        "stream_index": 0,
+        "es_sha256": "8429bdf8beffdf834575b53e731ece45bd5f421622c24ec409ebb6de24eaf1d2",
+        "es_size_bytes": 43976,
+        "spans": [
+          {
+            "packet_ordinal": 0,
+            "es_offset": 0,
+            "size_bytes": 3500
+          },
+          {
+            "packet_ordinal": 1,
+            "es_offset": 3500,
+            "size_bytes": 6869
+          },
+          {
+            "packet_ordinal": 29,
+            "es_offset": 43973,
+            "size_bytes": 3
+          }
+        ],
+        "reason_zh": "同次抽取记录包到 ES 的直接变换范围；AU/图像归属尚未验证",
+        "frame_mapping": "unverified"
+      }
+    },
+    {
+      "source": "tests/fixtures/av1_basic.mkv",
+      "source_sha256": "185dc73197cd31104565d7fb3d78b85498826eb41b843fc77b9acaca372ae79c",
+      "codec": "av1",
+      "absolute_stream_index": 0,
+      "time_base": "1/1000",
+      "records": 31,
+      "payload_records": 30,
+      "span_count": 30,
+      "frame_count": 44,
+      "independent_probe_matches": true,
+      "output_digest_matches": true,
+      "all_frame_timestamps_unverified": true,
+      "export_contract_version": "1.3",
+      "lineage_sample": {
+        "schema_version": "1.0",
+        "status": "recorded",
+        "provider": "pyav",
+        "transform": "identity",
+        "stream_index": 0,
+        "es_sha256": "8429bdf8beffdf834575b53e731ece45bd5f421622c24ec409ebb6de24eaf1d2",
+        "es_size_bytes": 43976,
+        "spans": [
+          {
+            "packet_ordinal": 0,
+            "es_offset": 0,
+            "size_bytes": 3500
+          },
+          {
+            "packet_ordinal": 1,
+            "es_offset": 3500,
+            "size_bytes": 6869
+          },
+          {
+            "packet_ordinal": 29,
+            "es_offset": 43973,
+            "size_bytes": 3
+          }
+        ],
+        "reason_zh": "同次抽取记录包到 ES 的直接变换范围；AU/图像归属尚未验证",
+        "frame_mapping": "unverified"
+      }
+    },
+    {
+      "source": "/tmp/va-vvc-lineage.mp4",
+      "source_sha256": "9cc6e9f84851be76653047afb6ecb6de9c2e8aae27baad881a5d44a1e3e868bb",
+      "codec": "vvc",
+      "absolute_stream_index": 0,
+      "time_base": "1/1200000",
+      "records": 6,
+      "payload_records": 5,
+      "span_count": 5,
+      "frame_count": 5,
+      "independent_probe_matches": true,
+      "output_digest_matches": true,
+      "all_frame_timestamps_unverified": true,
+      "export_contract_version": "1.3",
+      "lineage_sample": {
+        "schema_version": "1.0",
+        "status": "recorded",
+        "provider": "pyav",
+        "transform": "vvc_mp4toannexb",
+        "stream_index": 0,
+        "es_sha256": "110a541ee349d380d61621dd678b5306138a20a0b321b4e3a9f288688bf9ffc9",
+        "es_size_bytes": 14072,
+        "spans": [
+          {
+            "packet_ordinal": 0,
+            "es_offset": 0,
+            "size_bytes": 10892
+          },
+          {
+            "packet_ordinal": 1,
+            "es_offset": 10892,
+            "size_bytes": 1685
+          },
+          {
+            "packet_ordinal": 4,
+            "es_offset": 13703,
+            "size_bytes": 369
+          }
+        ],
+        "reason_zh": "同次抽取记录包到 ES 的直接变换范围；AU/图像归属尚未验证",
+        "frame_mapping": "unverified"
+      }
+    }
+  ],
+  "note": "Span samples contain only the first two and last entries; span_count describes the full tuple. The VVC MP4 was locally remuxed from official STILL_B_ERICSSON_1; it is temporary. Source/ES hashes are audit evidence, not a verified packet/AU/picture association. No Windows or timing-performance acceptance is claimed.",
+  "regression": {
+    "passed": 1148,
+    "skipped": 22,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit tests/gui tests/contract tests/integration/test_cli_contract.py tests/integration/test_cli_lifecycle.py tests/integration/test_git_ffmpeg_workflow.py tests/integration/test_demux.py tests/integration/test_backend_parity.py tests/integration/test_timestamp_container_evidence.py tests/integration/test_extraction_lineage_integration.py tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_block_cache.py -q --disable-warnings",
+    "note": "Broad run before final packet-clock/complete-payload coverage guards; final focused run below covers those guards. Counts overlap and must not be added."
+  },
+  "final_focused_regression": {
+    "passed": 41,
+    "skipped": 0,
+    "command": "QT_QPA_PLATFORM=offscreen .venv/bin/pytest tests/unit/test_extraction_lineage.py tests/native/test_vvc_timestamp_lineage.py tests/integration/test_extraction_lineage_integration.py tests/integration/test_timestamp_container_evidence.py tests/contract/test_timestamp_schema.py -q --disable-warnings"
+  }
+}

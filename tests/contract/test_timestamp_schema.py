@@ -17,6 +17,19 @@ def test_new_timing_fields_and_unverified_null_invariant(fixture_path, contract_
     registry=Registry().with_resources([(name,Resource.from_contents(schema)) for name,schema in schemas.items()])
     validator=Draft202012Validator(schemas[names[0]],registry=registry)
     assert not list(validator.iter_errors(report))
+    assert report['schema_version'] == '1.3'
+    lineage=report['elementary_stream']['extraction_lineage']
+    assert lineage['status'] == 'recorded'
+    no_lineage=copy.deepcopy(report);no_lineage['elementary_stream'].pop('extraction_lineage')
+    assert list(validator.iter_errors(no_lineage))
+    no_lineage['schema_version']='1.2'
+    assert not list(validator.iter_errors(no_lineage))
+    bad_lineage=copy.deepcopy(report)
+    bad_lineage['elementary_stream']['extraction_lineage']['spans']=[]
+    assert list(validator.iter_errors(bad_lineage))
+    bad_lineage=copy.deepcopy(report)
+    bad_lineage['elementary_stream']['extraction_lineage']['status']='unavailable'
+    assert list(validator.iter_errors(bad_lineage))
     missing=copy.deepcopy(report);missing['elementary_stream']['timestamps'].pop('records')
     assert list(validator.iter_errors(missing))
     wrong=copy.deepcopy(report);wrong['frame_index'][0]['pts']=0

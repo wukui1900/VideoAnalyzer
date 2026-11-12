@@ -193,6 +193,63 @@ class StreamTimestamps(BaseModel):
         return None
 
 
+@dataclass(frozen=True, slots=True)
+class PacketESSpan:
+    """Output of one immediate packet transform; not a picture boundary."""
+
+    packet_ordinal: int
+    es_offset: int
+    size_bytes: int
+
+
+class ExtractionLineage(BaseModel):
+    """Same-pass packet/ES evidence, still requiring AU/picture validation."""
+
+    model_config = {'frozen': True}
+
+    schema_version: Literal['1.0'] = '1.0'
+    status: Literal['recorded', 'unavailable'] = 'unavailable'
+    provider: Literal['pyav', 'unknown'] = 'unknown'
+    transform: Literal['identity', 'h264_mp4toannexb', 'hevc_mp4toannexb', 'vvc_mp4toannexb'] | None = None
+    stream_index: int | None = Field(default=None, ge=0)
+    es_sha256: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
+    es_size_bytes: int | None = Field(default=None, ge=0)
+    spans: tuple[PacketESSpan, ...] = ()
+    reason_zh: str = '没有同次抽取的包/ES 关联证据'
+    frame_mapping: Literal['unverified'] = 'unverified'
+
+    @model_validator(mode='after')
+    def validate_spans(self):
+        if self.status == 'unavailable':
+            if self.spans:
+                raise ValueError('不可用关联不能发布包/ES 范围')
+            return self
+        if (self.provider != 'pyav' or self.transform is None or self.stream_index is None or
+                self.es_sha256 is None or self.es_size_bytes is None or
+                self.es_size_bytes == 0 or not self.spans):
+            raise ValueError('关联记录需要提供者、轨道、输出摘要与完整范围')
+        position = 0
+        previous = -1
+        for span in self.spans:
+            if any(type(v) is not int for v in (span.packet_ordinal, span.es_offset, span.size_bytes)):
+                raise ValueError('关联范围必须为整数')
+            if span.packet_ordinal <= previous or span.es_offset != position or span.size_bytes <= 0:
+                raise ValueError('关联范围必须按包顺序连续覆盖输出')
+            previous = span.packet_ordinal
+            position += span.size_bytes
+        if position != self.es_size_bytes:
+            raise ValueError('关联范围未完整覆盖 ES')
+        return self
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractionTiming:
+    """Returned only after the output file has been written successfully."""
+
+    timestamps: StreamTimestamps
+    lineage: ExtractionLineage
+
+
 class ElementaryStream(BaseModel):
     """抽取出的视频基本流 —— 跨标准统一契约（章程 III）。"""
 
@@ -205,7 +262,31 @@ class ElementaryStream(BaseModel):
     extradata: bytes | None = Field(default=None, description="原容器 extradata，保留原始形态")
     timestamps: StreamTimestamps = Field(default_factory=StreamTimestamps)
     origin_track: int | None = None
+    extraction_lineage: ExtractionLineage = Field(default_factory=ExtractionLineage)
     container_issues: tuple[AnalysisIssue, ...] = ()
+
+    @model_validator(mode='after')
+    def validate_timing_lineage(self):
+        lineage = self.extraction_lineage
+        if lineage.status == 'recorded':
+            timestamps = self.timestamps
+            if (lineage.stream_index != self.origin_track or
+                    lineage.stream_index != timestamps.stream_index or
+                    timestamps.provider != lineage.provider or
+                    timestamps.record_unit != 'container_packet' or
+                    lineage.es_size_bytes != self.size_bytes or timestamps.records is None):
+                raise ValueError('抽取关联的轨道、提供者或 ES 大小不一致')
+            payload_ordinals = tuple(row.ordinal for row in timestamps.records
+                                     if row.size_bytes is not None and row.size_bytes > 0)
+            if tuple(span.packet_ordinal for span in lineage.spans) != payload_ordinals:
+                raise ValueError('抽取关联必须覆盖每个原始载荷包')
+            for span in lineage.spans:
+                if span.packet_ordinal >= len(timestamps.records):
+                    raise ValueError('抽取关联引用了不存在的原始包')
+                row = timestamps.records[span.packet_ordinal]
+                if row.kind != 'packet' or row.size_bytes is None or row.size_bytes <= 0:
+                    raise ValueError('抽取关联不能引用空/flush 记录')
+        return self
 
     def read_bytes(self) -> bytes:
         return self.data_path.read_bytes()

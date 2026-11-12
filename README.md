@@ -157,7 +157,7 @@ Windows 上 VVC 叠加层仍慢时，需同步更新原生 VTM 后端以启用�
 
 会话现支持终态 `close()`/上下文管理器：关闭、换源或候选打开取消后回收自建临时 ES，并等待在途消费者；显式 `es_out` 保留。`clear_caches()` 继续保留会话，详见 [资源所有权与关闭](docs/session-lifecycle.md)。
 
-分析报告 1.2 保留原始包时间记录和真实时间基；帧与原始记录尚未验证关联时，帧表 PTS/DTS 显示未知。旧时间声明保留供审计，见 [时间戳契约与迁移](docs/timestamp-evidence.md)。
+分析报告 1.3 保留原始包时间和真实时间基，并增加同次抽取的包到 ES 范围及摘要；PyAV 成功抽取不再另扫时间戳，缺时间的载荷也会保留。帧关联尚未验证时，PTS/DTS 继续显示未知。见 [时间戳契约与迁移](docs/timestamp-evidence.md) 和 [抽取关联证据](docs/packet-es-lineage.md)。
 
 阶段导航新增同坐标三视图：预测/有符号残差/重建算式，以及逆 LMCS、去块、SAO、ALF 的相邻阶段差分。缩放、固定像素、局部采样与 ROI 联动；播放时暂停阶段采集。入口为画布“详情”或 `Ctrl+Shift+D`，见 [阶段对照说明](docs/p1-stage-comparison.md)。
 

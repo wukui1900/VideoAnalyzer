@@ -29,6 +29,7 @@ from video_analyzer.models.stream import (
     StreamTimestamps,
     TrackInfo,
     PacketTimestamp,
+    ExtractionLineage,
 )
 
 class UnsupportedInput(Exception):
@@ -87,6 +88,7 @@ def extract_es(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     issues: list[AnalysisIssue] = []
+    lineage = ExtractionLineage()
 
     if source.container is ContainerKind.RAW_ANNEXB:
         # 裸流直接复制，不经 ffmpeg —— 保证字节完全一致，
@@ -140,7 +142,7 @@ def extract_es(
             timestamps = StreamTimestamps.unavailable("IVF 未取到帧时间戳")
     else:
         try:
-            extract_annexb(
+            extraction = extract_annexb(
                 source.path,
                 track.index,
                 track.codec,
@@ -149,7 +151,12 @@ def extract_es(
             )
         except ExternalToolError as exc:
             raise UnsupportedInput(f"抽取 ES 失败：{exc.message_zh}") from exc
-        timestamps = _collect_timestamps(source, track, cancel=cancel, issues=issues)
+        if extraction is not None:
+            timestamps, lineage = extraction.timestamps, extraction.lineage
+        else:
+            # CLI extraction has no same-pass byte lineage. Independently
+            # probed records remain useful, but must not acquire PyAV spans.
+            timestamps = _collect_timestamps(source, track, cancel=cancel, issues=issues)
 
     if source.container is ContainerKind.MPEGTS:
         from video_analyzer.demux.ts_continuity import check_continuity
@@ -166,6 +173,7 @@ def extract_es(
         size_bytes=out_path.stat().st_size,
         timestamps=timestamps,
         origin_track=track.index,
+        extraction_lineage=lineage,
         container_issues=tuple(issues),
     )
 

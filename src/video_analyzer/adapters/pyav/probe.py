@@ -256,22 +256,33 @@ def _packet_timestamps(
         for ordinal, packet in enumerate(container.demux(stream)):
             if cancel is not None:
                 cancel.raise_if_cancelled()
-            size = getattr(packet, 'size', None)
-            offset = getattr(packet, 'pos', None)
-            if offset is not None and offset < 0:offset = None
-            duration = getattr(packet, 'duration', None)
-            ambiguous = size == 0 and packet.pts is None and packet.dts is None and offset is None and not duration
-            records.append(PacketTimestamp(ordinal, packet.pts, packet.dts, duration, offset, size,
-                'empty_or_flush' if ambiguous else 'packet'))
-        known = any(row.pts is not None or row.dts is not None for row in records)
-        clock = getattr(stream, 'time_base', None)
-        time_base = Fraction(clock) if clock is not None and clock > 0 else None
-        if cancel is not None:cancel.raise_if_cancelled()
-        return StreamTimestamps(availability=AvailabilityState.AVAILABLE if known else AvailabilityState.UNAVAILABLE_UNSUPPORTED,
-            records=tuple(records), time_base=time_base, provider='pyav', record_unit='container_packet',
-            source_path=path.resolve(), stream_index=getattr(stream, 'index', None),
-            track_id=getattr(stream, 'id', None), video_ordinal=track_index,
-            reason_zh='' if known else '所选轨道原始包没有 PTS/DTS，含空记录仍完整保留')
+            records.append(_packet_record(packet, ordinal))
+        if cancel is not None:
+            cancel.raise_if_cancelled()
+        return _timestamp_evidence(path, stream, track_index, records)
+
+
+def _packet_record(packet, ordinal):
+    """Snapshot before BSF: PyAV can consume/mutate the input AVPacket."""
+    size = getattr(packet, 'size', None)
+    offset = getattr(packet, 'pos', None)
+    if offset is not None and offset < 0:
+        offset = None
+    duration = getattr(packet, 'duration', None)
+    ambiguous = size == 0 and packet.pts is None and packet.dts is None and offset is None and not duration
+    return PacketTimestamp(ordinal, packet.pts, packet.dts, duration, offset, size,
+        'empty_or_flush' if ambiguous else 'packet')
+
+
+def _timestamp_evidence(path, stream, video_ordinal, records):
+    known = any(row.pts is not None or row.dts is not None for row in records)
+    clock = getattr(stream, 'time_base', None)
+    time_base = Fraction(clock) if clock is not None and clock > 0 else None
+    return StreamTimestamps(availability=AvailabilityState.AVAILABLE if known else AvailabilityState.UNAVAILABLE_UNSUPPORTED,
+        records=tuple(records), time_base=time_base, provider='pyav', record_unit='container_packet',
+        source_path=path.resolve(), stream_index=getattr(stream, 'index', None),
+        track_id=getattr(stream, 'id', None), video_ordinal=video_ordinal,
+        reason_zh='' if known else '所选轨道原始包没有 PTS/DTS，含空记录仍完整保留')
 
 
 def probe_packet_timestamps(path: Path, *, track_index=0, cancel=None):
