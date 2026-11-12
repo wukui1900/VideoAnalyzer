@@ -96,7 +96,8 @@ jobs:
           path: artifacts/performance/*.json
           retention-days: 30
   vvc-native-windows:
-    runs-on: windows-latest
+    # VTM-23.14 is built with VS2022; windows-latest now carries VS2026.
+    runs-on: windows-2022
     timeout-minutes: 35
     env:
       QT_QPA_PLATFORM: windows

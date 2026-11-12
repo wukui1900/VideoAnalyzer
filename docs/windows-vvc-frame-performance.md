@@ -4,7 +4,7 @@
 
 ## Windows 原生构建与持续验证
 
-`vvc-native-windows` 作业使用原生 `QT_QPA_PLATFORM=windows`，固定 VTM-23.14 提交 `ba166fd31acc050329d40012cd945b52023fdf57`，应用四份仓库补丁，显式使用 Visual Studio 2022 x64 生成器构建 Release tracing DecoderApp，避免普通终端继承 NMake 而找不到 cl/nmake；其他已安装 VS 版本可通过 `-Generator` 指定。构建目录按生成器/架构区分，不删除旧构建。缓存键包含构建脚本、验证脚本、补丁及 workflow；缓存命中仍检查二进制/补丁摘要与实际运行通道。
+`vvc-native-windows` 作业固定 Windows 2022 / VS2022 runner，使用原生 `QT_QPA_PLATFORM=windows`，固定 VTM-23.14 提交 `ba166fd31acc050329d40012cd945b52023fdf57`，应用四份仓库补丁，显式使用 Visual Studio 2022 x64 生成器构建 Release tracing DecoderApp，避免普通终端继承 NMake 而找不到 cl/nmake；其他已安装 VS 版本可通过 `-Generator` 指定。构建目录按生成器/架构区分，不删除旧构建。缓存键包含构建脚本、验证脚本、补丁及 workflow；缓存命中仍检查二进制/补丁摘要与实际运行通道。
 
 构建脚本新增 `build-manifest.json`，记录源提交、补丁顺序与 SHA-256、DecoderApp SHA-256、Release/tracing 配置和 CMake 版本；同时保留官方 COPYING。`verify_vtm_build.py` 拒绝源版本、配置、二进制或补丁不匹配，并检查增量块与完整目标帧通道实际可用。
 
@@ -12,7 +12,7 @@ CI 从既有 ITU/JVET 校验清单获取 `STILL_B_ERICSSON_1`（5 帧）和 `APS
 
 随后短样本运行 3 个新进程的端到端测量；1080p 样本按 AB/BA 顺序运行 3 对增量/旧 stop 比较，共 6 个新进程。初始严重退化预算为打开至首图 30s、每个帧请求至 Paint 15s、最大心跳间隔 1.5s；这些是托管 runner 的宽松门禁，体验目标需同机基线后再收紧。artifact `vvc-native-windows` 保留 30 天，包含 DecoderApp.exe、COPYING、构建清单、测试 XML 和性能 JSON。首轮实际结果以 Actions 为准；未完成的构建不视为通过。
 
-首轮 [运行 43207698442](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43207698442) 在 CMake 配置阶段因自动选择 NMake 而失败，未产出通过验证的 exe；上述显式生成器修复已补入，后续结果另列。
+首轮 [运行 43207698442](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43207698442) 在 CMake 配置阶段因自动选择 NMake 而失败，未产出通过验证的 exe；上述显式生成器修复已补入，第二轮 [运行 43208297239](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43208297239) 又确认 windows-latest 已切到只含 VS2026 的镜像，未安装 VS2022，因此本构建任务进一步固定到 Windows 2022 / VS2022；启动专项继续使用 windows-latest。两次失败均未视为原生验证通过，修复后结果另列。
 
 ## 本机运行
 
@@ -50,6 +50,8 @@ python scripts/benchmark_gui_frames.py vendor/vvc-samples/APSLMCS_D_Dolby_1/APSL
 核心/GUI/原生回归 **1116 通过、22 跳过**；加入成对模式与更严格的 watchdog 检查后的最新专项 **10 通过**，有重叠不相加。覆盖任务排队/工作/回调的独立边界、迟到取消不写新请求、只保存有界元数据、构建清单防错、真实原生逐块一致性、强制超时实际终止诊断进程及其子进程、预算失败仍保存报告。
 
 [Linux/offscreen 1080p 单轮原始报告](benchmarks/widgets-vvc-pipeline-linux-2026-11-12.json)：官方 APSLMCS_D_Dolby_1，1920×1080/10bit/32 帧，空独立块/阶段缓存，请求 `0,1,2,3,1,16,31`，前置首次打开另显示一次 0。打开到首个匹配像素/QP 的 Paint 为 1010.6ms；后续缓存 0 为 9.7ms，前进 1/2/3 为 498.8/288.2/393.8ms，缓存后退 1 为 10.9ms，远跳 16/31 为 1091.9/1113.0ms。整个会话只启动一个 VTM 块进程，累计解 32 帧；最大心跳间隔 121.5ms。该单轮用于证明测量链路和请求身份工作，不是分位数、前后提速比例或 Windows 验收。
+
+[Linux 三组成对完整报告](benchmarks/widgets-vvc-pipeline-paired-linux-2026-11-12.json)进一步核验同一源码/后端下的增量与旧 stop 测量：6 个新进程全部通过，模式顺序为 A/B、B/A、A/B。每轮原生启动为 1 对 6，累计解帧为 32 对 59。第 1/2/3 帧首次请求到 Paint 的中位耗时分别为增量 326.7/223.7/223.7ms、旧 stop 390.5/436.8/469.4ms；第 16/31 帧分别为增量 815.8/1003.6ms、旧 stop 1295.9/2077.1ms。两组最大心跳间隔为 99.2/98.2ms，没有据此宣称心跳改善。OS 缓存未清、样本仅一个短 1080p 流，Windows 与长流结果继续单列。
 
 ## 后续性能工作
 
