@@ -1,0 +1,4217 @@
+{
+  "date": "2026-11-13",
+  "baseline_commit": "49ae30b0827c3ebba3a9ce527bd9e80ad3578f9c",
+  "method": "3 alternating AB/BA pairs; same updated schema 1.1 observer, source/decoder/dependencies. Linux/offscreen. Cold-start reset followed by 31,16,1,2. OS caches not flushed; no concurrent tests.",
+  "baseline": [
+    {
+      "system": "Linux",
+      "release": "6.18.57",
+      "python": "3.12.14",
+      "executable": "/workspace/VideoAnalyzer/.venv/bin/python",
+      "prefix": "/workspace/VideoAnalyzer/.venv",
+      "qt_version": "6.12.0",
+      "pyside_version": "6.12.0",
+      "package_path": "/tmp/va-single-pass-base-49ae30b/src/video_analyzer/__init__.py",
+      "package_from_checkout": true,
+      "decoder": "/workspace/VideoAnalyzer/vendor/vtm/DecoderApp",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "incremental_backend": true,
+      "mode": "incremental",
+      "cold_start": true,
+      "error": null,
+      "open_to_first_paint_ms": 1115.183893009089,
+      "frame_count": 32,
+      "width": 1920,
+      "height": 1080,
+      "bit_depth": 10,
+      "stat_api_evidence": {
+        "fields": [
+          "st_dev",
+          "st_ino",
+          "st_size",
+          "st_mtime_ns",
+          "st_ctime_ns"
+        ],
+        "fd": [
+          27,
+          264161,
+          31383,
+          1794536075525773672,
+          1794536075525773672
+        ],
+        "path": [
+          27,
+          264161,
+          31383,
+          1794536075525773672,
+          1794536075525773672
+        ],
+        "indexed_path_stamp": [
+          27,
+          264161,
+          31383,
+          1794536075525773672,
+          1794536075525773672
+        ]
+      },
+      "requests": [
+        {
+          "request_id": 1,
+          "frame": 0,
+          "context": {
+            "session": 140502811625904,
+            "index": 140502811710560,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 422.738576,
+            "overlay.published": 915.919995,
+            "viewport.paint_event": 917.09752,
+            "finished": 917.100214
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.027802,
+              "end_ms": 21.465707,
+              "thread_id": 140503241721664,
+              "status": "completed",
+              "duration_ms": 21.437904999999997
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.14861,
+              "end_ms": 309.179649,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 307.03103899999996
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 309.195042,
+              "end_ms": 391.741355,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 82.546313
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.96039,
+              "started_ms": 2.119175,
+              "ended_ms": 391.802097,
+              "delivered_ms": 391.970252,
+              "applied_ms": 424.675531,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502810203840,
+              "queue_ms": 0.15878499999999973,
+              "work_ms": 389.682922,
+              "delivery_ms": 0.16815500000001293,
+              "apply_ms": 32.70527899999996
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 21.257642,
+              "started_ms": 21.761705,
+              "ended_ms": 902.323332,
+              "delivered_ms": 902.473605,
+              "applied_ms": 903.747575,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502585308864,
+              "queue_ms": 0.5040629999999986,
+              "work_ms": 880.561627,
+              "delivery_ms": 0.15027299999997012,
+              "apply_ms": 1.273969999999963
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 903.472278,
+              "started_ms": 903.944639,
+              "ended_ms": 915.615163,
+              "delivered_ms": 915.756858,
+              "applied_ms": 916.755401,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502496151232,
+              "queue_ms": 0.47236100000009174,
+              "work_ms": 11.670524,
+              "delivery_ms": 0.1416949999999133,
+              "apply_ms": 0.9985430000000406
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 0,
+              "provider_lock_wait_s": 3.455003025010228e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.8803607230074704,
+              "enrich_s": 7.205898873507977e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 1,
+                "capture_s": 0.5894268669944722,
+                "persist_s": 0.08035271900007501,
+                "convert_s": 0.19610695299343206,
+                "elapsed_s": 0.8658868899947265,
+                "completed_native_frame": 0,
+                "poc": 0
+              },
+              "elapsed_s": 0.8804469940077979,
+              "block_count": 1554,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 0,
+              "expected_poc": 0,
+              "block_poc": 0
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 2,
+          "frame": 31,
+          "context": {
+            "session": 140502811625904,
+            "index": 140502811710560,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 646.904914,
+            "overlay.published": 2812.42787,
+            "viewport.paint_event": 2813.409588,
+            "finished": 2813.412392
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.02013,
+              "end_ms": 3.65596,
+              "thread_id": 140503241721664,
+              "status": "completed",
+              "duration_ms": 3.63583
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.276069,
+              "end_ms": 551.151227,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 548.8751579999999
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 551.166631,
+              "end_ms": 619.589102,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 68.42247099999997
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 2.064729,
+              "started_ms": 2.247596,
+              "ended_ms": 619.642583,
+              "delivered_ms": 619.803517,
+              "applied_ms": 648.736109,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502810203840,
+              "queue_ms": 0.18286700000000033,
+              "work_ms": 617.3949869999999,
+              "delivery_ms": 0.16093400000011115,
+              "apply_ms": 28.932592
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 3.534486,
+              "started_ms": 3.709497,
+              "ended_ms": 2802.345181,
+              "delivered_ms": 2802.495108,
+              "applied_ms": 2803.546942,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502585308864,
+              "queue_ms": 0.17501100000000003,
+              "work_ms": 2798.6356840000003,
+              "delivery_ms": 0.1499269999999342,
+              "apply_ms": 1.0518339999998716
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 2803.470476,
+              "started_ms": 2803.645221,
+              "ended_ms": 2811.634186,
+              "delivered_ms": 2812.318354,
+              "applied_ms": 2813.167541,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502496151232,
+              "queue_ms": 0.17474500000025728,
+              "work_ms": 7.988965000000007,
+              "delivery_ms": 0.6841679999997723,
+              "apply_ms": 0.8491869999998016
+            }
+          ],
+          "details": {
+            "cold_start_precondition": {
+              "runtime_cleared": true,
+              "persistent_namespace_changed": true,
+              "reset_ms": 4.418034994159825
+            },
+            "native_blocks": {
+              "frame": 31,
+              "provider_lock_wait_s": 2.162996679544449e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 2.7984909049991984,
+              "enrich_s": 4.9686001148074865e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 32,
+                "capture_s": 2.7071108160016593,
+                "persist_s": 0.02579367600264959,
+                "convert_s": 0.0612778549984796,
+                "elapsed_s": 2.794182566998643,
+                "completed_native_frame": 31,
+                "poc": 31
+              },
+              "elapsed_s": 2.7985519979993114,
+              "block_count": 458,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 31,
+              "expected_poc": 31,
+              "block_poc": 31
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 3,
+          "frame": 16,
+          "context": {
+            "session": 140502811625904,
+            "index": 140502811710560,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 211.174736,
+            "overlay.published": 1228.88071,
+            "viewport.paint_event": 1230.314743,
+            "finished": 1230.316565
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.013621,
+              "end_ms": 2.752671,
+              "thread_id": 140503241721664,
+              "status": "completed",
+              "duration_ms": 2.7390499999999998
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.604261,
+              "end_ms": 181.981038,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 180.376777
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 181.999236,
+              "end_ms": 209.704007,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 27.704770999999994
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.418329,
+              "started_ms": 1.582087,
+              "ended_ms": 209.756767,
+              "delivered_ms": 209.895988,
+              "applied_ms": 224.699059,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502810203840,
+              "queue_ms": 0.16375800000000007,
+              "work_ms": 208.17468,
+              "delivery_ms": 0.13922099999999205,
+              "apply_ms": 14.803071000000017
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.586419,
+              "started_ms": 2.836939,
+              "ended_ms": 1197.95594,
+              "delivered_ms": 1198.13373,
+              "applied_ms": 1199.297163,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502585308864,
+              "queue_ms": 0.2505200000000003,
+              "work_ms": 1195.119001,
+              "delivery_ms": 0.17778999999995904,
+              "apply_ms": 1.1634329999999409
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 1199.176971,
+              "started_ms": 1199.414585,
+              "ended_ms": 1228.570699,
+              "delivered_ms": 1228.731954,
+              "applied_ms": 1229.708454,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502496151232,
+              "queue_ms": 0.23761399999989408,
+              "work_ms": 29.156114000000116,
+              "delivery_ms": 0.16125499999998283,
+              "apply_ms": 0.9764999999999873
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 16,
+              "provider_lock_wait_s": 1.0720104910433292e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 1.1950065499986522,
+              "enrich_s": 4.0462007746100426e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 17,
+                "capture_s": 1.1451319269981468,
+                "persist_s": 0.021767378988442943,
+                "convert_s": 0.02323367500503082,
+                "elapsed_s": 1.1901331019907957,
+                "completed_native_frame": 16,
+                "poc": 15
+              },
+              "elapsed_s": 1.1950562560086837,
+              "block_count": 373,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 16,
+              "expected_poc": 15,
+              "block_poc": 15
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 4,
+          "frame": 1,
+          "context": {
+            "session": 140502811625904,
+            "index": 140502811710560,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 38.557489,
+            "overlay.published": 672.886505,
+            "viewport.paint_event": 674.415231,
+            "finished": 674.417004
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.019109,
+              "end_ms": 3.210084,
+              "thread_id": 140503241721664,
+              "status": "completed",
+              "duration_ms": 3.1909750000000003
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.202302,
+              "end_ms": 6.640447,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 4.4381450000000005
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 6.742241,
+              "end_ms": 37.004462,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 30.262220999999997
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.990356,
+              "started_ms": 2.176012,
+              "ended_ms": 37.054828,
+              "delivered_ms": 37.454918,
+              "applied_ms": 39.704567,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502810203840,
+              "queue_ms": 0.18565600000000004,
+              "work_ms": 34.878816,
+              "delivery_ms": 0.4000899999999987,
+              "apply_ms": 2.249648999999998
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 3.074599,
+              "started_ms": 3.253243,
+              "ended_ms": 645.325177,
+              "delivered_ms": 645.520819,
+              "applied_ms": 646.569738,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502585308864,
+              "queue_ms": 0.1786439999999998,
+              "work_ms": 642.071934,
+              "delivery_ms": 0.19564199999990706,
+              "apply_ms": 1.048919000000069
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 646.472881,
+              "started_ms": 646.638843,
+              "ended_ms": 672.607342,
+              "delivered_ms": 672.703568,
+              "applied_ms": 673.803765,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502496151232,
+              "queue_ms": 0.16596199999992223,
+              "work_ms": 25.968499000000065,
+              "delivery_ms": 0.09622600000000148,
+              "apply_ms": 1.10019699999998
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 1,
+              "provider_lock_wait_s": 1.8830032786354423e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.6419277749955654,
+              "enrich_s": 4.863399954047054e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 2,
+                "capture_s": 0.5161388620035723,
+                "persist_s": 0.03629499599628616,
+                "convert_s": 0.08079701900715008,
+                "elapsed_s": 0.6332310870056972,
+                "completed_native_frame": 1,
+                "poc": 16
+              },
+              "elapsed_s": 0.6419884369970532,
+              "block_count": 798,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 1,
+              "expected_poc": 16,
+              "block_poc": 16
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 5,
+          "frame": 2,
+          "context": {
+            "session": 140502811625904,
+            "index": 140502811710560,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 20.18517,
+            "overlay.published": 281.87512,
+            "viewport.paint_event": 283.185576,
+            "finished": 283.187188
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.02623,
+              "end_ms": 3.09535,
+              "thread_id": 140503241721664,
+              "status": "completed",
+              "duration_ms": 3.06912
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.979435,
+              "end_ms": 2.044514,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 0.06507899999999989
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 2.046567,
+              "end_ms": 18.391958,
+              "thread_id": 140502810203840,
+              "status": "completed",
+              "duration_ms": 16.345391
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.733056,
+              "started_ms": 1.952975,
+              "ended_ms": 18.438789,
+              "delivered_ms": 18.599367,
+              "applied_ms": 21.358598,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502810203840,
+              "queue_ms": 0.21991899999999998,
+              "work_ms": 16.485814,
+              "delivery_ms": 0.160578000000001,
+              "apply_ms": 2.7592309999999998
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.968548,
+              "started_ms": 3.141881,
+              "ended_ms": 253.54654,
+              "delivered_ms": 253.690863,
+              "applied_ms": 254.834727,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502585308864,
+              "queue_ms": 0.17333299999999996,
+              "work_ms": 250.40465899999998,
+              "delivery_ms": 0.1443230000000142,
+              "apply_ms": 1.1438639999999793
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 254.753674,
+              "started_ms": 254.916776,
+              "ended_ms": 281.625928,
+              "delivered_ms": 281.727597,
+              "applied_ms": 282.861935,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140502496151232,
+              "queue_ms": 0.16310200000000918,
+              "work_ms": 26.70915199999999,
+              "delivery_ms": 0.10166900000001533,
+              "apply_ms": 1.1343380000000138
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 2,
+              "provider_lock_wait_s": 3.27499583363533e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.25025351998920087,
+              "enrich_s": 4.781300958711654e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 0,
+                "decoded_frames": 1,
+                "capture_s": 0.180943647006643,
+                "persist_s": 0.028031736001139507,
+                "convert_s": 0.036899391998304054,
+                "elapsed_s": 0.24587498500477523,
+                "completed_native_frame": 2,
+                "poc": 8
+              },
+              "elapsed_s": 0.25031197899079416,
+              "block_count": 549,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 2,
+              "expected_poc": 8,
+              "block_poc": 8
+            }
+          },
+          "dropped": 0
+        }
+      ],
+      "diagnostic": {
+        "displayed_frame": 2,
+        "pending_channels": [],
+        "status": "就绪"
+      },
+      "max_heartbeat_gap_ms": 118.13748499844223,
+      "heartbeat_samples": 121,
+      "qt_platform": "offscreen",
+      "device_pixel_ratio": 1.0,
+      "native_launches": 4,
+      "native_child_exited": true,
+      "requested_frames": [
+        31,
+        16,
+        1,
+        2
+      ],
+      "checkout_commit": "49ae30b0827c3ebba3a9ce527bd9e80ad3578f9c",
+      "checkout_changes": "M scripts/benchmark_gui_frames.py\n?? vendor"
+    },
+    {
+      "system": "Linux",
+      "release": "6.18.57",
+      "python": "3.12.14",
+      "executable": "/workspace/VideoAnalyzer/.venv/bin/python",
+      "prefix": "/workspace/VideoAnalyzer/.venv",
+      "qt_version": "6.12.0",
+      "pyside_version": "6.12.0",
+      "package_path": "/tmp/va-single-pass-base-49ae30b/src/video_analyzer/__init__.py",
+      "package_from_checkout": true,
+      "decoder": "/workspace/VideoAnalyzer/vendor/vtm/DecoderApp",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "incremental_backend": true,
+      "mode": "incremental",
+      "cold_start": true,
+      "error": null,
+      "open_to_first_paint_ms": 579.7640269884141,
+      "frame_count": 32,
+      "width": 1920,
+      "height": 1080,
+      "bit_depth": 10,
+      "stat_api_evidence": {
+        "fields": [
+          "st_dev",
+          "st_ino",
+          "st_size",
+          "st_mtime_ns",
+          "st_ctime_ns"
+        ],
+        "fd": [
+          27,
+          266366,
+          31383,
+          1794536092190236574,
+          1794536092190236574
+        ],
+        "path": [
+          27,
+          266366,
+          31383,
+          1794536092190236574,
+          1794536092190236574
+        ],
+        "indexed_path_stamp": [
+          27,
+          266366,
+          31383,
+          1794536092190236574,
+          1794536092190236574
+        ]
+      },
+      "requests": [
+        {
+          "request_id": 1,
+          "frame": 0,
+          "context": {
+            "session": 139802384283264,
+            "index": 139802384365472,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 160.144907,
+            "overlay.published": 467.364035,
+            "viewport.paint_event": 468.37706,
+            "finished": 468.380015
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.025198,
+              "end_ms": 14.263262,
+              "thread_id": 139802814674752,
+              "status": "completed",
+              "duration_ms": 14.238064
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.868746,
+              "end_ms": 128.422139,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 126.55339299999999
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 128.438764,
+              "end_ms": 157.467679,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 29.028915000000012
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.692605,
+              "started_ms": 1.845761,
+              "ended_ms": 157.523744,
+              "delivered_ms": 157.677408,
+              "applied_ms": 161.506079,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802383296192,
+              "queue_ms": 0.15315600000000007,
+              "work_ms": 155.67798299999998,
+              "delivery_ms": 0.15366400000002045,
+              "apply_ms": 3.8286709999999857
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 14.064491,
+              "started_ms": 14.410816,
+              "ended_ms": 456.724864,
+              "delivered_ms": 456.880871,
+              "applied_ms": 457.893776,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802159609536,
+              "queue_ms": 0.3463250000000002,
+              "work_ms": 442.314048,
+              "delivery_ms": 0.15600699999998824,
+              "apply_ms": 1.0129049999999893
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 457.751831,
+              "started_ms": 458.00589,
+              "ended_ms": 467.170016,
+              "delivered_ms": 467.249692,
+              "applied_ms": 468.133982,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139801867044544,
+              "queue_ms": 0.25405900000004067,
+              "work_ms": 9.164125999999953,
+              "delivery_ms": 0.0796760000000063,
+              "apply_ms": 0.8842900000000213
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 0,
+              "provider_lock_wait_s": 3.8059952203184366e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.4420826170098735,
+              "enrich_s": 0.00010760300210677087,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 1,
+                "capture_s": 0.23965443100314587,
+                "persist_s": 0.06451184098841622,
+                "convert_s": 0.13163634900411125,
+                "elapsed_s": 0.43580280199239496,
+                "completed_native_frame": 0,
+                "poc": 0
+              },
+              "elapsed_s": 0.4422020480124047,
+              "block_count": 1554,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 0,
+              "expected_poc": 0,
+              "block_poc": 0
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 2,
+          "frame": 31,
+          "context": {
+            "session": 139802384283264,
+            "index": 139802384365472,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 334.904569,
+            "overlay.published": 1964.088861,
+            "viewport.paint_event": 1965.819574,
+            "finished": 1965.82334
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.017757,
+              "end_ms": 2.972715,
+              "thread_id": 139802814674752,
+              "status": "completed",
+              "duration_ms": 2.954958
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.774068,
+              "end_ms": 284.397293,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 282.623225
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 284.41536,
+              "end_ms": 332.210942,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 47.79558199999997
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.580826,
+              "started_ms": 1.750402,
+              "ended_ms": 332.263571,
+              "delivered_ms": 332.491753,
+              "applied_ms": 336.06042,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802383296192,
+              "queue_ms": 0.16957599999999995,
+              "work_ms": 330.513169,
+              "delivery_ms": 0.22818200000000388,
+              "apply_ms": 3.568667000000005
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.873064,
+              "started_ms": 3.013687,
+              "ended_ms": 1957.680881,
+              "delivered_ms": 1957.768665,
+              "applied_ms": 1958.784304,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802159609536,
+              "queue_ms": 0.14062300000000016,
+              "work_ms": 1954.667194,
+              "delivery_ms": 0.08778400000005604,
+              "apply_ms": 1.0156389999999647
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 1958.620566,
+              "started_ms": 1958.809641,
+              "ended_ms": 1963.412856,
+              "delivered_ms": 1963.991143,
+              "applied_ms": 1964.895363,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139801867044544,
+              "queue_ms": 0.18907500000000255,
+              "work_ms": 4.603214999999864,
+              "delivery_ms": 0.5782870000000457,
+              "apply_ms": 0.904220000000123
+            }
+          ],
+          "details": {
+            "cold_start_precondition": {
+              "runtime_cleared": true,
+              "persistent_namespace_changed": true,
+              "reset_ms": 4.722334997495636
+            },
+            "native_blocks": {
+              "frame": 31,
+              "provider_lock_wait_s": 1.7630081856623292e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 1.9545454299950507,
+              "enrich_s": 4.157300281804055e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 32,
+                "capture_s": 1.8719031979999272,
+                "persist_s": 0.02534593499149196,
+                "convert_s": 0.05388438700174447,
+                "elapsed_s": 1.9511338009906467,
+                "completed_native_frame": 31,
+                "poc": 31
+              },
+              "elapsed_s": 1.954597528994782,
+              "block_count": 458,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 31,
+              "expected_poc": 31,
+              "block_poc": 31
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 3,
+          "frame": 16,
+          "context": {
+            "session": 139802384283264,
+            "index": 139802384365472,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 288.957989,
+            "overlay.published": 1165.938057,
+            "viewport.paint_event": 1167.099788,
+            "finished": 1167.10137
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.014803,
+              "end_ms": 4.086803,
+              "thread_id": 139802814674752,
+              "status": "completed",
+              "duration_ms": 4.072
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.765821,
+              "end_ms": 212.188354,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 210.42253300000002
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 212.203457,
+              "end_ms": 287.268003,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 75.06454600000004
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.555087,
+              "started_ms": 1.746902,
+              "ended_ms": 287.317428,
+              "delivered_ms": 287.446699,
+              "applied_ms": 290.518022,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802383296192,
+              "queue_ms": 0.19181499999999985,
+              "work_ms": 285.57052600000003,
+              "delivery_ms": 0.129271000000017,
+              "apply_ms": 3.07132299999995
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.573049,
+              "started_ms": 4.167374,
+              "ended_ms": 1157.691572,
+              "delivered_ms": 1157.823562,
+              "applied_ms": 1158.751628,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802159609536,
+              "queue_ms": 1.5943249999999995,
+              "work_ms": 1153.5241979999998,
+              "delivery_ms": 0.1319900000000871,
+              "apply_ms": 0.9280659999999443
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 1158.676444,
+              "started_ms": 1158.836097,
+              "ended_ms": 1165.462397,
+              "delivered_ms": 1165.831946,
+              "applied_ms": 1166.818451,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139801867044544,
+              "queue_ms": 0.15965300000016214,
+              "work_ms": 6.626299999999901,
+              "delivery_ms": 0.36954900000000634,
+              "apply_ms": 0.9865050000000792
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 16,
+              "provider_lock_wait_s": 2.36400228459388e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 1.1532681499957107,
+              "enrich_s": 7.092699524946511e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 17,
+                "capture_s": 1.1009405810036696,
+                "persist_s": 0.02613568199740257,
+                "convert_s": 0.02525775101094041,
+                "elapsed_s": 1.1523341040010564,
+                "completed_native_frame": 16,
+                "poc": 15
+              },
+              "elapsed_s": 1.153348260995699,
+              "block_count": 373,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 16,
+              "expected_poc": 15,
+              "block_poc": 15
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 4,
+          "frame": 1,
+          "context": {
+            "session": 139802384283264,
+            "index": 139802384365472,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 32.337568,
+            "overlay.published": 456.382885,
+            "viewport.paint_event": 457.627831,
+            "finished": 457.629845
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.015553,
+              "end_ms": 2.57434,
+              "thread_id": 139802814674752,
+              "status": "completed",
+              "duration_ms": 2.5587869999999997
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.555061,
+              "end_ms": 3.843899,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 2.288838
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 3.848526,
+              "end_ms": 30.934297,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 27.085771
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.368573,
+              "started_ms": 1.533108,
+              "ended_ms": 30.978865,
+              "delivered_ms": 31.140484,
+              "applied_ms": 33.668895,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802383296192,
+              "queue_ms": 0.16453499999999988,
+              "work_ms": 29.445757,
+              "delivery_ms": 0.16161900000000173,
+              "apply_ms": 2.5284109999999984
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.465525,
+              "started_ms": 2.602353,
+              "ended_ms": 445.39743,
+              "delivered_ms": 445.626797,
+              "applied_ms": 446.740505,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802159609536,
+              "queue_ms": 0.13682799999999995,
+              "work_ms": 442.795077,
+              "delivery_ms": 0.22936700000002475,
+              "apply_ms": 1.1137079999999742
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 446.64523,
+              "started_ms": 446.809569,
+              "ended_ms": 454.87452,
+              "delivered_ms": 455.965523,
+              "applied_ms": 457.237831,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139801867044544,
+              "queue_ms": 0.16433899999998403,
+              "work_ms": 8.064951000000008,
+              "delivery_ms": 1.0910030000000006,
+              "apply_ms": 1.2723080000000095
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 1,
+              "provider_lock_wait_s": 1.9120052456855774e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.44265113899018615,
+              "enrich_s": 5.169800715520978e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 2,
+                "capture_s": 0.3087749559927033,
+                "persist_s": 0.04099754100025166,
+                "convert_s": 0.0864706330030458,
+                "elapsed_s": 0.43624333100160584,
+                "completed_native_frame": 1,
+                "poc": 16
+              },
+              "elapsed_s": 0.4427151659911033,
+              "block_count": 798,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 1,
+              "expected_poc": 16,
+              "block_poc": 16
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 5,
+          "frame": 2,
+          "context": {
+            "session": 139802384283264,
+            "index": 139802384365472,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 22.51821,
+            "overlay.published": 223.402799,
+            "viewport.paint_event": 224.582427,
+            "finished": 224.583779
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.020941,
+              "end_ms": 2.920255,
+              "thread_id": 139802814674752,
+              "status": "completed",
+              "duration_ms": 2.899314
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.732415,
+              "end_ms": 1.804484,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 0.07206899999999994
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 1.807709,
+              "end_ms": 19.413746,
+              "thread_id": 139802383296192,
+              "status": "completed",
+              "duration_ms": 17.606037
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.517359,
+              "started_ms": 1.705234,
+              "ended_ms": 19.471214,
+              "delivered_ms": 19.637595,
+              "applied_ms": 23.730887,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802383296192,
+              "queue_ms": 0.18787500000000001,
+              "work_ms": 17.76598,
+              "delivery_ms": 0.16638100000000122,
+              "apply_ms": 4.093291999999998
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.774694,
+              "started_ms": 2.964517,
+              "ended_ms": 215.063543,
+              "delivered_ms": 215.177405,
+              "applied_ms": 216.099532,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139802159609536,
+              "queue_ms": 0.18982299999999963,
+              "work_ms": 212.099026,
+              "delivery_ms": 0.11386199999998325,
+              "apply_ms": 0.9221270000000175
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 216.019892,
+              "started_ms": 216.199323,
+              "ended_ms": 223.027661,
+              "delivered_ms": 223.301416,
+              "applied_ms": 224.300199,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139801867044544,
+              "queue_ms": 0.1794309999999939,
+              "work_ms": 6.828338000000002,
+              "delivery_ms": 0.2737549999999942,
+              "apply_ms": 0.9987830000000031
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 2,
+              "provider_lock_wait_s": 3.1349918572232127e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.21195635000185575,
+              "enrich_s": 4.5128996134735644e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 0,
+                "decoded_frames": 1,
+                "capture_s": 0.13586357000167482,
+                "persist_s": 0.03752150399668608,
+                "convert_s": 0.03543422200891655,
+                "elapsed_s": 0.20881937599915545,
+                "completed_native_frame": 2,
+                "poc": 8
+              },
+              "elapsed_s": 0.21201105299405754,
+              "block_count": 549,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 2,
+              "expected_poc": 8,
+              "block_poc": 8
+            }
+          },
+          "dropped": 0
+        }
+      ],
+      "diagnostic": {
+        "displayed_frame": 2,
+        "pending_channels": [],
+        "status": "就绪"
+      },
+      "max_heartbeat_gap_ms": 86.65521298826206,
+      "heartbeat_samples": 88,
+      "qt_platform": "offscreen",
+      "device_pixel_ratio": 1.0,
+      "native_launches": 4,
+      "native_child_exited": true,
+      "requested_frames": [
+        31,
+        16,
+        1,
+        2
+      ],
+      "checkout_commit": "49ae30b0827c3ebba3a9ce527bd9e80ad3578f9c",
+      "checkout_changes": "M scripts/benchmark_gui_frames.py\n?? vendor"
+    },
+    {
+      "system": "Linux",
+      "release": "6.18.57",
+      "python": "3.12.14",
+      "executable": "/workspace/VideoAnalyzer/.venv/bin/python",
+      "prefix": "/workspace/VideoAnalyzer/.venv",
+      "qt_version": "6.12.0",
+      "pyside_version": "6.12.0",
+      "package_path": "/tmp/va-single-pass-base-49ae30b/src/video_analyzer/__init__.py",
+      "package_from_checkout": true,
+      "decoder": "/workspace/VideoAnalyzer/vendor/vtm/DecoderApp",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "incremental_backend": true,
+      "mode": "incremental",
+      "cold_start": true,
+      "error": null,
+      "open_to_first_paint_ms": 600.757945998339,
+      "frame_count": 32,
+      "width": 1920,
+      "height": 1080,
+      "bit_depth": 10,
+      "stat_api_evidence": {
+        "fields": [
+          "st_dev",
+          "st_ino",
+          "st_size",
+          "st_mtime_ns",
+          "st_ctime_ns"
+        ],
+        "fd": [
+          27,
+          266434,
+          31383,
+          1794536097197509112,
+          1794536097197509112
+        ],
+        "path": [
+          27,
+          266434,
+          31383,
+          1794536097197509112,
+          1794536097197509112
+        ],
+        "indexed_path_stamp": [
+          27,
+          266434,
+          31383,
+          1794536097197509112,
+          1794536097197509112
+        ]
+      },
+      "requests": [
+        {
+          "request_id": 1,
+          "frame": 0,
+          "context": {
+            "session": 139836918940016,
+            "index": 139836714672896,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 145.034177,
+            "overlay.published": 477.812969,
+            "viewport.paint_event": 478.908098,
+            "finished": 478.911353
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.025228,
+              "end_ms": 15.0196,
+              "thread_id": 139837364320064,
+              "status": "completed",
+              "duration_ms": 14.994372
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.82102,
+              "end_ms": 110.347829,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 108.526809
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 110.365415,
+              "end_ms": 141.44993,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 31.084514999999996
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.62991,
+              "started_ms": 1.797665,
+              "ended_ms": 141.504693,
+              "delivered_ms": 141.636478,
+              "applied_ms": 146.707333,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836934035136,
+              "queue_ms": 0.1677550000000001,
+              "work_ms": 139.707028,
+              "delivery_ms": 0.1317850000000078,
+              "apply_ms": 5.070854999999995
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 14.869934,
+              "started_ms": 15.28266,
+              "ended_ms": 466.213492,
+              "delivered_ms": 466.334074,
+              "applied_ms": 467.649868,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836709140160,
+              "queue_ms": 0.41272599999999926,
+              "work_ms": 450.93083199999995,
+              "delivery_ms": 0.12058200000001307,
+              "apply_ms": 1.3157940000000394
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 467.470065,
+              "started_ms": 467.81291,
+              "ended_ms": 477.600742,
+              "delivered_ms": 477.693257,
+              "applied_ms": 478.625209,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836214212288,
+              "queue_ms": 0.34284500000001117,
+              "work_ms": 9.787832000000037,
+              "delivery_ms": 0.09251499999999169,
+              "apply_ms": 0.931951999999967
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 0,
+              "provider_lock_wait_s": 5.408001015894115e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.45070471000508405,
+              "enrich_s": 6.471799861174077e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 1,
+                "capture_s": 0.24212944800092373,
+                "persist_s": 0.06826308500603773,
+                "convert_s": 0.13238055699912366,
+                "elapsed_s": 0.44277334000798874,
+                "completed_native_frame": 0,
+                "poc": 0
+              },
+              "elapsed_s": 0.45077980401401874,
+              "block_count": 1554,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 0,
+              "expected_poc": 0,
+              "block_poc": 0
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 2,
+          "frame": 31,
+          "context": {
+            "session": 139836918940016,
+            "index": 139836714672896,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 350.443255,
+            "overlay.published": 2225.061353,
+            "viewport.paint_event": 2226.123052,
+            "finished": 2226.127088
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.017687,
+              "end_ms": 2.930101,
+              "thread_id": 139837364320064,
+              "status": "completed",
+              "duration_ms": 2.912414
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.900459,
+              "end_ms": 322.57912,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 320.678661
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 322.597347,
+              "end_ms": 346.316391,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 23.719043999999997
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.737874,
+              "started_ms": 1.877194,
+              "ended_ms": 346.372195,
+              "delivered_ms": 346.780324,
+              "applied_ms": 351.628121,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836934035136,
+              "queue_ms": 0.1393200000000001,
+              "work_ms": 344.495001,
+              "delivery_ms": 0.40812900000003083,
+              "apply_ms": 4.847797000000014
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.848677,
+              "started_ms": 3.061559,
+              "ended_ms": 2215.833074,
+              "delivered_ms": 2216.005831,
+              "applied_ms": 2217.777225,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836709140160,
+              "queue_ms": 0.21288200000000002,
+              "work_ms": 2212.771515,
+              "delivery_ms": 0.17275699999981953,
+              "apply_ms": 1.771393999999873
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 2217.579175,
+              "started_ms": 2217.894989,
+              "ended_ms": 2224.09902,
+              "delivered_ms": 2224.942763,
+              "applied_ms": 2225.890359,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836214212288,
+              "queue_ms": 0.3158140000000458,
+              "work_ms": 6.204031000000214,
+              "delivery_ms": 0.843742999999904,
+              "apply_ms": 0.9475959999999759
+            }
+          ],
+          "details": {
+            "cold_start_precondition": {
+              "runtime_cleared": true,
+              "persistent_namespace_changed": true,
+              "reset_ms": 4.681764999986626
+            },
+            "native_blocks": {
+              "frame": 31,
+              "provider_lock_wait_s": 2.7240021154284477e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 2.2124296170077287,
+              "enrich_s": 0.0001521300000604242,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 32,
+                "capture_s": 2.073173249998945,
+                "persist_s": 0.026658016999135725,
+                "convert_s": 0.10821479599690065,
+                "elapsed_s": 2.2080463640013477,
+                "completed_native_frame": 31,
+                "poc": 31
+              },
+              "elapsed_s": 2.212611002003541,
+              "block_count": 458,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 31,
+              "expected_poc": 31,
+              "block_poc": 31
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 3,
+          "frame": 16,
+          "context": {
+            "session": 139836918940016,
+            "index": 139836714672896,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 271.345263,
+            "overlay.published": 1539.273745,
+            "viewport.paint_event": 1540.717343,
+            "finished": 1540.719286
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.013611,
+              "end_ms": 2.779412,
+              "thread_id": 139837364320064,
+              "status": "completed",
+              "duration_ms": 2.765801
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.599915,
+              "end_ms": 232.303628,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 230.703713
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 232.323258,
+              "end_ms": 269.40392,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 37.08066200000002
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.422385,
+              "started_ms": 1.565683,
+              "ended_ms": 269.466695,
+              "delivered_ms": 269.642252,
+              "applied_ms": 273.23746,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836934035136,
+              "queue_ms": 0.14329799999999993,
+              "work_ms": 267.90101200000004,
+              "delivery_ms": 0.17555699999996932,
+              "apply_ms": 3.5952080000000137
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.619119,
+              "started_ms": 2.812017,
+              "ended_ms": 1530.507751,
+              "delivered_ms": 1530.656817,
+              "applied_ms": 1531.618654,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836709140160,
+              "queue_ms": 0.19289800000000001,
+              "work_ms": 1527.6957340000001,
+              "delivery_ms": 0.14906599999994796,
+              "apply_ms": 0.9618370000000596
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 1531.537021,
+              "started_ms": 1531.733809,
+              "ended_ms": 1538.323485,
+              "delivered_ms": 1539.116637,
+              "applied_ms": 1540.321964,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836214212288,
+              "queue_ms": 0.19678799999996954,
+              "work_ms": 6.589675999999827,
+              "delivery_ms": 0.793152000000191,
+              "apply_ms": 1.2053269999998975
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 16,
+              "provider_lock_wait_s": 2.1930027287453413e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 1.5275586970092263,
+              "enrich_s": 4.81530005345121e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 17,
+                "capture_s": 1.4726751270063687,
+                "persist_s": 0.024859972996637225,
+                "convert_s": 0.025532041006954387,
+                "elapsed_s": 1.5230673210025998,
+                "completed_native_frame": 16,
+                "poc": 15
+              },
+              "elapsed_s": 1.5276173260062933,
+              "block_count": 373,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 16,
+              "expected_poc": 15,
+              "block_poc": 15
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 4,
+          "frame": 1,
+          "context": {
+            "session": 139836918940016,
+            "index": 139836714672896,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 40.526513,
+            "overlay.published": 411.563625,
+            "viewport.paint_event": 412.590891,
+            "finished": 412.592954
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.029484,
+              "end_ms": 11.50848,
+              "thread_id": 139837364320064,
+              "status": "completed",
+              "duration_ms": 11.478996
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.17822,
+              "end_ms": 11.264109,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 9.085889
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 11.277699,
+              "end_ms": 38.574544,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 27.296845000000005
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.981843,
+              "started_ms": 2.149647,
+              "ended_ms": 38.639162,
+              "delivered_ms": 38.897454,
+              "applied_ms": 42.363887,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836934035136,
+              "queue_ms": 0.16780399999999984,
+              "work_ms": 36.489515,
+              "delivery_ms": 0.2582920000000044,
+              "apply_ms": 3.466432999999995
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 10.772003,
+              "started_ms": 11.630444,
+              "ended_ms": 403.254794,
+              "delivered_ms": 403.395767,
+              "applied_ms": 404.361721,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836709140160,
+              "queue_ms": 0.8584410000000009,
+              "work_ms": 391.62435,
+              "delivery_ms": 0.14097299999997404,
+              "apply_ms": 0.9659540000000106
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 404.28175,
+              "started_ms": 404.434912,
+              "ended_ms": 410.68967,
+              "delivered_ms": 411.421279,
+              "applied_ms": 412.345259,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836214212288,
+              "queue_ms": 0.1531620000000089,
+              "work_ms": 6.254757999999981,
+              "delivery_ms": 0.7316090000000486,
+              "apply_ms": 0.9239799999999718
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 1,
+              "provider_lock_wait_s": 3.816006937995553e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.39146784201147966,
+              "enrich_s": 4.491899744607508e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "decoded_frames": 2,
+                "capture_s": 0.24459970700263511,
+                "persist_s": 0.04160048099583946,
+                "convert_s": 0.10328200500225648,
+                "elapsed_s": 0.38948235400312115,
+                "completed_native_frame": 1,
+                "poc": 16
+              },
+              "elapsed_s": 0.3915235169988591,
+              "block_count": 798,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 1,
+              "expected_poc": 16,
+              "block_poc": 16
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 5,
+          "frame": 2,
+          "context": {
+            "session": 139836918940016,
+            "index": 139836714672896,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 26.19145,
+            "overlay.published": 186.552413,
+            "viewport.paint_event": 188.122102,
+            "finished": 188.124024
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.014301,
+              "end_ms": 2.836398,
+              "thread_id": 139837364320064,
+              "status": "completed",
+              "duration_ms": 2.822097
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.813458,
+              "end_ms": 1.881621,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 0.06816299999999997
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 1.883695,
+              "end_ms": 22.927474,
+              "thread_id": 139836934035136,
+              "status": "completed",
+              "duration_ms": 21.043779
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.639985,
+              "started_ms": 1.791775,
+              "ended_ms": 22.982517,
+              "delivered_ms": 23.144483,
+              "applied_ms": 27.528055,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836934035136,
+              "queue_ms": 0.15178999999999987,
+              "work_ms": 21.190742,
+              "delivery_ms": 0.1619659999999996,
+              "apply_ms": 4.383571999999997
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.729947,
+              "started_ms": 2.88398,
+              "ended_ms": 175.74493,
+              "delivered_ms": 175.947698,
+              "applied_ms": 177.059402,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836709140160,
+              "queue_ms": 0.1540330000000001,
+              "work_ms": 172.86095,
+              "delivery_ms": 0.20276799999999184,
+              "apply_ms": 1.1117040000000031
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 176.977298,
+              "started_ms": 177.168588,
+              "ended_ms": 186.180154,
+              "delivered_ms": 186.287081,
+              "applied_ms": 187.650367,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139836214212288,
+              "queue_ms": 0.19129000000000929,
+              "work_ms": 9.011565999999988,
+              "delivery_ms": 0.1069270000000131,
+              "apply_ms": 1.363285999999988
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 2,
+              "provider_lock_wait_s": 2.9149960028007627e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.17270641600771341,
+              "enrich_s": 5.6154996855184436e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 0,
+                "decoded_frames": 1,
+                "capture_s": 0.09584248799365014,
+                "persist_s": 0.02838876000896562,
+                "convert_s": 0.044304126990027726,
+                "elapsed_s": 0.16853556600108277,
+                "completed_native_frame": 2,
+                "poc": 8
+              },
+              "elapsed_s": 0.17277385800844058,
+              "block_count": 549,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 2,
+              "expected_poc": 8,
+              "block_poc": 8
+            }
+          },
+          "dropped": 0
+        }
+      ],
+      "diagnostic": {
+        "displayed_frame": 2,
+        "pending_channels": [],
+        "status": "就绪"
+      },
+      "max_heartbeat_gap_ms": 98.83229799743276,
+      "heartbeat_samples": 100,
+      "qt_platform": "offscreen",
+      "device_pixel_ratio": 1.0,
+      "native_launches": 4,
+      "native_child_exited": true,
+      "requested_frames": [
+        31,
+        16,
+        1,
+        2
+      ],
+      "checkout_commit": "49ae30b0827c3ebba3a9ce527bd9e80ad3578f9c",
+      "checkout_changes": "M scripts/benchmark_gui_frames.py\n?? vendor"
+    }
+  ],
+  "candidate": [
+    {
+      "system": "Linux",
+      "release": "6.18.57",
+      "python": "3.12.14",
+      "executable": "/workspace/VideoAnalyzer/.venv/bin/python",
+      "prefix": "/workspace/VideoAnalyzer/.venv",
+      "qt_version": "6.12.0",
+      "pyside_version": "6.12.0",
+      "package_path": "/workspace/VideoAnalyzer/src/video_analyzer/__init__.py",
+      "package_from_checkout": true,
+      "decoder": "/workspace/VideoAnalyzer/vendor/vtm/DecoderApp",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "incremental_backend": true,
+      "mode": "incremental",
+      "cold_start": true,
+      "error": null,
+      "open_to_first_paint_ms": 570.4649099934613,
+      "frame_count": 32,
+      "width": 1920,
+      "height": 1080,
+      "bit_depth": 10,
+      "stat_api_evidence": {
+        "fields": [
+          "st_dev",
+          "st_ino",
+          "st_size",
+          "st_mtime_ns",
+          "st_ctime_ns"
+        ],
+        "fd": [
+          27,
+          265848,
+          31383,
+          1794536082277322807,
+          1794536082277322807
+        ],
+        "path": [
+          27,
+          265848,
+          31383,
+          1794536082277322807,
+          1794536082277322807
+        ],
+        "indexed_path_stamp": [
+          27,
+          265848,
+          31383,
+          1794536082277322807,
+          1794536082277322807
+        ]
+      },
+      "requests": [
+        {
+          "request_id": 1,
+          "frame": 0,
+          "context": {
+            "session": 140136241495792,
+            "index": 140136241446688,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 149.386469,
+            "overlay.published": 436.210083,
+            "viewport.paint_event": 437.443402,
+            "finished": 437.446517
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.02644,
+              "end_ms": 16.724411,
+              "thread_id": 140136686286656,
+              "status": "completed",
+              "duration_ms": 16.697971
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.191816,
+              "end_ms": 112.256062,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 110.064246
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 112.275392,
+              "end_ms": 146.078763,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 33.80337100000001
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 2.004377,
+              "started_ms": 2.166067,
+              "ended_ms": 146.148689,
+              "delivered_ms": 146.313002,
+              "applied_ms": 150.796196,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136256042688,
+              "queue_ms": 0.1616900000000001,
+              "work_ms": 143.982622,
+              "delivery_ms": 0.16431300000002125,
+              "apply_ms": 4.4831939999999975
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 16.575205,
+              "started_ms": 16.88224,
+              "ended_ms": 424.713232,
+              "delivered_ms": 424.838031,
+              "applied_ms": 426.245234,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136031450816,
+              "queue_ms": 0.30703499999999906,
+              "work_ms": 407.830992,
+              "delivery_ms": 0.12479899999999589,
+              "apply_ms": 1.4072029999999813
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 426.008325,
+              "started_ms": 426.367473,
+              "ended_ms": 436.020901,
+              "delivered_ms": 436.097503,
+              "applied_ms": 437.094824,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140135738885824,
+              "queue_ms": 0.3591480000000047,
+              "work_ms": 9.653427999999963,
+              "delivery_ms": 0.0766020000000367,
+              "apply_ms": 0.9973209999999995
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 0,
+              "provider_lock_wait_s": 4.65699122287333e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.4075872130051721,
+              "enrich_s": 0.00010990598821081221,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 1,
+                "capture_s": 0.2538178310060175,
+                "persist_s": 0.005835000993101858,
+                "convert_s": 0.13721016999625135,
+                "elapsed_s": 0.3968632720061578,
+                "completed_native_frame": 0,
+                "poc": 0
+              },
+              "elapsed_s": 0.40770935799810104,
+              "block_count": 1554,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 0,
+              "expected_poc": 0,
+              "block_poc": 0
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 2,
+          "frame": 31,
+          "context": {
+            "session": 140136241495792,
+            "index": 140136241446688,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 322.298858,
+            "overlay.published": 2022.45894,
+            "viewport.paint_event": 2023.69978,
+            "finished": 2023.703376
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.019119,
+              "end_ms": 3.033907,
+              "thread_id": 140136686286656,
+              "status": "completed",
+              "duration_ms": 3.0147880000000002
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.994978,
+              "end_ms": 297.971742,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 295.976764
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 297.989559,
+              "end_ms": 319.661167,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 21.671607999999992
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.788861,
+              "started_ms": 1.967407,
+              "ended_ms": 319.716621,
+              "delivered_ms": 319.905502,
+              "applied_ms": 323.598417,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136256042688,
+              "queue_ms": 0.17854599999999987,
+              "work_ms": 317.749214,
+              "delivery_ms": 0.1888810000000376,
+              "apply_ms": 3.692914999999971
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.956079,
+              "started_ms": 3.168391,
+              "ended_ms": 2013.561222,
+              "delivered_ms": 2013.71466,
+              "applied_ms": 2014.634113,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136031450816,
+              "queue_ms": 0.21231200000000028,
+              "work_ms": 2010.3928310000001,
+              "delivery_ms": 0.15343800000005103,
+              "apply_ms": 0.9194529999999759
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 2014.55919,
+              "started_ms": 2014.716342,
+              "ended_ms": 2021.203622,
+              "delivered_ms": 2022.35321,
+              "applied_ms": 2023.460698,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140135738885824,
+              "queue_ms": 0.1571519999999964,
+              "work_ms": 6.487280000000055,
+              "delivery_ms": 1.1495879999999943,
+              "apply_ms": 1.107488000000103
+            }
+          ],
+          "details": {
+            "cold_start_precondition": {
+              "runtime_cleared": true,
+              "persistent_namespace_changed": true,
+              "reset_ms": 4.890740994596854
+            },
+            "native_blocks": {
+              "frame": 31,
+              "provider_lock_wait_s": 2.3839966161176562e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 2.010256273992127,
+              "enrich_s": 4.5339009375311434e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 32,
+                "capture_s": 1.9390040380094433,
+                "persist_s": 0.004860175002249889,
+                "convert_s": 0.0629438769974513,
+                "elapsed_s": 2.0068082799989497,
+                "completed_native_frame": 31,
+                "poc": 31
+              },
+              "elapsed_s": 2.0103123989974847,
+              "block_count": 458,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 31,
+              "expected_poc": 31,
+              "block_poc": 31
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 3,
+          "frame": 16,
+          "context": {
+            "session": 140136241495792,
+            "index": 140136241446688,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 240.469164,
+            "overlay.published": 1162.439703,
+            "viewport.paint_event": 1163.696046,
+            "finished": 1163.697789
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.012969,
+              "end_ms": 4.708774,
+              "thread_id": 140136686286656,
+              "status": "completed",
+              "duration_ms": 4.695805
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.184645,
+              "end_ms": 202.198744,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 200.01409900000002
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 202.217632,
+              "end_ms": 238.917382,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 36.699749999999995
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.837624,
+              "started_ms": 1.978783,
+              "ended_ms": 238.965785,
+              "delivered_ms": 239.111557,
+              "applied_ms": 241.904979,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136256042688,
+              "queue_ms": 0.14115900000000003,
+              "work_ms": 236.98700200000002,
+              "delivery_ms": 0.1457719999999938,
+              "apply_ms": 2.7934219999999925
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 3.144524,
+              "started_ms": 4.752005,
+              "ended_ms": 1152.22526,
+              "delivered_ms": 1152.346533,
+              "applied_ms": 1153.324695,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136031450816,
+              "queue_ms": 1.6074809999999995,
+              "work_ms": 1147.4732549999999,
+              "delivery_ms": 0.12127299999997376,
+              "apply_ms": 0.9781620000001112
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 1153.247448,
+              "started_ms": 1153.41677,
+              "ended_ms": 1162.207941,
+              "delivered_ms": 1162.319921,
+              "applied_ms": 1163.255128,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140135738885824,
+              "queue_ms": 0.16932199999996556,
+              "work_ms": 8.79117099999985,
+              "delivery_ms": 0.11198000000013053,
+              "apply_ms": 0.9352069999999912
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 16,
+              "provider_lock_wait_s": 2.8340000426396728e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 1.1473388409940526,
+              "enrich_s": 4.410700057633221e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 17,
+                "capture_s": 1.115518685997813,
+                "persist_s": 0.00521887801005505,
+                "convert_s": 0.025724929990246892,
+                "elapsed_s": 1.1464625939988764,
+                "completed_native_frame": 16,
+                "poc": 15
+              },
+              "elapsed_s": 1.1473927329934668,
+              "block_count": 373,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 16,
+              "expected_poc": 15,
+              "block_poc": 15
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 4,
+          "frame": 1,
+          "context": {
+            "session": 140136241495792,
+            "index": 140136241446688,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 45.580943,
+            "overlay.published": 370.045071,
+            "viewport.paint_event": 371.078838,
+            "finished": 371.08042
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.022834,
+              "end_ms": 4.449572,
+              "thread_id": 140136686286656,
+              "status": "completed",
+              "duration_ms": 4.426738
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.21461,
+              "end_ms": 4.340061,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 2.1254510000000004
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 4.344688,
+              "end_ms": 44.10465,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 39.759962
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 2.024467,
+              "started_ms": 2.189833,
+              "ended_ms": 44.16406,
+              "delivered_ms": 44.355796,
+              "applied_ms": 46.950528,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136256042688,
+              "queue_ms": 0.16536600000000012,
+              "work_ms": 41.974227,
+              "delivery_ms": 0.1917359999999988,
+              "apply_ms": 2.5947320000000005
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 3.756602,
+              "started_ms": 4.496848,
+              "ended_ms": 360.892206,
+              "delivered_ms": 361.031624,
+              "applied_ms": 362.011148,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136031450816,
+              "queue_ms": 0.740246,
+              "work_ms": 356.395358,
+              "delivery_ms": 0.13941800000003468,
+              "apply_ms": 0.9795239999999694
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 361.930055,
+              "started_ms": 362.086882,
+              "ended_ms": 369.255234,
+              "delivered_ms": 369.944859,
+              "applied_ms": 370.844443,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140135738885824,
+              "queue_ms": 0.15682700000002114,
+              "work_ms": 7.16835199999997,
+              "delivery_ms": 0.689625000000035,
+              "apply_ms": 0.8995840000000044
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 1,
+              "provider_lock_wait_s": 3.455003025010228e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.3562363370001549,
+              "enrich_s": 4.238401015754789e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 2,
+                "capture_s": 0.25899124500574544,
+                "persist_s": 0.004801915987627581,
+                "convert_s": 0.0815481070021633,
+                "elapsed_s": 0.3453414480027277,
+                "completed_native_frame": 1,
+                "poc": 16
+              },
+              "elapsed_s": 0.3562898380041588,
+              "block_count": 798,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 1,
+              "expected_poc": 16,
+              "block_poc": 16
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 5,
+          "frame": 2,
+          "context": {
+            "session": 140136241495792,
+            "index": 140136241446688,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 22.129051,
+            "overlay.published": 149.084412,
+            "viewport.paint_event": 150.345053,
+            "finished": 150.346745
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.015103,
+              "end_ms": 3.057292,
+              "thread_id": 140136686286656,
+              "status": "completed",
+              "duration_ms": 3.042189
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.879162,
+              "end_ms": 1.938361,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 0.059199
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 1.940414,
+              "end_ms": 18.659939,
+              "thread_id": 140136256042688,
+              "status": "completed",
+              "duration_ms": 16.719525
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.447093,
+              "started_ms": 1.857649,
+              "ended_ms": 18.704686,
+              "delivered_ms": 18.885416,
+              "applied_ms": 23.544786,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136256042688,
+              "queue_ms": 0.41055600000000014,
+              "work_ms": 16.847037,
+              "delivery_ms": 0.1807300000000005,
+              "apply_ms": 4.659369999999999
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.853784,
+              "started_ms": 3.102565,
+              "ended_ms": 140.139257,
+              "delivered_ms": 140.266451,
+              "applied_ms": 141.397595,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140136031450816,
+              "queue_ms": 0.2487809999999997,
+              "work_ms": 137.036692,
+              "delivery_ms": 0.12719400000000292,
+              "apply_ms": 1.1311440000000061
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 141.316201,
+              "started_ms": 141.465557,
+              "ended_ms": 148.268756,
+              "delivered_ms": 148.952923,
+              "applied_ms": 149.781028,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140135738885824,
+              "queue_ms": 0.14935599999998317,
+              "work_ms": 6.803199000000006,
+              "delivery_ms": 0.6841670000000022,
+              "apply_ms": 0.8281049999999937
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 2,
+              "provider_lock_wait_s": 3.2149982871487737e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.13690079598745797,
+              "enrich_s": 4.4989006710238755e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 0,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 1,
+                "capture_s": 0.09627069099224173,
+                "persist_s": 0.004952674004016444,
+                "convert_s": 0.03350284599582665,
+                "elapsed_s": 0.13472637099039275,
+                "completed_native_frame": 2,
+                "poc": 8
+              },
+              "elapsed_s": 0.13695571999414824,
+              "block_count": 549,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 2,
+              "expected_poc": 8,
+              "block_poc": 8
+            }
+          },
+          "dropped": 0
+        }
+      ],
+      "diagnostic": {
+        "displayed_frame": 2,
+        "pending_channels": [],
+        "status": "就绪"
+      },
+      "max_heartbeat_gap_ms": 98.68795900547411,
+      "heartbeat_samples": 86,
+      "qt_platform": "offscreen",
+      "device_pixel_ratio": 1.0,
+      "native_launches": 4,
+      "native_child_exited": true,
+      "requested_frames": [
+        31,
+        16,
+        1,
+        2
+      ],
+      "checkout_commit": "49ae30b0827c3ebba3a9ce527bd9e80ad3578f9c",
+      "checkout_changes": "M .github/workflows/gui-checks.yml\n M docs/intel-vpa-gap-plan.md\n M scripts/benchmark_gui_frames.py\n M src/video_analyzer/adapters/vtm/block_session.py\n M src/video_analyzer/adapters/vtm/blockdata.py\n M src/video_analyzer/adapters/vtm/completed_trace.py\n M src/video_analyzer/adapters/vtm/trace_store.py\n M tests/integration/test_vtm_disk_cache.py\n M tests/native/test_vvc_incremental_blocks.py\n M tests/unit/test_vtm_completed_trace.py\n?? docs/vvc-cold-access-performance.md"
+    },
+    {
+      "system": "Linux",
+      "release": "6.18.57",
+      "python": "3.12.14",
+      "executable": "/workspace/VideoAnalyzer/.venv/bin/python",
+      "prefix": "/workspace/VideoAnalyzer/.venv",
+      "qt_version": "6.12.0",
+      "pyside_version": "6.12.0",
+      "package_path": "/workspace/VideoAnalyzer/src/video_analyzer/__init__.py",
+      "package_from_checkout": true,
+      "decoder": "/workspace/VideoAnalyzer/vendor/vtm/DecoderApp",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "incremental_backend": true,
+      "mode": "incremental",
+      "cold_start": true,
+      "error": null,
+      "open_to_first_paint_ms": 598.80474700185,
+      "frame_count": 32,
+      "width": 1920,
+      "height": 1080,
+      "bit_depth": 10,
+      "stat_api_evidence": {
+        "fields": [
+          "st_dev",
+          "st_ino",
+          "st_size",
+          "st_mtime_ns",
+          "st_ctime_ns"
+        ],
+        "fd": [
+          27,
+          266343,
+          31383,
+          1794536087177237893,
+          1794536087177237893
+        ],
+        "path": [
+          27,
+          266343,
+          31383,
+          1794536087177237893,
+          1794536087177237893
+        ],
+        "indexed_path_stamp": [
+          27,
+          266343,
+          31383,
+          1794536087177237893,
+          1794536087177237893
+        ]
+      },
+      "requests": [
+        {
+          "request_id": 1,
+          "frame": 0,
+          "context": {
+            "session": 139843795224048,
+            "index": 139843794778448,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 149.81488,
+            "overlay.published": 461.196304,
+            "viewport.paint_event": 462.927968,
+            "finished": 462.931243
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.030927,
+              "end_ms": 18.06261,
+              "thread_id": 139844225197888,
+              "status": "completed",
+              "duration_ms": 18.031683
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 3.047913,
+              "end_ms": 111.579482,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 108.531569
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 111.602096,
+              "end_ms": 146.92507,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 35.322974
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 2.648193,
+              "started_ms": 3.017136,
+              "ended_ms": 146.982938,
+              "delivered_ms": 147.121719,
+              "applied_ms": 151.079566,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843793659584,
+              "queue_ms": 0.3689429999999998,
+              "work_ms": 143.965802,
+              "delivery_ms": 0.1387810000000229,
+              "apply_ms": 3.957846999999987
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 17.906453,
+              "started_ms": 18.216216,
+              "ended_ms": 443.421185,
+              "delivered_ms": 443.96171,
+              "applied_ms": 446.347144,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843569972928,
+              "queue_ms": 0.30976300000000023,
+              "work_ms": 425.204969,
+              "delivery_ms": 0.5405250000000024,
+              "apply_ms": 2.385434000000032
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 445.997685,
+              "started_ms": 446.998135,
+              "ended_ms": 460.875243,
+              "delivered_ms": 461.009101,
+              "applied_ms": 462.36784,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843298379456,
+              "queue_ms": 1.0004500000000007,
+              "work_ms": 13.877108000000021,
+              "delivery_ms": 0.13385799999997516,
+              "apply_ms": 1.3587390000000141
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 0,
+              "provider_lock_wait_s": 5.187001079320908e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.4233872040058486,
+              "enrich_s": 0.0009716630011098459,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 1,
+                "capture_s": 0.25223068200284615,
+                "persist_s": 0.0067547649960033596,
+                "convert_s": 0.15344443899812177,
+                "elapsed_s": 0.41243029599718284,
+                "completed_native_frame": 0,
+                "poc": 0
+              },
+              "elapsed_s": 0.42447261900815647,
+              "block_count": 1554,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 0,
+              "expected_poc": 0,
+              "block_poc": 0
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 2,
+          "frame": 31,
+          "context": {
+            "session": 139843795224048,
+            "index": 139843794778448,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 350.978529,
+            "overlay.published": 2069.753808,
+            "viewport.paint_event": 2072.114395,
+            "finished": 2072.11769
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.020521,
+              "end_ms": 3.954552,
+              "thread_id": 139844225197888,
+              "status": "completed",
+              "duration_ms": 3.934031
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.381152,
+              "end_ms": 307.746341,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 305.365189
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 307.762205,
+              "end_ms": 347.590755,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 39.82855000000001
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 2.101394,
+              "started_ms": 2.297635,
+              "ended_ms": 347.644066,
+              "delivered_ms": 347.927746,
+              "applied_ms": 352.419572,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843793659584,
+              "queue_ms": 0.1962410000000001,
+              "work_ms": 345.346431,
+              "delivery_ms": 0.28368000000000393,
+              "apply_ms": 4.491826000000003
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 3.646545,
+              "started_ms": 7.313155,
+              "ended_ms": 2061.908661,
+              "delivered_ms": 2062.028792,
+              "applied_ms": 2063.027916,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843569972928,
+              "queue_ms": 3.66661,
+              "work_ms": 2054.595506,
+              "delivery_ms": 0.12013100000012855,
+              "apply_ms": 0.999123999999938
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 2062.949728,
+              "started_ms": 2063.093271,
+              "ended_ms": 2068.888376,
+              "delivered_ms": 2069.642399,
+              "applied_ms": 2070.9105,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843298379456,
+              "queue_ms": 0.1435430000001361,
+              "work_ms": 5.795104999999694,
+              "delivery_ms": 0.754022999999961,
+              "apply_ms": 1.2681010000001152
+            }
+          ],
+          "details": {
+            "cold_start_precondition": {
+              "runtime_cleared": true,
+              "persistent_namespace_changed": true,
+              "reset_ms": 11.050184009945951
+            },
+            "native_blocks": {
+              "frame": 31,
+              "provider_lock_wait_s": 2.6939960662275553e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 2.0544464089907706,
+              "enrich_s": 4.414700379129499e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 32,
+                "capture_s": 1.9827840240031946,
+                "persist_s": 0.005682670991518535,
+                "convert_s": 0.060547262997715734,
+                "elapsed_s": 2.049014147996786,
+                "completed_native_frame": 31,
+                "poc": 31
+              },
+              "elapsed_s": 2.0545016529940767,
+              "block_count": 458,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 31,
+              "expected_poc": 31,
+              "block_poc": 31
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 3,
+          "frame": 16,
+          "context": {
+            "session": 139843795224048,
+            "index": 139843794778448,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 229.173922,
+            "overlay.published": 1133.245631,
+            "viewport.paint_event": 1134.300349,
+            "finished": 1134.302212
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.015824,
+              "end_ms": 3.885978,
+              "thread_id": 139844225197888,
+              "status": "completed",
+              "duration_ms": 3.8701540000000003
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.640641,
+              "end_ms": 194.128985,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 191.488344
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 194.146341,
+              "end_ms": 227.412123,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 33.265782
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 2.365945,
+              "started_ms": 2.617166,
+              "ended_ms": 227.463501,
+              "delivered_ms": 227.657694,
+              "applied_ms": 231.766019,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843793659584,
+              "queue_ms": 0.25122100000000014,
+              "work_ms": 224.846335,
+              "delivery_ms": 0.1941929999999843,
+              "apply_ms": 4.108325000000008
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 3.700948,
+              "started_ms": 3.940872,
+              "ended_ms": 1125.396688,
+              "delivered_ms": 1125.512393,
+              "applied_ms": 1126.502483,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843569972928,
+              "queue_ms": 0.23992400000000025,
+              "work_ms": 1121.4558160000001,
+              "delivery_ms": 0.11570499999993444,
+              "apply_ms": 0.9900900000000092
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 1126.422522,
+              "started_ms": 1126.607076,
+              "ended_ms": 1132.429639,
+              "delivered_ms": 1133.1333,
+              "applied_ms": 1134.015577,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843298379456,
+              "queue_ms": 0.1845539999999346,
+              "work_ms": 5.8225629999999455,
+              "delivery_ms": 0.703661000000011,
+              "apply_ms": 0.8822769999999309
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 16,
+              "provider_lock_wait_s": 2.0930019672960043e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 1.1213154830038548,
+              "enrich_s": 5.635499837808311e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 17,
+                "capture_s": 1.0874816870054929,
+                "persist_s": 0.005536818993277848,
+                "convert_s": 0.02410103900183458,
+                "elapsed_s": 1.1171196850045817,
+                "completed_native_frame": 16,
+                "poc": 15
+              },
+              "elapsed_s": 1.1213820239936467,
+              "block_count": 373,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 16,
+              "expected_poc": 15,
+              "block_poc": 15
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 4,
+          "frame": 1,
+          "context": {
+            "session": 139843795224048,
+            "index": 139843794778448,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 23.636045,
+            "overlay.published": 349.737524,
+            "viewport.paint_event": 350.821156,
+            "finished": 350.822438
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.014553,
+              "end_ms": 4.57968,
+              "thread_id": 139844225197888,
+              "status": "completed",
+              "duration_ms": 4.5651269999999995
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.648699,
+              "end_ms": 3.955154,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 2.3064549999999997
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 3.959371,
+              "end_ms": 22.538402,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 18.579031
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.478401,
+              "started_ms": 1.627117,
+              "ended_ms": 22.579334,
+              "delivered_ms": 22.672204,
+              "applied_ms": 24.663181,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843793659584,
+              "queue_ms": 0.14871599999999985,
+              "work_ms": 20.952217,
+              "delivery_ms": 0.09287000000000134,
+              "apply_ms": 1.9909770000000009
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 3.315895,
+              "started_ms": 4.032822,
+              "ended_ms": 341.961081,
+              "delivered_ms": 342.108124,
+              "applied_ms": 343.156282,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843569972928,
+              "queue_ms": 0.7169270000000005,
+              "work_ms": 337.92825899999997,
+              "delivery_ms": 0.14704299999999648,
+              "apply_ms": 1.0481580000000008
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 343.075009,
+              "started_ms": 343.245557,
+              "ended_ms": 349.534486,
+              "delivered_ms": 349.609941,
+              "applied_ms": 350.564116,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843298379456,
+              "queue_ms": 0.1705479999999966,
+              "work_ms": 6.288928999999996,
+              "delivery_ms": 0.07545499999997674,
+              "apply_ms": 0.9541750000000206
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 1,
+              "provider_lock_wait_s": 3.626002580858767e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.33771953301038593,
+              "enrich_s": 6.452799425460398e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 2,
+                "capture_s": 0.25242255900229793,
+                "persist_s": 0.005695390005712397,
+                "convert_s": 0.0753419499960728,
+                "elapsed_s": 0.3334600789967226,
+                "completed_native_frame": 1,
+                "poc": 16
+              },
+              "elapsed_s": 0.33779489700100385,
+              "block_count": 798,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 1,
+              "expected_poc": 16,
+              "block_poc": 16
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 5,
+          "frame": 2,
+          "context": {
+            "session": 139843795224048,
+            "index": 139843794778448,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 19.445604,
+            "overlay.published": 164.054561,
+            "viewport.paint_event": 165.474953,
+            "finished": 165.476786
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.013801,
+              "end_ms": 2.665218,
+              "thread_id": 139844225197888,
+              "status": "completed",
+              "duration_ms": 2.651417
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.636981,
+              "end_ms": 1.737383,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 0.10040199999999988
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 1.739887,
+              "end_ms": 16.483557,
+              "thread_id": 139843793659584,
+              "status": "completed",
+              "duration_ms": 14.743670000000002
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.474274,
+              "started_ms": 1.615509,
+              "ended_ms": 16.527333,
+              "delivered_ms": 16.644069,
+              "applied_ms": 20.840348,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843793659584,
+              "queue_ms": 0.141235,
+              "work_ms": 14.911824,
+              "delivery_ms": 0.1167359999999995,
+              "apply_ms": 4.1962790000000005
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.548742,
+              "started_ms": 2.701944,
+              "ended_ms": 142.187317,
+              "delivered_ms": 142.333568,
+              "applied_ms": 143.418312,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843569972928,
+              "queue_ms": 0.15320200000000028,
+              "work_ms": 139.485373,
+              "delivery_ms": 0.14625100000000657,
+              "apply_ms": 1.0847439999999722
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 143.333964,
+              "started_ms": 143.49625,
+              "ended_ms": 163.736989,
+              "delivered_ms": 163.864443,
+              "applied_ms": 164.83278,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 139843298379456,
+              "queue_ms": 0.1622859999999946,
+              "work_ms": 20.24073899999999,
+              "delivery_ms": 0.12745400000000018,
+              "apply_ms": 0.9683370000000195
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 2,
+              "provider_lock_wait_s": 2.5740009732544422e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.1393434579949826,
+              "enrich_s": 4.807300865650177e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 0,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 1,
+                "capture_s": 0.09560011699795723,
+                "persist_s": 0.007378921000054106,
+                "convert_s": 0.03272458499122877,
+                "elapsed_s": 0.13570379299926572,
+                "completed_native_frame": 2,
+                "poc": 8
+              },
+              "elapsed_s": 0.13940126600209624,
+              "block_count": 549,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 2,
+              "expected_poc": 8,
+              "block_poc": 8
+            }
+          },
+          "dropped": 0
+        }
+      ],
+      "diagnostic": {
+        "displayed_frame": 2,
+        "pending_channels": [],
+        "status": "就绪"
+      },
+      "max_heartbeat_gap_ms": 103.49436101387255,
+      "heartbeat_samples": 86,
+      "qt_platform": "offscreen",
+      "device_pixel_ratio": 1.0,
+      "native_launches": 4,
+      "native_child_exited": true,
+      "requested_frames": [
+        31,
+        16,
+        1,
+        2
+      ],
+      "checkout_commit": "49ae30b0827c3ebba3a9ce527bd9e80ad3578f9c",
+      "checkout_changes": "M .github/workflows/gui-checks.yml\n M docs/intel-vpa-gap-plan.md\n M scripts/benchmark_gui_frames.py\n M src/video_analyzer/adapters/vtm/block_session.py\n M src/video_analyzer/adapters/vtm/blockdata.py\n M src/video_analyzer/adapters/vtm/completed_trace.py\n M src/video_analyzer/adapters/vtm/trace_store.py\n M tests/integration/test_vtm_disk_cache.py\n M tests/native/test_vvc_incremental_blocks.py\n M tests/unit/test_vtm_completed_trace.py\n?? docs/vvc-cold-access-performance.md"
+    },
+    {
+      "system": "Linux",
+      "release": "6.18.57",
+      "python": "3.12.14",
+      "executable": "/workspace/VideoAnalyzer/.venv/bin/python",
+      "prefix": "/workspace/VideoAnalyzer/.venv",
+      "qt_version": "6.12.0",
+      "pyside_version": "6.12.0",
+      "package_path": "/workspace/VideoAnalyzer/src/video_analyzer/__init__.py",
+      "package_from_checkout": true,
+      "decoder": "/workspace/VideoAnalyzer/vendor/vtm/DecoderApp",
+      "decoder_sha256": "787d3c88ba44bc915b53fbe754a997513fd68f8110f1203942d4c57f297588d0",
+      "source": "/workspace/VideoAnalyzer/vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit",
+      "source_sha256": "7b4f9eccaacc615f29c5d6d89a1ced2dcdc5bf64634851f75d18ce593b4635c8",
+      "incremental_backend": true,
+      "mode": "incremental",
+      "cold_start": true,
+      "error": null,
+      "open_to_first_paint_ms": 568.0419400014216,
+      "frame_count": 32,
+      "width": 1920,
+      "height": 1080,
+      "bit_depth": 10,
+      "stat_api_evidence": {
+        "fields": [
+          "st_dev",
+          "st_ino",
+          "st_size",
+          "st_mtime_ns",
+          "st_ctime_ns"
+        ],
+        "fd": [
+          27,
+          266434,
+          31383,
+          1794536102887658566,
+          1794536102887658566
+        ],
+        "path": [
+          27,
+          266434,
+          31383,
+          1794536102887658566,
+          1794536102887658566
+        ],
+        "indexed_path_stamp": [
+          27,
+          266434,
+          31383,
+          1794536102887658566,
+          1794536102887658566
+        ]
+      },
+      "requests": [
+        {
+          "request_id": 1,
+          "frame": 0,
+          "context": {
+            "session": 140137997776560,
+            "index": 140137998277024,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 146.116007,
+            "overlay.published": 447.973331,
+            "viewport.paint_event": 449.12729,
+            "finished": 449.130064
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.023025,
+              "end_ms": 17.022536,
+              "thread_id": 140138428200768,
+              "status": "completed",
+              "duration_ms": 16.999511
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.979672,
+              "end_ms": 112.379639,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 110.399967
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 112.395743,
+              "end_ms": 143.432435,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 31.036692000000002
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.792537,
+              "started_ms": 1.952891,
+              "ended_ms": 143.484354,
+              "delivered_ms": 143.620746,
+              "applied_ms": 147.585063,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137996822208,
+              "queue_ms": 0.16035399999999989,
+              "work_ms": 141.531463,
+              "delivery_ms": 0.13639200000000073,
+              "apply_ms": 3.964316999999994
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 16.850585,
+              "started_ms": 17.145242,
+              "ended_ms": 436.436318,
+              "delivered_ms": 436.573716,
+              "applied_ms": 437.815257,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137773135552,
+              "queue_ms": 0.29465700000000083,
+              "work_ms": 419.29107600000003,
+              "delivery_ms": 0.13739799999996194,
+              "apply_ms": 1.2415409999999838
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 437.638509,
+              "started_ms": 437.957203,
+              "ended_ms": 447.772797,
+              "delivered_ms": 447.852478,
+              "applied_ms": 448.871452,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137480570560,
+              "queue_ms": 0.3186939999999936,
+              "work_ms": 9.815594000000033,
+              "delivery_ms": 0.07968099999999367,
+              "apply_ms": 1.0189739999999574
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 0,
+              "provider_lock_wait_s": 3.826004103757441e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.4191015480028,
+              "enrich_s": 6.629999552387744e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 1,
+                "capture_s": 0.2618859770009294,
+                "persist_s": 0.006725466009811498,
+                "convert_s": 0.14395195699762553,
+                "elapsed_s": 0.4125636009994196,
+                "completed_native_frame": 0,
+                "poc": 0
+              },
+              "elapsed_s": 0.4191785250004614,
+              "block_count": 1554,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 0,
+              "expected_poc": 0,
+              "block_poc": 0
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 2,
+          "frame": 31,
+          "context": {
+            "session": 140137997776560,
+            "index": 140137998277024,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 283.139831,
+            "overlay.published": 2316.691943,
+            "viewport.paint_event": 2321.64532,
+            "finished": 2321.663958
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.017948,
+              "end_ms": 2.903961,
+              "thread_id": 140138428200768,
+              "status": "completed",
+              "duration_ms": 2.8860129999999997
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.889028,
+              "end_ms": 258.380981,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 256.491953
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 258.395022,
+              "end_ms": 280.395311,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 22.00028900000001
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.653616,
+              "started_ms": 1.865502,
+              "ended_ms": 280.50021,
+              "delivered_ms": 280.656908,
+              "applied_ms": 284.446551,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137996822208,
+              "queue_ms": 0.21188600000000002,
+              "work_ms": 278.634708,
+              "delivery_ms": 0.15669800000000578,
+              "apply_ms": 3.7896430000000123
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.824481,
+              "started_ms": 2.934573,
+              "ended_ms": 2302.176654,
+              "delivered_ms": 2302.509979,
+              "applied_ms": 2305.922303,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137773135552,
+              "queue_ms": 0.11009199999999986,
+              "work_ms": 2299.242081,
+              "delivery_ms": 0.33332500000005894,
+              "apply_ms": 3.4123239999998987
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 2305.70866,
+              "started_ms": 2305.997456,
+              "ended_ms": 2314.830345,
+              "delivered_ms": 2316.254631,
+              "applied_ms": 2318.371886,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137480570560,
+              "queue_ms": 0.28879600000027494,
+              "work_ms": 8.832888999999795,
+              "delivery_ms": 1.4242859999999382,
+              "apply_ms": 2.117255000000114
+            }
+          ],
+          "details": {
+            "cold_start_precondition": {
+              "runtime_cleared": true,
+              "persistent_namespace_changed": true,
+              "reset_ms": 8.961450002971105
+            },
+            "native_blocks": {
+              "frame": 31,
+              "provider_lock_wait_s": 1.8529972294345498e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 2.298499458003789,
+              "enrich_s": 0.00027548598882276565,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 32,
+                "capture_s": 2.100659641000675,
+                "persist_s": 0.011456047999672592,
+                "convert_s": 0.1821133799967356,
+                "elapsed_s": 2.294229278995772,
+                "completed_native_frame": 31,
+                "poc": 31
+              },
+              "elapsed_s": 2.2988261619902914,
+              "block_count": 458,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 31,
+              "expected_poc": 31,
+              "block_poc": 31
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 3,
+          "frame": 16,
+          "context": {
+            "session": 140137997776560,
+            "index": 140137998277024,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 474.797296,
+            "overlay.published": 1700.085826,
+            "viewport.paint_event": 1701.42971,
+            "finished": 1701.431303
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.148024,
+              "end_ms": 10.484959,
+              "thread_id": 140138428200768,
+              "status": "completed",
+              "duration_ms": 10.336935
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 8.175593,
+              "end_ms": 392.960476,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 384.78488300000004
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 392.987947,
+              "end_ms": 464.331411,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 71.34346399999998
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 7.692453,
+              "started_ms": 8.101682,
+              "ended_ms": 464.646238,
+              "delivered_ms": 464.937123,
+              "applied_ms": 476.896974,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137996822208,
+              "queue_ms": 0.40922899999999984,
+              "work_ms": 456.544556,
+              "delivery_ms": 0.29088500000000295,
+              "apply_ms": 11.959851000000015
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 9.855467,
+              "started_ms": 10.087407,
+              "ended_ms": 1688.383881,
+              "delivered_ms": 1688.63781,
+              "applied_ms": 1690.338704,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137773135552,
+              "queue_ms": 0.2319399999999998,
+              "work_ms": 1678.296474,
+              "delivery_ms": 0.253928999999971,
+              "apply_ms": 1.700894000000062
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 1690.234086,
+              "started_ms": 1690.447565,
+              "ended_ms": 1699.782813,
+              "delivered_ms": 1699.869569,
+              "applied_ms": 1701.096686,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137480570560,
+              "queue_ms": 0.21347900000000664,
+              "work_ms": 9.335248000000092,
+              "delivery_ms": 0.086755999999923,
+              "apply_ms": 1.2271170000001348
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 16,
+              "provider_lock_wait_s": 2.4040054995566607e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 1.6781237030081684,
+              "enrich_s": 6.118199962656945e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 17,
+                "capture_s": 1.6355687790055526,
+                "persist_s": 0.006382378996931948,
+                "convert_s": 0.027431695998529904,
+                "elapsed_s": 1.669382913998561,
+                "completed_native_frame": 16,
+                "poc": 15
+              },
+              "elapsed_s": 1.6781953710014932,
+              "block_count": 373,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 16,
+              "expected_poc": 15,
+              "block_poc": 15
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 4,
+          "frame": 1,
+          "context": {
+            "session": 140137997776560,
+            "index": 140137998277024,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 41.750697,
+            "overlay.published": 381.315904,
+            "viewport.paint_event": 382.418094,
+            "finished": 382.419586
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.01381,
+              "end_ms": 2.836332,
+              "thread_id": 140138428200768,
+              "status": "completed",
+              "duration_ms": 2.822522
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 1.873731,
+              "end_ms": 4.894503,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 3.020772
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 4.898439,
+              "end_ms": 36.279723,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 31.381283999999997
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.697398,
+              "started_ms": 1.853601,
+              "ended_ms": 36.333504,
+              "delivered_ms": 36.529275,
+              "applied_ms": 43.224127,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137996822208,
+              "queue_ms": 0.1562030000000001,
+              "work_ms": 34.479903,
+              "delivery_ms": 0.19577100000000058,
+              "apply_ms": 6.6948520000000045
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.780758,
+              "started_ms": 2.883043,
+              "ended_ms": 371.35577,
+              "delivered_ms": 371.474221,
+              "applied_ms": 372.564914,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137773135552,
+              "queue_ms": 0.10228499999999974,
+              "work_ms": 368.472727,
+              "delivery_ms": 0.1184509999999932,
+              "apply_ms": 1.0906929999999875
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 372.457992,
+              "started_ms": 373.530727,
+              "ended_ms": 381.179748,
+              "delivered_ms": 381.212377,
+              "applied_ms": 382.179042,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137480570560,
+              "queue_ms": 1.0727350000000229,
+              "work_ms": 7.649021000000005,
+              "delivery_ms": 0.03262899999998581,
+              "apply_ms": 0.9666649999999777
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 1,
+              "provider_lock_wait_s": 3.0950031941756606e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.3683184340043226,
+              "enrich_s": 4.204300057608634e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 1,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 2,
+                "capture_s": 0.26948279299540445,
+                "persist_s": 0.003977910004323348,
+                "convert_s": 0.0896649799979059,
+                "elapsed_s": 0.3631258529931074,
+                "completed_native_frame": 1,
+                "poc": 16
+              },
+              "elapsed_s": 0.36837173500680365,
+              "block_count": 798,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 1,
+              "expected_poc": 16,
+              "block_poc": 16
+            }
+          },
+          "dropped": 0
+        },
+        {
+          "request_id": 5,
+          "frame": 2,
+          "context": {
+            "session": 140137997776560,
+            "index": 140137998277024,
+            "stage": "final",
+            "layers": [
+              "qp_heatmap"
+            ]
+          },
+          "status": "painted",
+          "events": {
+            "pixels.published": 24.587128,
+            "overlay.published": 149.522277,
+            "viewport.paint_event": 150.488331,
+            "finished": 150.489533
+          },
+          "spans": [
+            {
+              "name": "gui.request_setup",
+              "start_ms": 0.015453,
+              "end_ms": 2.655494,
+              "thread_id": 140138428200768,
+              "status": "completed",
+              "duration_ms": 2.640041
+            },
+            {
+              "name": "pixels.decode",
+              "start_ms": 2.547019,
+              "end_ms": 2.588562,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 0.041542999999999886
+            },
+            {
+              "name": "pixels.rgb",
+              "start_ms": 2.590685,
+              "end_ms": 19.624107,
+              "thread_id": 140137996822208,
+              "status": "completed",
+              "duration_ms": 17.033421999999998
+            }
+          ],
+          "tasks": [
+            {
+              "channel": "frame",
+              "queued_ms": 1.525181,
+              "started_ms": 2.523453,
+              "ended_ms": 19.668614,
+              "delivered_ms": 19.846594,
+              "applied_ms": 26.138329,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137996822208,
+              "queue_ms": 0.998272,
+              "work_ms": 17.145161,
+              "delivery_ms": 0.17797999999999803,
+              "apply_ms": 6.291734999999999
+            },
+            {
+              "channel": "blocks",
+              "queued_ms": 2.405084,
+              "started_ms": 4.272554,
+              "ended_ms": 140.139579,
+              "delivered_ms": 140.257402,
+              "applied_ms": 147.743822,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137773135552,
+              "queue_ms": 1.8674700000000004,
+              "work_ms": 135.86702499999998,
+              "delivery_ms": 0.11782300000001555,
+              "apply_ms": 7.486419999999981
+            },
+            {
+              "channel": "overlay",
+              "queued_ms": 141.082132,
+              "started_ms": 141.18005,
+              "ended_ms": 148.354011,
+              "delivered_ms": 149.41879,
+              "applied_ms": 150.261417,
+              "outcome": "finished",
+              "accepted": true,
+              "worker_thread_id": 140137480570560,
+              "queue_ms": 0.09791799999999284,
+              "work_ms": 7.17396100000002,
+              "delivery_ms": 1.0647789999999873,
+              "apply_ms": 0.8426269999999931
+            }
+          ],
+          "details": {
+            "native_blocks": {
+              "frame": 2,
+              "provider_lock_wait_s": 1.6419944586232305e-06,
+              "completed": true,
+              "provider": "VtmBlockDataProvider",
+              "extraction_s": 0.1357275229966035,
+              "enrich_s": 5.5163996876217425e-05,
+              "native": {
+                "mode": "incremental",
+                "native_launches": 0,
+                "cache_writer": "validated_single_pass",
+                "cache_persisted": true,
+                "decoded_frames": 1,
+                "capture_s": 0.09904652999830432,
+                "persist_s": 0.003998507992946543,
+                "convert_s": 0.031757744000060484,
+                "elapsed_s": 0.13480297199566849,
+                "completed_native_frame": 2,
+                "poc": 8
+              },
+              "elapsed_s": 0.1357933130057063,
+              "block_count": 549,
+              "availability": "available"
+            },
+            "overlay_available": true,
+            "displayed_identity": {
+              "frame": 2,
+              "expected_poc": 8,
+              "block_poc": 8
+            }
+          },
+          "dropped": 0
+        }
+      ],
+      "diagnostic": {
+        "displayed_frame": 2,
+        "pending_channels": [],
+        "status": "就绪"
+      },
+      "max_heartbeat_gap_ms": 145.08847398974467,
+      "heartbeat_samples": 101,
+      "qt_platform": "offscreen",
+      "device_pixel_ratio": 1.0,
+      "native_launches": 4,
+      "native_child_exited": true,
+      "requested_frames": [
+        31,
+        16,
+        1,
+        2
+      ],
+      "checkout_commit": "49ae30b0827c3ebba3a9ce527bd9e80ad3578f9c",
+      "checkout_changes": "M .github/workflows/gui-checks.yml\n M docs/intel-vpa-gap-plan.md\n M scripts/benchmark_gui_frames.py\n M src/video_analyzer/adapters/vtm/block_session.py\n M src/video_analyzer/adapters/vtm/blockdata.py\n M src/video_analyzer/adapters/vtm/completed_trace.py\n M src/video_analyzer/adapters/vtm/trace_store.py\n M tests/integration/test_vtm_disk_cache.py\n M tests/native/test_vvc_incremental_blocks.py\n M tests/unit/test_vtm_completed_trace.py\n?? docs/vvc-cold-access-performance.md"
+    }
+  ],
+  "execution_order": [
+    "baseline",
+    "candidate",
+    "candidate",
+    "baseline",
+    "baseline",
+    "candidate"
+  ]
+}

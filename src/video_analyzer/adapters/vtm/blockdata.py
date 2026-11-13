@@ -430,11 +430,13 @@ class VtmBlockDataProvider:
             self.native_launches += 1
         stream = self._block_session
         before = -1 if stream.number is None else stream.number
-        data = stream.get(number, cancel=cancel)
+        data = stream.get(number, cancel=cancel, capture_cache=store is not None)
         captured = perf_counter()
+        cache_persisted = False
         if store is not None:
             try:
-                store.for_frame(number).build(stream.trace, clean=True, cancel=cancel)
+                store.build_completed_frame(number, data, cancel=cancel)
+                cache_persisted = True
             except Cancelled:
                 self.close()
                 raise
@@ -443,6 +445,7 @@ class VtmBlockDataProvider:
         persisted = perf_counter()
         result = self._from_store(data, number, channel)
         self.last_execution = dict(mode='incremental', native_launches=int(restart),
+            cache_writer='validated_single_pass', cache_persisted=cache_persisted,
             decoded_frames=number-before, capture_s=captured-started,
             persist_s=persisted-captured, convert_s=perf_counter()-persisted,
             elapsed_s=perf_counter()-started, completed_native_frame=number,
@@ -501,7 +504,7 @@ class VtmBlockDataProvider:
                 return BlockInfoSet.unavailable(frame_number,
                     AvailabilityState.UNAVAILABLE_NOT_LOADED, '目标帧超出码流的可解码帧范围')
             data = read_completed_frame(run.stats_path, frame_number, clean=run.clean,
-                                        output=run.output, cancel=cancel)
+                                        output=run.output, cancel=cancel, capture_cache=True)
         except MissingTraceHeader:
             # Backward compatibility with the first stop-capable binary. Its
             # per-frame filtering omitted headers after frame zero; a full trace
@@ -510,12 +513,14 @@ class VtmBlockDataProvider:
         except (VtmbmsError, TraceCacheError) as exc:
             return BlockInfoSet.unavailable(frame_number,
                 AvailabilityState.UNAVAILABLE_DECODE_FAILED, reason or str(exc))
+        cache_persisted = False
         try:
-            self._trace_store(decoder, channel, cancel).for_frame(frame_number).build(
-                run.stats_path, clean=True, cancel=cancel)
+            self._trace_store(decoder, channel, cancel).build_completed_frame(frame_number, data, cancel=cancel)
+            cache_persisted = True
         except (TraceCacheError, OSError):
             # Persistence is optional; the already verified frame is still usable.
             pass
+        self.last_execution.update(cache_writer='validated_single_pass', cache_persisted=cache_persisted)
         return self._from_store(data, frame_number, channel)
 
     def clear_caches(self):

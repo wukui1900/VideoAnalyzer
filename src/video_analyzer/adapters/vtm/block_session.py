@@ -72,7 +72,7 @@ class BlockSession:
             except Full:
                 pass
 
-    def get(self, number, *, cancel=None):
+    def get(self, number, *, cancel=None, capture_cache=False):
         if self.closed:
             raise VtmbmsError('VTM 块会话已关闭')
         if self.number is not None and number <= self.number:
@@ -106,7 +106,8 @@ class BlockSession:
             # READY is emitted only after the same finishPicture/conformance
             # boundary as stop mode, with the trace flushed and decoding paused.
             output = f'VA_STOP frame={actual} poc={poc} completed={completed}\n'
-            data = read_completed_frame(self.trace, number, clean=True, output=output, cancel=cancel)
+            data = read_completed_frame(self.trace, number, clean=True, output=output,
+                                        cancel=cancel, capture_cache=capture_cache)
             self.number = number
             return data
         except BaseException:

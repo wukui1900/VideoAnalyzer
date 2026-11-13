@@ -78,7 +78,7 @@ def sample(args):
         package_from_checkout=package_path.is_relative_to(Path(__file__).resolve().parents[1]/'src'),
         decoder=str(decoder.resolve()), decoder_sha256=fingerprint(decoder),
         source=str(args.source.resolve()), source_sha256=fingerprint(args.source),
-        incremental_backend=incremental, mode=args.mode, error=None)
+        incremental_backend=incremental, mode=args.mode, cold_start=args.cold_start, error=None)
     app = QApplication([])
     timeline = FrameTimeline(max_requests=len(args.frames)+8)
     window = MainWindow(frame_timing=timeline)
@@ -174,9 +174,28 @@ def sample(args):
                 self.finish()
                 return
             number = args.frames[self.next_frame]
+            reset_ms = None
+            if args.cold_start and self.next_frame == 0:
+                # Preconditions for an actual cold decode after opening/indexing:
+                # close DPB/pixel contexts, drop all runtime snapshots and use
+                # a fresh private disk namespace. No personal caches are touched.
+                started = time.perf_counter()
+                try:
+                    window.session.clear_caches()
+                    window._image_cache.clear();window._overlay_cache.clear()
+                    window._reset_block_requests()
+                    os.environ['VIDEO_ANALYZER_TRACE_CACHE_DIR'] = str(Path(owned)/'cold-blocks')
+                    os.environ['VIDEO_ANALYZER_STAGE_CACHE_DIR'] = str(Path(owned)/'cold-stages')
+                except Exception as exc:
+                    self.finish('cold_start_preparation_failed: '+str(exc))
+                    return
+                reset_ms = (time.perf_counter()-started)*1000
             self.next_frame += 1
             self.deadline.start(round(args.timeout*1000))
             window.goto_frame(number)
+            if reset_ms is not None:
+                window._active_frame_trace.detail('cold_start_precondition',dict(
+                    runtime_cleared=True,persistent_namespace_changed=True,reset_ms=reset_ms))
 
         def finish(self, error=None):
             if self.finished:
@@ -236,6 +255,12 @@ def checks_for(rows, args):
         check(prefix+':child_exited', row.get('native_child_exited'))
         requests = row.get('requests', [])
         check(prefix+':request_sequence', [r['frame'] for r in requests] == [0, *args.frames])
+        if args.cold_start:
+            first=requests[1] if len(requests)>1 else {}
+            native=first.get('details',{}).get('native_blocks',{}).get('native',{})
+            condition=first.get('details',{}).get('cold_start_precondition',{})
+            check(prefix+':cold_start',condition.get('runtime_cleared') and condition.get('persistent_namespace_changed')
+                and native.get('native_launches')==1 and native.get('decoded_frames')==args.frames[0]+1)
         for r in requests:
             name = prefix+f':request:{r["request_id"]}'
             elapsed = r['events'].get('viewport.paint_event')
@@ -260,6 +285,7 @@ def main(argv=None):
     parser.add_argument('--mode', choices=('incremental','legacy-stop'), default='incremental')
     parser.add_argument('--require-incremental', action='store_true')
     parser.add_argument('--compare-legacy', action='store_true', help='每轮交替运行增量/旧 stop 路径，runs 表示对数')
+    parser.add_argument('--cold-start', action='store_true', help='首个导航前清运行时缓存/解码上下文，使用新私有磁盘缓存；随后保持正常请求行为')
     parser.add_argument('--max-frame-ms', type=float)
     parser.add_argument('--max-open-ms', type=float)
     parser.add_argument('--max-heartbeat-gap-ms', type=float)
@@ -293,15 +319,16 @@ def main(argv=None):
                     '--child','--out',str(output),'--frames',','.join(map(str,args.frames)),
                     '--timeout',str(args.timeout),'--mode',mode]
                 if args.require_incremental:command.append('--require-incremental')
+                if args.cold_start:command.append('--cold-start')
                 result, expired = run_child(command, timeout=args.timeout*(len(args.frames)+2)+60, env=child_env)
                 row = json.loads(output.read_text(encoding='utf-8')) if output.exists() else dict(error='child_failed',stderr=result.stderr[-4000:])
                 if expired:row['error'] = 'child_timeout'
                 elif result.returncode:row['error'] = f'child_exit:{result.returncode}: '+str(row.get('error',''))
                 rows.append(row)
     checks = checks_for(rows, args)
-    report = dict(schema_version='1.0', report_type='widgets_vvc_frame_benchmark',
-        paired_legacy=args.compare_legacy,runs=rows, checks=checks, passed=all(c['passed'] for c in checks),
-        note='Fresh processes; isolated block/stage caches; no thumbnail prefetch, saved layout or startup capability probe. VTM readiness preflight occurs before measurement. Paint events are not GPU presentation. Overlapping spans/tasks must not be summed.')
+    report = dict(schema_version='1.1', report_type='widgets_vvc_frame_benchmark',
+        cold_start=args.cold_start,paired_legacy=args.compare_legacy,runs=rows, checks=checks, passed=all(c['passed'] for c in checks),
+        note='Fresh processes; isolated block/stage caches; no thumbnail prefetch, saved layout or startup capability probe. VTM readiness preflight occurs before measurement. Cold-start reset excludes indexing and OS caches; its reset_ms is recorded separately, outside request-to-Paint, inside heartbeat sampling. Paint events are not GPU presentation. Overlapping spans/tasks must not be summed.')
     write_report(args.out, report)
     print(f'{args.out}: {"PASS" if report["passed"] else "FAIL"}, {len(rows)} run(s)')
     for c in checks:

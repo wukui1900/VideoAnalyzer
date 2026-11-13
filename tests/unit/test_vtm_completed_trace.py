@@ -32,6 +32,52 @@ def _output(number=5, poc=0, completed=6):
     return f'POC {poc} [MD5:verified,(OK)]\nVA_STOP frame={number} poc={poc} completed={completed}\n'
 
 
+def test_capture_persists_validated_frame_without_reopening_or_reparsing_trace(tmp_path,monkeypatch):
+    path=_trace(tmp_path)
+    data=read_completed_frame(path,5,clean=True,output=_output(),capture_cache=True)
+    path.unlink()  # Persistence must use the validated snapshot, not a second read.
+    import video_analyzer.adapters.vtm.trace_store as module
+    original=module.parse_data_line
+    def no_reparse(line):raise AssertionError('Persistence reparsed a validated line')
+    monkeypatch.setattr(module,'parse_data_line',no_reparse)
+    store=TraceStore(tmp_path/'cache','source/backend/channel')
+    store.build_completed_frame(5,data)
+    assert not store.path.exists()  # Never assert full-stream EOF with one frame.
+    monkeypatch.setattr(module,'parse_data_line',original)
+    reopened=store.for_frame(5).load(0)
+    assert reopened[1:]==data[1:]
+    assert reopened[0]['header']==data[0]['header'] and '_compressed_stats' not in reopened[0]
+    assert store.for_frame(5).load(1)[2] is None
+
+
+@pytest.mark.parametrize('fault',['cancel','quota','sqlite'])
+def test_captured_cache_write_failure_preserves_ready_index(tmp_path,monkeypatch,fault):
+    import sqlite3
+    import video_analyzer.adapters.vtm.trace_store as module
+    data=read_completed_frame(_trace(tmp_path),5,clean=True,output=_output(),capture_cache=True)
+    store=TraceStore(tmp_path/'cache','identity')
+    store.build_completed_frame(5,data)
+    old=store.for_frame(5).path.read_bytes()
+    token=CancelToken()
+    if fault=='cancel':token.cancel()
+    if fault=='quota':store.max_bytes=1
+    if fault=='sqlite':
+        def full(*a,**kw):raise sqlite3.OperationalError('database or disk is full')
+        monkeypatch.setattr(module.sqlite3,'connect',full)
+    with pytest.raises(Cancelled if fault=='cancel' else TraceCacheError):
+        store.build_completed_frame(5,data,cancel=token)
+    assert store.for_frame(5).path.read_bytes()==old
+    assert not list(store.root.glob('*.tmp'))
+
+
+@pytest.mark.parametrize('lines,marker', [([_stat(1)],True),([_stat(0)],False),
+    ([_stat(0),'VA_COMPLETE version=1 frame=5 poc=0',_stat(0)],False)])
+def test_compressed_capture_keeps_all_completion_checks(tmp_path,lines,marker):
+    with pytest.raises(VtmbmsError):
+        read_completed_frame(_trace(tmp_path,lines=lines,marker=marker),5,
+            clean=True,output=_output(),capture_cache=True)
+
+
 @pytest.mark.parametrize(('number', 'poc'), [(0, 0), (1, 4), (5, 0), (8, -1)])
 def test_complete_trace_uses_native_ordinal_independent_of_poc(tmp_path, number, poc):
     path = _trace(tmp_path, number=number, poc=poc)

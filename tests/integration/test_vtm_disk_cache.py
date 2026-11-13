@@ -43,6 +43,7 @@ def test_readonly_cache_does_not_disable_block_analysis(fixture_path, monkeypatc
     def readonly(*args, **kwargs):
         raise PermissionError('read-only cache directory')
     monkeypatch.setattr(TraceStore, 'build', readonly)
+    monkeypatch.setattr(TraceStore, 'build_completed_frame', readonly)
     provider = bd.VtmBlockDataProvider(fixture_path('vvc_ibc_off.266'))
     assert provider.get_blocks(None, 0).ok
     assert provider.get_chroma_blocks(None, 0).ok

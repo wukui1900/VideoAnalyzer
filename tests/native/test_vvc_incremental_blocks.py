@@ -93,6 +93,34 @@ def test_cancel_native_request_retires_child_and_trace(native_source):
     assert stream.process.poll() is not None and not stream.trace.parent.exists()
 
 
+def test_verified_blocks_remain_usable_when_single_pass_persistence_fails(native_source,monkeypatch):
+    from video_analyzer.adapters.vtm.trace_store import TraceStore,TraceCacheError
+    def full(*args,**kwargs):raise TraceCacheError('database or disk is full')
+    monkeypatch.setattr(TraceStore,'build_completed_frame',full)
+    provider=bd.VtmBlockDataProvider(native_source)
+    try:
+        assert provider.get_blocks(None,0).ok
+        assert provider.get_blocks(None,1).ok
+        assert provider.native_launches==1 and provider._block_session.process.poll() is None
+    finally:provider.close()
+
+
+def test_gui_cold_jump_and_uncached_backward_restarts_have_real_work(native_source,tmp_path):
+    output=tmp_path/'cold.json'
+    completed=subprocess.run([sys.executable,str(ROOT/'scripts/benchmark_gui_frames.py'),str(native_source),
+        '--runs','1','--frames','4,2,1,3','--cold-start','--require-incremental',
+        '--out',str(output)],capture_output=True,text=True,timeout=90)
+    assert completed.returncode==0,completed.stdout+completed.stderr
+    report=json.loads(output.read_text(encoding='utf-8'))
+    assert report['passed'] and report['cold_start']
+    row=report['runs'][0]
+    assert row['native_launches']==4 and row['native_child_exited']
+    native=[r['details']['native_blocks']['native'] for r in row['requests']]
+    assert [n['native_launches'] for n in native]==[1,1,1,1,0]
+    assert [n['decoded_frames'] for n in native]==[1,5,3,2,2]
+    assert row['requests'][1]['details']['cold_start_precondition']['reset_ms']>=0
+
+
 @pytest.mark.parametrize('compare',[False,True])
 def test_gui_frame_benchmark_measures_real_pipeline_and_saves_budget_failure(native_source,tmp_path,compare):
     output=tmp_path/'frames.json'

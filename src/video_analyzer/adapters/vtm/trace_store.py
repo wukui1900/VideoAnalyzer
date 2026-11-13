@@ -154,6 +154,74 @@ class TraceStore:
         self.path.unlink(missing_ok=True)
 
     def build(self, trace, *, clean, reason='', cancel=None):
+        def write_rows(db, staging):
+            header, lines = [], []
+            current = None
+            ordinal = 0
+            frame_bytes = 0
+            def flush():
+                nonlocal ordinal
+                if current is None:
+                    return
+                payload = zlib.compress(''.join(lines).encode('utf-8'), level=3)
+                db.execute('INSERT INTO frames VALUES (?, ?, 1, ?)', (ordinal, current, payload))
+                ordinal += 1
+                if ordinal % 16 == 0:
+                    db.commit()
+                if staging.stat().st_size > self.max_bytes:
+                    raise TraceCacheError('Trace cache disk quota exceeded')
+            with Path(trace).open(encoding='utf-8', errors='replace') as stream:
+                for i, line in enumerate(stream):
+                    if cancel is not None and i % 1024 == 0:
+                        cancel.raise_if_cancelled()
+                    if current is None and line.startswith('#'):
+                        header.append(line.rstrip('\n'))
+                        continue
+                    stat = parse_data_line(line)
+                    if stat is None:
+                        continue
+                    if current is not None and stat.poc != current:
+                        flush()
+                        lines, frame_bytes = [], 0
+                    current = stat.poc
+                    lines.append(line if line.endswith('\n') else line + '\n')
+                    frame_bytes += len(line.encode('utf-8')) + 1
+                    if frame_bytes > MAX_FRAME_BYTES:
+                        raise TraceCacheError('A trace frame exceeds the configured parse limit')
+            flush()
+            parse_header(header)
+            if not clean and ordinal:
+                db.execute('UPDATE frames SET valid=0 WHERE ordinal=?', (ordinal - 1,))
+            metadata = dict(schema=SCHEMA, key=self.key, header=header, clean=clean,
+                            reason=reason, frames=ordinal)
+            db.execute('INSERT INTO metadata VALUES (?)', (json.dumps(metadata),))
+        self._write_index(write_rows, cancel=cancel)
+
+    def build_completed_frame(self, number, data, *, cancel=None):
+        """Persist text captured during successful native completion validation.
+
+        No trace file is reread or reparsed. The private compressed payload is
+        emitted only by read_completed_frame after all endpoint checks pass.
+        Always use the native-frame namespace, never the stream EOF namespace.
+        """
+        metadata, poc, stats = data
+        payload = metadata.get('_compressed_stats')
+        if (metadata.get('frames') != 1 or metadata.get('reason') or not stats or
+                not isinstance(payload, bytes) or not payload):
+            raise TraceCacheError('Missing validated completed-frame payload')
+        target = self.for_frame(number)
+        if len(payload) > self.max_bytes:
+            raise TraceCacheError('Trace cache disk quota exceeded')
+        header = metadata['header']
+        parse_header(header)
+        def write_rows(db, staging):
+            db.execute('INSERT INTO frames VALUES (0, ?, 1, ?)', (poc, payload))
+            stored = dict(schema=SCHEMA, key=target.key, header=header, clean=True, reason='', frames=1)
+            db.execute('INSERT INTO metadata VALUES (?)', (json.dumps(stored),))
+        target._write_index(write_rows, cancel=cancel)
+
+    def _write_index(self, write_rows, *, cancel=None):
+        if cancel is not None:cancel.raise_if_cancelled()
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         descriptor, temporary = tempfile.mkstemp(prefix='index-', suffix='.tmp', dir=self.root)
         os.close(descriptor)
@@ -162,46 +230,7 @@ class TraceStore:
             with closing(sqlite3.connect(staging)) as db:
                 db.execute('CREATE TABLE metadata(value TEXT NOT NULL)')
                 db.execute('CREATE TABLE frames(ordinal INTEGER PRIMARY KEY, poc INTEGER NOT NULL, valid INTEGER NOT NULL, text BLOB NOT NULL)')
-                header, lines = [], []
-                current = None
-                ordinal = 0
-                frame_bytes = 0
-                def flush():
-                    nonlocal ordinal
-                    if current is None:
-                        return
-                    payload = zlib.compress(''.join(lines).encode('utf-8'), level=3)
-                    db.execute('INSERT INTO frames VALUES (?, ?, 1, ?)', (ordinal, current, payload))
-                    ordinal += 1
-                    if ordinal % 16 == 0:
-                        db.commit()
-                    if staging.stat().st_size > self.max_bytes:
-                        raise TraceCacheError('Trace cache disk quota exceeded')
-                with Path(trace).open(encoding='utf-8', errors='replace') as stream:
-                    for i, line in enumerate(stream):
-                        if cancel is not None and i % 1024 == 0:
-                            cancel.raise_if_cancelled()
-                        if current is None and line.startswith('#'):
-                            header.append(line.rstrip('\n'))
-                            continue
-                        stat = parse_data_line(line)
-                        if stat is None:
-                            continue
-                        if current is not None and stat.poc != current:
-                            flush()
-                            lines, frame_bytes = [], 0
-                        current = stat.poc
-                        lines.append(line if line.endswith('\n') else line + '\n')
-                        frame_bytes += len(line.encode('utf-8')) + 1
-                        if frame_bytes > MAX_FRAME_BYTES:
-                            raise TraceCacheError('A trace frame exceeds the configured parse limit')
-                flush()
-                parse_header(header)
-                if not clean and ordinal:
-                    db.execute('UPDATE frames SET valid=0 WHERE ordinal=?', (ordinal - 1,))
-                metadata = dict(schema=SCHEMA, key=self.key, header=header, clean=clean,
-                                reason=reason, frames=ordinal)
-                db.execute('INSERT INTO metadata VALUES (?)', (json.dumps(metadata),))
+                write_rows(db, staging)
                 db.commit()
             if staging.stat().st_size > self.max_bytes:
                 raise TraceCacheError('Trace cache disk quota exceeded')
@@ -228,6 +257,9 @@ class TraceStore:
                     continue
             if total > self.max_bytes:
                 raise TraceCacheError('Trace cache quota cannot be reclaimed')
+            if cancel is not None:cancel.raise_if_cancelled()
             os.replace(staging, self.path)
+        except sqlite3.Error as exc:
+            raise TraceCacheError(f'Trace cache write failed: {exc}') from exc
         finally:
             staging.unlink(missing_ok=True)
