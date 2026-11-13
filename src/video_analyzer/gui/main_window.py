@@ -920,7 +920,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self._flow_update('status', 'show_frame', frame)
         if not frame.ok:
             self._invalidate('overlay');self._invalidate('blocks')
-            self._set_busy(False)
+            self._on_task_failed(frame.error_zh)
             self.legend_panel.clear(frame.error_zh)
             # 解码失败：清画面并标注，语法层信息保持可见（FR-025、章程 II.2）
             self.picture.clear()

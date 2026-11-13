@@ -51,7 +51,9 @@ def test_requested_frame_analysis_overlaps_pixels_and_waits_to_present(qtbot,fix
         assert image_empty()==(outcome!='pixels')
         assert shown()==(1 if outcome=='pixels' else None)
         getter.assert_called_once();builder.assert_called_once()
-        if frontend=='widgets' and outcome!='pixels':assert not view.progress.isVisibleTo(view)
+        if frontend=='widgets' and outcome!='pixels':
+            assert not view.progress.isVisibleTo(view)
+            assert 'pixel failure' in view.lbl_mode.text()
     finally:
         release.set()
         if frontend=='widgets':view.close()

@@ -137,6 +137,9 @@ jobs:
         run: python scripts/fetch_vvc_samples.py --only STILL_B_ERICSSON_1 --only APSLMCS_D_Dolby_1
       - name: Verify native parity, process reuse, backward misses and cancellation
         run: python -m pytest tests/native/test_vvc_incremental_blocks.py -q --junitxml=artifacts/checks/vvc-windows.xml
+      - name: Verify Windows snapshot identity and stale-cache rejection
+        if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
+        run: python -m pytest tests/unit/test_index_snapshot_identity.py tests/unit/test_vvc_session_identity.py -q --junitxml=artifacts/checks/vvc-snapshot-windows.xml
       - name: Require all native cases to run
         run: python -c "import xml.etree.ElementTree as E; s=E.parse('artifacts/checks/vvc-windows.xml').getroot().find('testsuite'); assert int(s.get('tests')) >= 8 and not any(int(s.get(k, 0)) for k in ('skipped', 'failures', 'errors'))"
       - name: Measure short-stream QP navigation on native Windows Qt
@@ -154,6 +157,7 @@ jobs:
             vendor/vtm/COPYING
             vendor/vtm/build-manifest.json
             artifacts/checks/vvc-windows.xml
+            artifacts/checks/vvc-snapshot-windows.xml
             artifacts/performance/vvc-windows-*.json
           retention-days: 30
 # VVenC, real GPU and package acceptance remain separate gates.

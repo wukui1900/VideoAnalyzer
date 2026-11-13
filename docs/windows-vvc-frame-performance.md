@@ -14,6 +14,16 @@ CI 从既有 ITU/JVET 校验清单获取 `STILL_B_ERICSSON_1`（5 帧）和 `APS
 
 首轮 [运行 43207698442](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43207698442) 在 CMake 配置阶段因自动选择 NMake 而失败，未产出通过验证的 exe；上述显式生成器修复已补入，第二轮 [运行 43208297239](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43208297239) 又确认 windows-latest 已切到只含 VS2026 的镜像，未安装 VS2022，因此本构建任务进一步固定到 Windows 2022 / VS2022；启动专项继续使用 windows-latest。第三轮 [运行 43208696043](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43208696043) 已成功编译并通过构建清单/实际通道校验，后续下载脚本因重定向 Windows 输出使用 cp1252 而打印中文失败。下载 CLI 现保留原编码并对不可表示的日志字符转义，CI 显式启用 Python UTF-8；新增 4 项下载测试通过，包含坏摘要仍拒绝。以上失败未视为完整原生验证通过，修复后结果另列。
 
+## 2026-11-13：首帧拒绝的根因与修复
+
+[诊断运行 43211099721](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43211099721) 暴露了间歇性首帧拒绝：输入未改变，但索引标成“索引期间 VVC 输入发生变化”，像素/块按保护规则拒绝提供，界面仍可能显示“就绪”或“正在提取块数据”。原生数据测试通过不等于 Widgets 首帧链路通过，失败样本未计入成功性能统计。
+
+核对 CPython 3.12.10 实现：[路径 stat 将 ctime 复制为 birthtime](https://github.com/python/cpython/blob/v3.12.10/Modules/posixmodule.c#L2146)，[fstat 的转换使用 FILE_BASIC_INFO.ChangeTime](https://github.com/python/cpython/blob/v3.12.10/Python/fileutils.c#L1117)，读取的是不同语义。旧索引把整个 fstat 元组直接与路径 stat 比较，且将 fstat 元组留给会话后续路径 stat 检查，因而会错误撤回真实身份。
+
+修复分别记录 fd/path 基线，各 API 与自己的基线比较；发布前重新打开当前路径，用同类 fstat 确认它仍绑定正在解析的文件，再核对路径基线。会话后续保存、检查的是路径基线。保留设备、文件 ID、大小、mtime 和 ctime 的全部检查，不删字段或跳过身份保护；索引发布只做一次一致的校验。新增模拟 ctime 语义差异、元数据命名空间差异、真实未改文件、同大小改写及文件替换测试，Windows 拒绝替换已映射文件时明确验证输入保持原状。
+
+像素不可用时现在显示具体失败原因并结束忙碌状态，避免留在“就绪/提取中”。性能报告增加同一 ES 的 fd/path stat 与索引路径基线证据，可在成功样本里核对平台差异。Windows 修复后验收结果另列，尚未用降低预算或跳过用例换取通过。
+
 ## 本机运行
 
 先关闭应用并更新原生后端。可以使用成功 CI artifact 中的三个后端文件替换 `vendor/vtm/` 对应文件，或在有 Visual Studio C++、Git、CMake 的环境运行既有构建脚本。核对当前 checkout 与构建清单：

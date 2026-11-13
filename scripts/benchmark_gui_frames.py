@@ -189,6 +189,17 @@ def sample(args):
             provider = getattr(window.session, '_blocks_provider', None)
             native = getattr(provider, '_block_session', None)
             process = native.process if native is not None else None
+            if window.session is not None:
+                fields=('st_dev','st_ino','st_size','st_mtime_ns','st_ctime_ns')
+                try:
+                    path=window.session.es.data_path
+                    with path.open('rb') as source:
+                        fd_stat=os.fstat(source.fileno());path_stat=path.stat()
+                    report['stat_api_evidence']=dict(fields=fields,
+                        fd=[getattr(fd_stat,k) for k in fields],path=[getattr(path_stat,k) for k in fields],
+                        indexed_path_stamp=window.session.index.source_stamp if window.session.index else None)
+                except OSError as exc:
+                    report['stat_api_evidence']=dict(error=str(exc))
             report.update(error=error, requests=timeline.snapshot(),
                 diagnostic=dict(displayed_frame=window._displayed_frame,
                     pending_channels=list(window.runner._channels), status=window.lbl_mode.text()),

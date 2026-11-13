@@ -140,20 +140,39 @@ def build_index_iter(
         def signature(stat):
             return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
 
-        initial_signature = signature(os.fstat(source.fileno()))
+        initial_fd_signature = signature(os.fstat(source.fileno()))
+        try:
+            initial_path_signature = signature(es.data_path.stat())
+        except OSError:
+            initial_path_signature = None
 
         def snapshot_unchanged():
             try:
-                return (signature(os.fstat(source.fileno())) == initial_signature and
-                        signature(es.data_path.stat()) == initial_signature)
+                # Windows fstat and path stat can expose different metadata
+                # representations. Compare each API against its own baseline.
+                if (initial_path_signature is None or
+                        signature(os.fstat(source.fileno())) != initial_fd_signature or
+                        signature(es.data_path.stat()) != initial_path_signature):
+                    return False
+                # Bind the parsed handle to the current path using two fstat
+                # observations, preserving replacement detection across APIs.
+                with es.data_path.open('rb') as probe:
+                    return (signature(os.fstat(probe.fileno())) == initial_fd_signature and
+                            signature(es.data_path.stat()) == initial_path_signature)
             except OSError:
                 return False
 
         def publish(items):
             for item in items:
-                if isinstance(item, StreamIndex) and snapshot_unchanged() and es.codec == 'vvc':
-                    item.source_stamp = initial_signature
-                if isinstance(item, StreamIndex) and not snapshot_unchanged():
+                if not isinstance(item, StreamIndex):
+                    yield item
+                    continue
+                unchanged = snapshot_unchanged()
+                if unchanged and es.codec == 'vvc':
+                    # Session lookups use path stat too; never persist an fd
+                    # stamp and later compare it against a different API.
+                    item.source_stamp = initial_path_signature
+                if not unchanged:
                     if es.codec == 'vvc':
                         item.entries = tuple(e.model_copy(update=dict(poc=None,display_order=None,
                             picture_identity=e.picture_identity.model_copy(update=dict(status='unknown',poc=None,

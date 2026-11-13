@@ -127,6 +127,8 @@ VVC 真实参数集重定义版本、Quick 接入与 U6b 块归属联动仍未�
 
 ### 当前要关闭的 P0 风险
 
+2026-11-13：Windows 原生 CI 已暴露并定位首帧间歇拒绝，原因为 CPython 3.12 下 fstat/path stat 的 ctime 语义不同。索引改为两类基线独立核对、同类 fstat 绑定读取句柄，会话保留路径基线；像素不可用明确显示失败，相关身份保护不放宽。修复及后续验收见 [Windows VVC 专项](windows-vvc-frame-performance.md)。
+
 2026-11-12：继续 Windows 性能验证，按推荐顺序实现 VVC 原生 CI 与 Widgets QP 端到端请求时间线；固定构建/补丁摘要、原生一致性/取消/复用强制执行，短流和 1080p 分别留档。首轮 Windows 结果待 Actions 实际执行；本批范围及复测步骤见 [Windows VVC 切帧专项](windows-vvc-frame-performance.md)。
 
 2026-11-12：按用户指示开展 **Windows 性能持续验证**。先完成 WIN1a.2 的语法/阶段导航按需构建，并将首窗、首次/重复面板打开与心跳纳入 Windows 原生 Qt CI 报告；预算可配置，超限保存报告并失败。云环境只提供 Linux 前后对比和功能回归，Windows 本机、首个视频/叠加层和 VVC 冷跳转继续单独验收，见 [启动性能记录](windows-startup-performance.md)。
