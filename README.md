@@ -11,6 +11,138 @@
 
 ---
 
+## 安装与启动
+
+以下命令均在**仓库根目录**执行。需要 Python 3.11+（建议 64 位 Python 3.12）及 PATH 中可用的 `ffmpeg`、`ffprobe`；建议使用 FFmpeg 8.x。git/N/vendor 构建按实际库 API 与特性核验，版本日期不代表所有解码能力可用。
+
+### Windows：推荐独立环境
+
+先安装 Python 和 FFmpeg，再在 PowerShell 执行；`py -3.12` 要求已安装 Python 3.12 和 Python Launcher，没有 Launcher 时可换成所选 Python 的完整路径。
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[gui,blocks]"
+ffmpeg -version
+ffprobe -version
+.\.venv\Scripts\va.exe doctor
+
+# 先打开空窗口，也可在窗口中按 Ctrl+O 选择文件
+.\.venv\Scripts\python.exe .\analyze.py
+# 或直接打开文件；路径包含空格时保留引号
+.\.venv\Scripts\python.exe .\analyze.py "D:\videos\sample.mp4"
+```
+
+这些命令不依赖虚拟环境激活脚本，也不会误用 PATH 中其他项目的 Python。已有环境可直接使用其 `python.exe` 安装和启动；始终使用**同一个解释器**执行 `-m pip` 与 `analyze.py`。入口报错会显示实际解释器和包来源，缺包时应先核对环境。
+
+### Linux
+
+需要系统提供 Git、FFmpeg 和 Qt 所需的桌面运行库；构建原生后端时还需要 CMake 和 C++ 编译器。
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e ".[gui,blocks]"
+ffmpeg -version
+ffprobe -version
+.venv/bin/va doctor
+.venv/bin/python analyze.py "path/to/sample.mp4"
+```
+
+只需 CLI/语法分析时安装 `python -m pip install -e .`；需要 GUI 时选择 `.[gui]`，通常建议 `.[gui,blocks]`。Python 安装项与外部分析后端分别安装：
+
+| 组件 | 用途与安装建议 |
+|---|---|
+| PySide6 + pyqtgraph（`gui`） | 桌面界面；未安装仍可使用 CLI |
+| PyAV（`blocks`） | AVC 的 MV/QP side data；也用于可用时的像素解码和容器抽取路径 |
+| FFmpeg / ffprobe | 输入探测、容器解封装和像素解码等；实际支持取决于构建 |
+| libde265 internal+QP | HEVC 的块划分、QP、MV；按 [Windows HEVC 指南](docs/windows-hevc-blocks.md) 安装，普通 DLL 不一定含所需接口 |
+| libaom inspect | AV1 逐块分析；Unix 构建入口为 `scripts/build_libaom.sh` |
+| 带项目补丁的 VTM | VVC 逐块及内部阶段分析；安装/更新方式见下节 |
+
+`pip install` 不会自动编译或下载上述原生后端。**能显示画面，不代表块数据或内部阶段已就绪**；`va doctor` 用于检查通用工具能力，VVC 新版后端还需单独核验。
+
+## VVC / H.266 后端安装与更新
+
+VVC 顺序切帧的增量解码，以及最新的受限 IDR 冷跳加速，需要与当前代码匹配的 `DecoderApp.exe`。**只执行 `git pull` 或更新 Python 包，旧 exe 不会自动获得新能力。** 更新前关闭正在使用后端的程序。
+
+Windows 可选以下方式：
+
+- **使用已验证产物**：从 [Windows VVC 专项产物](https://github.com/wukui1900/VideoAnalyzer/actions/runs/43359647259/artifacts/14007562991) 下载并解压，将其中 `vendor/vtm/DecoderApp.exe`、`COPYING`、`build-manifest.json` 一起放到本地 `vendor/vtm/`。产物保留 30 天；过期后可按下方命令自行构建。
+- **自行构建**：安装 Git、Visual Studio 2022 C++ Build Tools（桌面 C++ 工作负载及 x64 工具链），在仓库根目录执行：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "cmake>=3.26,<4"
+# 让当前 PowerShell 能找到安装在该环境中的 cmake；不修改系统 PATH
+$env:Path = (Resolve-Path .\.venv\Scripts).Path + ";" + $env:Path
+.\scripts\build_vtm.ps1
+```
+
+两种安装方式完成后都应执行：
+
+```powershell
+.\.venv\Scripts\python.exe scripts/verify_vtm_build.py
+.\.venv\Scripts\python.exe .\analyze.py "D:\videos\sample.266"
+```
+
+核验检查固定源码、补丁摘要、exe 摘要及实际通道，失败时先更新对应后端。构建脚本支持从已有项目补丁继续升级；源码版本不同或有冲突时会保留源码并报错，不要直接删除有本地修改的目录。
+
+若使用其他目录中的后端，可为当前 PowerShell 指定；同时向核验脚本传入同一路径，相邻目录中须有匹配的构建清单：
+
+```powershell
+$env:VIDEO_ANALYZER_VTM_DECODER = "C:\tools\vtm\DecoderApp.exe"
+.\.venv\Scripts\python.exe scripts/verify_vtm_build.py --decoder $env:VIDEO_ANALYZER_VTM_DECODER
+```
+
+Linux 可用 `.venv/bin/python -m pip install "cmake>=3.26,<4"`，再执行 `bash scripts/build_vtm.sh`；脚本固定 VTM 版本并检查分析通道。完整支持范围、IBC 限制和官方样本见 [VVC 素材指南](docs/vvc-native-samples.md)。
+
+## 日常使用
+
+1. **打开与定位**：启动默认 Widgets 界面，按 `Ctrl+O` 打开视频/裸流，在帧表或 Filmstrip 选帧；`Left` / `Right` 前后逐帧，`Shift+Left` / `Shift+Right` 前后 10 帧。留意显示序与解码序，导出时按所选顺序解释帧号。
+2. **查看叠加层**：在“分析模式”选择划分、QP 或运动矢量，使用“任务布局”切换浏览/块分析/解码阶段。先只选需要的图层；放大画面查看小块、QP 数字，并按需调整数字密度。
+3. **检查块详情**：点击画面中的块，查看邻域/选块小图、位置、尺寸、QP、MV 和数据来源。缺失字段保持不可用；AV1 量化值为 QIndex，不能当作 AVC/HEVC/VVC QP 比较。
+4. **检查语法与阶段**：`Ctrl+F` 搜索当前帧已解析语法，`F3` / `Shift+F3` 切换匹配。VVC 内部阶段需兼容后端；按需打开阶段导航和对照，平时使用最终重建画面即可。
+5. **保存与导出**：用 `.vawork` 保存工作区配置，恢复时仍需原视频文件；需要可分享的图像/数据时使用 PNG、块数据或分析导出。参考 YUV 比较前先核对尺寸、位深、采样格式及帧偏移，不能把未对齐的差异当作解码错误。
+
+### CLI 示例
+
+以下为未激活环境的 Windows 命令；Linux 将 `.\.venv\Scripts\va.exe` 换成 `.venv/bin/va`。`blocks` 和 `picture` 的 `--frame` 默认指**从 0 开始的解码序号**；`blocks` 可加 `--display-order` 改按显示序选帧。
+
+```powershell
+.\.venv\Scripts\va.exe doctor --json
+.\.venv\Scripts\va.exe probe "input.mp4" --json
+.\.venv\Scripts\va.exe frames "input.mp4" --limit 20 --json
+.\.venv\Scripts\va.exe blocks "input.mp4" --frame 0 --json
+.\.venv\Scripts\va.exe picture "input.mp4" --frame 0 --component Y --out frame-y.png
+```
+
+更多子命令可执行 `va --help` 或 `va <子命令> --help`（使用上方对应环境的 `va` 路径）。VVC 可使用逐帧/逐块等已支持入口；目前 `va analyze` 的完整报告不覆盖 VVC，详见 [身份与验收范围](docs/vvc-picture-identity.md)。
+
+## 性能建议与排错
+
+- **浏览优先**：先关闭不需要的叠加层和内部阶段，定位后再开启。逐块/阶段分析需要实际解码，播放速度可能低于视频帧率；遇到长请求可用窗口的“取消”按钮停止任务。
+- **顺序查看优先复用**：新版 VTM 顺序前进会复用解码上下文，已完成帧的缓存可用于回看。首次提取、未缓存后退和远跳应分别评估；不要把反复清缓存当作日常提速操作。更换源文件/后端版本后，缓存失效并重新提取是正常行为。
+- **正确理解 IDR 加速**：仅对完整身份索引已确认的单层、单 slice、内嵌 PH、IDR_N_LP 开放；程序自动选择，不需要手工传跳帧参数。单 GOP、没有更近可用 IDR 或旧后端仍需依赖预滚；像素与阶段路径尚未使用该快路径，不能承诺任意跳转即时完成。
+
+Windows 同机三组成对多 IDR 测试中，冷请求中位约 **9.31s → 2.03s**，未缓存块后退 **6.91s → 3.30s**，每轮块重建 **117 → 21 帧**；VVC 专项 98 项检查通过。素材为官方 1080p 样本重复三次的派生测试流，不代表所有视频或用户硬件。新后端更新步骤、原始报告和后续计划见 [IDR 冷访问优化](docs/vvc-idr-access-performance.md)；全量 CI 的既有失败也在该文档单列。
+
+| 现象 | 建议检查 |
+|---|---|
+| `No module named video_analyzer` / GUI 依赖缺失 | 查看入口显示的解释器；用同一解释器重新安装 `.[gui,blocks]`，避免调用其他项目环境的 `python` |
+| 空窗口尚未打开文件就卡 | 与视频提取分开定位，按 [启动性能说明](docs/windows-startup-performance.md) 对比默认布局/已保存布局，记录解释器、Qt、DPI 和心跳 |
+| 画面正常，但没有划分/QP/块详情 | 核对相应编码的原生后端和界面给出的不可用原因；VVC 额外运行构建核验，不只看 FFmpeg 能否播放 |
+| VVC 一直显示正在提取块数据 | 先核验正在使用的 exe，确认没有环境变量指向旧后端；区分顺序前进、冷跳、后退，并记录编码、分辨率/位深和目标帧号。未知身份或不支持的工具组合不能靠强制关联取数 |
+| Windows 控制台出现 `UnicodeEncodeError` | 可在当前 PowerShell 设置 `$env:PYTHONUTF8 = "1"` 后重跑诊断命令；该设置只影响当前终端及其子进程 |
+
+需要提交性能反馈时，可在 Windows 运行下面的诊断脚本。第二条示例要求视频至少 32 帧；按实际帧数调整 `--frames`。它会自动启用 QP 并测量真实 GUI Paint，首个导航前清理其诊断会话的应用缓存/上下文并使用私有磁盘缓存，不清 OS 缓存，也不删除个人缓存。
+
+```powershell
+.\.venv\Scripts\python.exe scripts/benchmark_gui_startup.py --runs 3 --seconds 3 --fresh-layout --exercise-panels --output artifacts/windows-startup.json
+.\.venv\Scripts\python.exe scripts/benchmark_gui_frames.py "D:\videos\sample.266" --runs 3 --cold-start --frames "31,16,1,2" --require-incremental --out artifacts/windows-vvc-frames.json
+```
+
+反馈时附上生成的 JSON 和 `va doctor --json` 输出，并说明卡在空窗口、首次打开还是切帧阶段；报告包含本地路径、环境及源文件摘要，分享前可检查这些信息。
+
+---
+
 ## 当前进展
 
 实现位于 `src/video_analyzer/`，测试位于 `tests/`。以下规格文档记录设计依据。
@@ -104,30 +236,6 @@ va compare input.mp4 --reference reference.yuv --first-difference --json
 
 ---
 
-## 安装
-
-前置：Python 3.11+、FFmpeg 8.x 在 PATH 中。
-
-```bash
-pip install -e .                      # 核心：CLI + 语法层 + 统计
-pip install -e ".[gui]"               # 加图形界面
-pip install -e ".[gui,blocks]"        # 加逐块叠加分析（推荐）
-```
-
-依赖是分层的，缺哪个只影响对应功能 —— `va doctor` 会如实列出可用性：
-
-| 依赖 | 缺失时受影响的功能 |
-|---|---|
-| FFmpeg | 容器解封装、像素解码、逐块分析（**语法层与工具识别不受影响**） |
-| PySide6 + pyqtgraph | 仅图形界面；CLI 全部可用 |
-| PyAV | 仅逐块叠加、宏块详情、YUView CSV 导出 |
-
-PyAV 是逐块分析的额外依赖：MV 与块级 QP 存在 libavcodec 的 side data 结构里，
-而 ffprobe 只报 side data 类型不导出内容（实测 8.0.1）。
-
-搭建与验收步骤见
-[`specs/001-avc-core-mvp/quickstart.md`](specs/001-avc-core-mvp/quickstart.md)。
-
 ## Windows GUI 验证版
 
 默认界面仍为 Widgets：`python analyze.py path/to/stream.mp4`。
@@ -153,7 +261,7 @@ P0 首批优化已接入：显示序播放/导航、GOP 估计标记、真实阶
 
 启动、帧索引和逐块提取的优化及 Windows 后端更新要求见 [VVC 响应优化](docs/vvc-responsiveness.md)。
 
-Windows 上 VVC 叠加层仍慢时，需同步更新原生 VTM 后端以启用增量块解码；构建命令、三轮对比数据和剩余限制见 [VVC 增量块会话](docs/vvc-incremental-blocks.md)。仅更新 Python 不会让旧 `DecoderApp.exe` 获得这项能力。
+Windows 上 VVC 叠加层需同步更新原生 VTM 后端以启用增量块解码及受限 IDR 冷跳；当前安装步骤见上方“VVC / H.266 后端安装与更新”，最新验收见 [IDR 冷访问优化](docs/vvc-idr-access-performance.md)，顺序解码原理见 [VVC 增量块会话](docs/vvc-incremental-blocks.md)。
 
 会话现支持终态 `close()`/上下文管理器：关闭、换源或候选打开取消后回收自建临时 ES，并等待在途消费者；显式 `es_out` 保留。`clear_caches()` 继续保留会话，详见 [资源所有权与关闭](docs/session-lifecycle.md)。
 
