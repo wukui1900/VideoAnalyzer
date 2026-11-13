@@ -22,6 +22,8 @@ python scripts/benchmark_gui_startup.py --runs 3 --seconds 5 --fresh-layout --no
 
 仓库 [GUI workflow](../.github/workflows/gui-checks.yml) 增加独立 `windows-startup-performance` 作业：每次 push/PR 或手动运行，以 `QT_QPA_PLATFORM=windows` 分别测有探测/无探测各 3 轮，上传 JSON 并保留 30 天。当前 CI 预算为 show 10s、心跳最大间隔 1.5s、面板打开/首次 Paint 1.5s，用于发现严重退化；它们不是用户体验目标，也不构成同机前后对比。托管 Windows runner 的硬件、桌面会话、DPI 与本机不同，用户本机仍需保留修改前后报告；不能用 CI 或 Linux 通过关闭原机问题。
 
+2026-11-13：[Windows VVC 端到端专项](windows-vvc-frame-performance.md)已补齐首轮 30 项检查与 9 轮测量，源/后端和平台来源均有独立证据；原机/4K/长流继续另验。
+
 持续验证分开跟踪：本批自动化覆盖空窗口与面板打开；视频首图、叠加层/逐帧与远跳仍按 [叠加层测量](overlay-frame-performance.md) 和 [VVC Windows 后端更新与测量](vvc-incremental-blocks.md) 验证。VVC 测量需保存源/DecoderApp 摘要及增量能力，不能只更新 Python 后假定旧 exe 已优化。
 
 [本批原始报告](benchmarks/gui-deferred-panels-2026-11-12.json)记录相同版本诊断脚本下的 Linux/offscreen 对比。基线为 `0e30354` 的独立 worktree，仅复制新的测量脚本；候选为该提交加本批未提交改动。每组 5 个新 Python 进程，按 AB/BA 顺序交替运行，默认新布局、关闭能力探测、显示后采样 1.2s，并打开两类面板各两次。无并行测试负载，未清 OS 缓存。报告也保留先前 3 对初测：启动时间波动较大，因此补做交替顺序对比，没有把这些样本合并为 8 次统计。

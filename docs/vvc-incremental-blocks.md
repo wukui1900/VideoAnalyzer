@@ -18,6 +18,8 @@
 
 2026-11-12 后续：已增加 [Windows 原生构建与 Widgets 端到端持续验证](windows-vvc-frame-performance.md)，包括可核对的 exe/补丁构建清单及任务排队、后台、GUI 回调与 Paint 时段。下文 2026-11-10 的 Windows 待验状态为该批历史记录；新专项实际结果单列跟踪。
 
+2026-11-13：Windows VTM 构建、30 项原生/快照检查及 9 轮 Widgets 性能测量已完成首轮验收，含可下载的新 exe 和构建清单，见 [完整结果](windows-vvc-frame-performance.md#2026-11-13windows-专项完整通过)。历史 Linux 比例不替代该 Windows 结果，原机/长流继续另验。
+
 ## Windows 必须同步更新原生后端
 
 **仅更新 Python 代码无法让旧 `DecoderApp.exe` 获得增量解码能力。** 程序会自动探测新通道，`doctor` 会显示是否支持按请求增量块解码；旧二进制继续兼容，但仍有重复预滚成本。
