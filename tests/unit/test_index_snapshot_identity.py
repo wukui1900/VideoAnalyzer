@@ -48,8 +48,13 @@ def test_change_during_indexing_still_rejects_picture_identity(tmp_path,monkeypa
                 if os.name!='nt':raise
                 assert path.read_bytes()==b'snapshot'
         else:
+            before=path.stat()
             with path.open('r+b') as writer:
                 writer.write(b'changed!');writer.flush();os.fsync(writer.fileno())
+            # A sub-tick same-size rewrite need not advance Windows file
+            # timestamps. This case tests an observable metadata mutation.
+            os.utime(path,ns=(before.st_atime_ns,before.st_mtime_ns+1_000_000_000))
+            assert path.stat().st_mtime_ns!=before.st_mtime_ns
         yield make_index()
     monkeypatch.setattr(module,'_build_index_data',parse)
     index=module.build_index(ElementaryStream(codec='vvc',data_path=path,size_bytes=8))

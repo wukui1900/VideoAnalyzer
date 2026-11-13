@@ -1,5 +1,6 @@
 """Identity checks must run before cached pixels and all block channels."""
 from types import SimpleNamespace as NS
+import os
 
 import numpy as np
 import pytest
@@ -65,7 +66,12 @@ def test_stale_source_is_checked_before_cached_frame_and_blocks(session):
         width=2,height=2,bit_depth=8,planes=(np.zeros((2,2),dtype=np.uint8),)))
     session._block_cache.put(0,blocks())
     calls=provider(session,blocks())
+    before=session.es.data_path.stat()
     session.es.data_path.write_bytes(b'changed!')
+    # Preserve same-size coverage without assuming the filesystem clock ticks
+    # between two immediate writes (Windows can retain all observed fields).
+    os.utime(session.es.data_path,ns=(before.st_atime_ns,before.st_mtime_ns+1_000_000_000))
+    assert session.es.data_path.stat().st_mtime_ns!=before.st_mtime_ns
     assert not session.frame(0).ok and not session.blocks(0).ok
     assert session.cached_frame(0) is None and session.cached_blocks(0) is None and not calls
 
