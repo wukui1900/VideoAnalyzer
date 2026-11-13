@@ -91,6 +91,8 @@ python scripts/benchmark_gui_frames.py vendor/vvc-samples/APSLMCS_D_Dolby_1/APSL
 
 [Linux 三组成对完整报告](benchmarks/widgets-vvc-pipeline-paired-linux-2026-11-12.json)进一步核验同一源码/后端下的增量与旧 stop 测量：6 个新进程全部通过，模式顺序为 A/B、B/A、A/B。每轮原生启动为 1 对 6，累计解帧为 32 对 59。第 1/2/3 帧首次请求到 Paint 的中位耗时分别为增量 326.7/223.7/223.7ms、旧 stop 390.5/436.8/469.4ms；第 16/31 帧分别为增量 815.8/1003.6ms、旧 stop 1295.9/2077.1ms。两组最大心跳间隔为 99.2/98.2ms，没有据此宣称心跳改善。OS 缓存未清、样本仅一个短 1080p 流，Windows 与长流结果继续单列。
 
+2026-11-13 后续已增加真正冷解码和未缓存块后退测量，并移除持久化的重复解析；Windows 同机前后数据、77 项检查及 15 个测量进程结果见 [冷访问专项](vvc-cold-access-performance.md)。原生依赖预滚仍未消除，不将本页暖 DPB 序列数据当作冷跳收益。
+
 ## 后续性能工作
 
 以 Windows 实测的 queue/work/delivery/apply 与 native profile 决定下一批优化。继续单列大文件渐进打开、HEVC 持久索引、VVC 未缓存后退/冷远跳、统一资源预算、4K/10bit 长流、真实用户布局/预取开启场景及用户本机验收；本批不承诺任意帧常数时间跳转。
