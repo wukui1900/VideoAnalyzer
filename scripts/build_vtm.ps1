@@ -20,7 +20,7 @@ $Revision = & git -C $Source rev-parse HEAD
 if ($LASTEXITCODE -ne 0 -or $Revision.Trim() -ne $PinnedCommit) {
     throw 'Existing source is not the verified VTM-23.14 commit; use another destination. No source was reset.'
 }
-$Patches = @('vtm-analysis-stages.patch', 'vtm-analysis-stop.patch', 'vtm-block-frame.patch', 'vtm-block-session.patch') |
+$Patches = @('vtm-analysis-stages.patch', 'vtm-analysis-stop.patch', 'vtm-block-frame.patch', 'vtm-block-session.patch', 'vtm-idr-access.patch') |
     ForEach-Object { [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\packaging\patches\$_")) }
 function Test-AppliedPatch([string]$PatchFile) {
     $PreviousPreference = $ErrorActionPreference
@@ -32,14 +32,16 @@ function Test-AppliedPatch([string]$PatchFile) {
         return ($LASTEXITCODE -eq 0)
     } finally { $ErrorActionPreference = $PreviousPreference }
 }
-if (-not (Test-AppliedPatch $Patches[3])) {
-    foreach ($Patch in $Patches) {
-        if (Test-AppliedPatch $Patch) { continue }
-        & git -C $Source apply --check $Patch
-        if ($LASTEXITCODE -ne 0) { throw "Patch conflict: $Patch. Existing source preserved." }
-        & git -C $Source apply $Patch
-        if ($LASTEXITCODE -ne 0) { throw "Failed to apply $Patch" }
-    }
+$AppliedCount = 0
+for ($i = $Patches.Count - 1; $i -ge 0; $i--) {
+    if (Test-AppliedPatch $Patches[$i]) { $AppliedCount = $i + 1; break }
+}
+for ($i = $AppliedCount; $i -lt $Patches.Count; $i++) {
+    $Patch = $Patches[$i]
+    & git -C $Source apply --check $Patch
+    if ($LASTEXITCODE -ne 0) { throw "Patch conflict: $Patch. Existing source preserved." }
+    & git -C $Source apply $Patch
+    if ($LASTEXITCODE -ne 0) { throw "Failed to apply $Patch" }
 }
 $BuildName = '_build_stats_windows_' + ($Generator -replace '[^A-Za-z0-9]', '_') + '_' + ($Architecture -replace '[^A-Za-z0-9]', '_')
 $Build = Join-Path $Source $BuildName
@@ -64,8 +66,8 @@ try {
 } finally { $ErrorActionPreference = $PreviousPreference }
 if ($HelpStatus -gt 1 -or $ChannelStatus -gt 1 -or $HelpText -notmatch 'VABlockSession' -or
     $ChannelText -notmatch 'D_VA_STAGE\b' -or $ChannelText -notmatch 'D_VA_SIGNALS\b' -or
-    $ChannelText -notmatch 'D_VA_COMPLETE\b' -or $ChannelText -notmatch 'D_VA_BLOCK_SESSION\b') {
-    throw 'Backend self-check failed: incremental block session missing'
+    $ChannelText -notmatch 'D_VA_COMPLETE\b' -or $ChannelText -notmatch 'D_VA_BLOCK_SESSION\b' -or $ChannelText -notmatch 'D_VA_IDR_ACCESS\b') {
+    throw 'Backend self-check failed: incremental block session or verified IDR access missing'
 }
 Copy-Item $Binary.FullName $Installed -Force
 Copy-Item (Join-Path $Source 'COPYING') (Join-Path $Destination 'COPYING') -Force

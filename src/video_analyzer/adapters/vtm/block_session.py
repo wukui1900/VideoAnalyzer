@@ -19,13 +19,15 @@ from video_analyzer.adapters.vtm.vtmbms import VtmbmsError
 
 _STOP = re.compile(r'^VA_STOP frame=(\d+) poc=(-?\d+) completed=(\d+)\s*$')
 _READY = re.compile(r'^VA_BLOCK_READY version=1 frame=(\d+) poc=(-?\d+) completed=(\d+)\s*$')
+_ACCESS = re.compile(r'^VA_ACCESS version=1 skipped=(\d+) nal_type=8\s*$')
 
 
 class BlockSession:
-    def __init__(self, decoder, source, channel, number, *, timeout=300):
+    def __init__(self, decoder, source, channel, number, *, timeout=300, start_frame=0):
         self.timeout = timeout
         self.number = None
         self.initial_number = number
+        self.start_frame = start_frame
         self.closed = False
         self._messages = Queue(maxsize=2)
         self._tail = deque(maxlen=64)
@@ -36,6 +38,8 @@ class BlockSession:
                 f'--TraceFile={self.trace}',
                 f'--TraceRule={channel},D_VA_COMPLETE:va_capture==1',
                 f'--VAStopAfterFrame={number}', '--VABlockSession=1']
+        if start_frame:
+            argv.append(f'--VAIdrSkipFrame={start_frame}')
         try:
             self.process = subprocess.Popen(argv, stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -48,17 +52,24 @@ class BlockSession:
 
     def _read_output(self):
         stop = None
+        access_confirmed = not self.start_frame
         try:
             for raw in iter(lambda: self.process.stdout.readline(16384), b''):
                 line = raw.decode('utf-8', 'replace')
                 self._tail.append(line)
+                access = _ACCESS.fullmatch(line)
+                if access:
+                    if access_confirmed or int(access[1]) != self.start_frame:
+                        self._protocol_error = True
+                        return
+                    access_confirmed = True
                 match = _STOP.fullmatch(line)
                 if match:
                     stop = tuple(map(int, match.groups()))
                 ready = _READY.fullmatch(line)
                 if ready:
                     identity = tuple(map(int, ready.groups()))
-                    if stop != identity:
+                    if stop != identity or not access_confirmed:
                         self._protocol_error = True
                         self._messages.put_nowait(None)
                         return

@@ -1,0 +1,122 @@
+diff --git a/source/App/DecoderApp/DecApp.cpp b/source/App/DecoderApp/DecApp.cpp
+--- a/source/App/DecoderApp/DecApp.cpp
++++ b/source/App/DecoderApp/DecApp.cpp
+@@ -86,6 +86,8 @@
+   int vaCompletedFrame = -1;
+   int vaCompletedPoc = 0;
+   int vaCompletedCount = 0;
++  int vaSourceFrame = -1;
++  bool vaAccessConfirmed = false;
+ #if ENABLE_TRACING
+   if (m_vaBlockSession) g_trace_ctx->setVACaptureFrame(m_vaStopAfterFrame);
+ #endif
+@@ -296,9 +298,21 @@
+             }
+           }
+ 
++          if (nalu.isSlice()) ++vaSourceFrame;
+           int skipFrameCounter = m_iSkipFrame;
+           m_cDecLib.decode(nalu, m_iSkipFrame, m_iPOCLastDisplay, m_targetOlsIdx);
+ 
++          if (m_vaIdrSkipFrame > 0 && nalu.isSlice() && !m_cDecLib.getPreviousSliceSkipped() && !vaAccessConfirmed)
++          {
++            // Python has established the one-slice/layer-0 identity contract.
++            // Confirm the actual source VCL ordinal, not merely a repeated POC.
++            CHECK(vaSourceFrame != m_vaIdrSkipFrame || nalu.m_nalUnitType != NAL_UNIT_CODED_SLICE_IDR_N_LP || nalu.m_nuhLayerId != 0,
++                  "Analysis IDR access point differs from requested source picture");
++            msg(INFO, "VA_ACCESS version=1 skipped=%d nal_type=8\n", vaSourceFrame);
++            fflush(stdout);
++            vaAccessConfirmed = true;
++          }
++
+           if ( prevPicSkipped && nalu.m_nalUnitType == NAL_UNIT_CODED_SLICE_GDR )
+           {
+             gdrRecoveryPeriod[nalu.m_nuhLayerId] = true;
+@@ -309,7 +323,7 @@
+             skipFrameCounter--;
+           }
+ 
+-          if ( m_iSkipFrame < skipFrameCounter  &&
++          if ( m_iSkipFrame < skipFrameCounter && m_cDecLib.getPreviousSliceSkipped() &&
+               ((nalu.m_nalUnitType == NAL_UNIT_CODED_SLICE_TRAIL) || (nalu.m_nalUnitType == NAL_UNIT_CODED_SLICE_STSA) || (nalu.m_nalUnitType == NAL_UNIT_CODED_SLICE_RASL) || (nalu.m_nalUnitType == NAL_UNIT_CODED_SLICE_RADL) || (nalu.m_nalUnitType == NAL_UNIT_CODED_SLICE_IDR_W_RADL) || (nalu.m_nalUnitType == NAL_UNIT_CODED_SLICE_IDR_N_LP) || (nalu.m_nalUnitType == NAL_UNIT_CODED_SLICE_CRA) || (nalu.m_nalUnitType == NAL_UNIT_CODED_SLICE_GDR)))
+           {
+             if (decodedSliceInAU && m_cDecLib.isSliceNaluFirstInAU(true, nalu))
+diff --git a/source/App/DecoderApp/DecAppCfg.cpp b/source/App/DecoderApp/DecAppCfg.cpp
+--- a/source/App/DecoderApp/DecAppCfg.cpp
++++ b/source/App/DecoderApp/DecAppCfg.cpp
+@@ -110,6 +110,7 @@
+ #if ENABLE_TRACING
+   ("TraceChannelsList",         bTracingChannelsList,                  false,      "List all available tracing channels")
+   ("VAStopAfterFrame",          m_vaStopAfterFrame,                    -1,         "Stop after this native decode ordinal is fully finished and checked (-1: full stream)")
++  ("VAIdrSkipFrame",            m_vaIdrSkipFrame,                       0,         "Skip reconstruction before this verified source IDR_N_LP ordinal; retain full input/header parsing")
+   ("VABlockSession",            m_vaBlockSession,                     false,      "Version 1 request-driven block session; pause at completed frames and read the next ordinal from stdin")
+   ("TraceRule",                 sTracingRule,                          std::string(""), "Tracing rule (ex: \"D_CABAC:poc==8\" or \"D_REC_CB_LUMA:poc==8\")")
+   ("TraceFile",                 sTracingFile,                          std::string(""), "Tracing file")
+@@ -170,6 +171,9 @@
+   }
+ 
+ #if ENABLE_TRACING
++  CHECK(m_vaIdrSkipFrame < 0 || (m_vaIdrSkipFrame > 0 && (!m_vaBlockSession || m_iSkipFrame != 0)),
++        "IDR access requires block session and cannot combine with SkipFrames");
++  if (m_vaIdrSkipFrame > 0) m_iSkipFrame = m_vaIdrSkipFrame;
+   m_vaBlockTraceFile = sTracingFile;
+   CHECK(m_vaBlockSession && (m_vaStopAfterFrame < 0 || sTracingFile.empty()),
+         "Block session requires a target ordinal and trace file");
+diff --git a/source/App/DecoderApp/DecAppCfg.h b/source/App/DecoderApp/DecAppCfg.h
+--- a/source/App/DecoderApp/DecAppCfg.h
++++ b/source/App/DecoderApp/DecAppCfg.h
+@@ -64,6 +64,7 @@
+ 
+   int           m_iSkipFrame;                           ///< counter for frames prior to the random access point to skip
+   int           m_vaStopAfterFrame = -1;                ///< opt-in analysis stop, native decode ordinal
++  int          m_vaIdrSkipFrame = 0;
+   bool          m_vaBlockSession = false;
+   std::string   m_vaBlockTraceFile;
+   BitDepths     m_outputBitDepth;                       // bit depth used for writing output
+diff --git a/source/Lib/DecoderLib/DecLib.h b/source/Lib/DecoderLib/DecLib.h
+--- a/source/Lib/DecoderLib/DecLib.h
++++ b/source/Lib/DecoderLib/DecLib.h
+@@ -249,6 +249,7 @@
+   SEIPackedRegionsInfoProcess m_priProcess;
+ 
+ public:
++  bool getPreviousSliceSkipped() const { return m_prevSliceSkipped; }
+   int                     m_targetSubPicIdx;
+ 
+   DCI*                    m_dci;
+diff --git a/source/Lib/CommonLib/dtrace_next.h b/source/Lib/CommonLib/dtrace_next.h
+--- a/source/Lib/CommonLib/dtrace_next.h
++++ b/source/Lib/CommonLib/dtrace_next.h
+@@ -132,6 +132,7 @@
+   D_MISC,                 // Miscellaneous
+   D_VA_COMPLETE,
+   D_VA_BLOCK_SESSION,
++  D_VA_IDR_ACCESS,
+   D_TU_ABS_SUM,
+   D_EST_FRAC_BITS,
+   D_INTRA_COST,           //intra cost
+@@ -237,6 +238,7 @@
+     _CNL_DEF( D_MISC ),
+     _CNL_DEF( D_VA_COMPLETE ),
+     _CNL_DEF( D_VA_BLOCK_SESSION ),
++    _CNL_DEF( D_VA_IDR_ACCESS ),
+     _CNL_DEF( D_TU_ABS_SUM ),
+     _CNL_DEF( D_EST_FRAC_BITS ),
+     _CNL_DEF( D_INTRA_COST ),
+diff --git a/source/Lib/CommonLib/dtrace_blockstatistics.cpp b/source/Lib/CommonLib/dtrace_blockstatistics.cpp
+--- a/source/Lib/CommonLib/dtrace_blockstatistics.cpp
++++ b/source/Lib/CommonLib/dtrace_blockstatistics.cpp
+@@ -482,7 +482,12 @@
+ std::queue<MergeCtx> geoMergeCtxtsOfCurrentCtu;
+ void storeGeoMergeCtx(MergeCtx geoMergeCtx)
+ {
+-  geoMergeCtxtsOfCurrentCtu.push(geoMergeCtx);
++  // Only the ALL consumer drains this per-CTU queue. Inactive frames and
++  // CODED requests must not retain stale geometry across capture boundaries.
++  if (g_trace_ctx && g_trace_ctx->isChannelActive(D_BLOCK_STATISTICS_ALL))
++  {
++    geoMergeCtxtsOfCurrentCtu.push(geoMergeCtx);
++  }
+ }
+ 
+ static bool has_header_been_written = false;

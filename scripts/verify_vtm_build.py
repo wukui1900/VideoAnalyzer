@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 PINNED = 'ba166fd31acc050329d40012cd945b52023fdf57'
-PATCHES = ('vtm-analysis-stages.patch','vtm-analysis-stop.patch','vtm-block-frame.patch','vtm-block-session.patch')
+PATCHES = ('vtm-analysis-stages.patch','vtm-analysis-stop.patch','vtm-block-frame.patch','vtm-block-session.patch','vtm-idr-access.patch')
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -38,7 +38,7 @@ def main():
     manifest = json.loads(decoder.with_name('build-manifest.json').read_text(encoding='utf-8-sig'))
     verify_manifest(decoder, manifest, ROOT/'packaging/patches')
     from video_analyzer.adapters.vtm import readiness
-    if not readiness.supports_block_session(decoder) or not readiness.supports_stage_stop(decoder):
+    if not readiness.supports_block_session(decoder) or not readiness.supports_stage_stop(decoder) or not readiness.supports_idr_access(decoder):
         raise ValueError('Live VTM channels do not support incremental blocks and complete target frames')
     print(f'Verified VTM-23.14, current patches, SHA-256 and live channels: {decoder}')
     return 0

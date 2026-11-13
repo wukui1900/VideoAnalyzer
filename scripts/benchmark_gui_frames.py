@@ -259,8 +259,12 @@ def checks_for(rows, args):
             first=requests[1] if len(requests)>1 else {}
             native=first.get('details',{}).get('native_blocks',{}).get('native',{})
             condition=first.get('details',{}).get('cold_start_precondition',{})
-            check(prefix+':cold_start',condition.get('runtime_cleared') and condition.get('persistent_namespace_changed')
-                and native.get('native_launches')==1 and native.get('decoded_frames')==args.frames[0]+1)
+            anchor = native.get('start_frame', 0)
+            verified_access = (isinstance(anchor, int) and 0 <= anchor <= args.frames[0] and
+                (anchor == 0 or native.get('access_contract') == 'vvc-idr-n-lp-full-source-v1') and
+                native.get('completed_native_frame', args.frames[0]) == args.frames[0]-anchor)
+            check(prefix+':cold_start',verified_access and condition.get('runtime_cleared') and condition.get('persistent_namespace_changed')
+                and native.get('native_launches')==1 and native.get('decoded_frames')==args.frames[0]-anchor+1)
         for r in requests:
             name = prefix+f':request:{r["request_id"]}'
             elapsed = r['events'].get('viewport.paint_event')

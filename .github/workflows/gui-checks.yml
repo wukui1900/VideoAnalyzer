@@ -136,22 +136,22 @@ jobs:
         id: vvc_samples
         run: python scripts/fetch_vvc_samples.py --only STILL_B_ERICSSON_1 --only APSLMCS_D_Dolby_1
       - name: Verify native parity, process reuse, backward misses and cancellation
-        run: python -m pytest tests/native/test_vvc_incremental_blocks.py -q --junitxml=artifacts/checks/vvc-windows.xml
+        run: python -m pytest tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_idr_access.py -q --junitxml=artifacts/checks/vvc-windows.xml
       - name: Verify Windows snapshot identity and stale-cache rejection
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
         run: python -m pytest tests/unit/test_index_snapshot_identity.py tests/unit/test_vvc_session_identity.py -q --junitxml=artifacts/checks/vvc-snapshot-windows.xml
       - name: Verify single-pass cache validation, cancellation and atomic writes
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
-        run: python -m pytest tests/unit/test_trace_store.py tests/unit/test_vtm_completed_trace.py tests/unit/test_vtm_block_session.py -q --junitxml=artifacts/checks/vvc-cache-windows.xml
+        run: python -m pytest tests/unit/test_trace_store.py tests/unit/test_vtm_completed_trace.py tests/unit/test_vtm_block_session.py tests/unit/test_vtm_idr_access.py -q --junitxml=artifacts/checks/vvc-cache-windows.xml
       - name: Require all native cases to run
-        run: python -c "import xml.etree.ElementTree as E; s=E.parse('artifacts/checks/vvc-windows.xml').getroot().find('testsuite'); assert int(s.get('tests')) >= 10 and not any(int(s.get(k, 0)) for k in ('skipped', 'failures', 'errors'))"
+        run: python -c "import xml.etree.ElementTree as E; s=E.parse('artifacts/checks/vvc-windows.xml').getroot().find('testsuite'); assert int(s.get('tests')) >= 20 and not any(int(s.get(k, 0)) for k in ('skipped', 'failures', 'errors'))"
       - name: Measure short-stream QP navigation on native Windows Qt
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
         run: python scripts/benchmark_gui_frames.py vendor/vvc-samples/STILL_B_ERICSSON_1/STILL_B_ERICSSON_1.bit --runs 3 --frames 0,1,2,3,1,4 --require-incremental --max-open-ms 30000 --max-frame-ms 15000 --max-heartbeat-gap-ms 1500 --out artifacts/performance/vvc-windows-short.json
       - name: Compare 1080p incremental and legacy navigation
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
         run: python scripts/benchmark_gui_frames.py vendor/vvc-samples/APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit --runs 3 --compare-legacy --frames 0,1,2,3,1,16,31 --require-incremental --max-open-ms 30000 --max-frame-ms 15000 --max-heartbeat-gap-ms 1500 --out artifacts/performance/vvc-windows-1080p.json
-      - name: Compare cold jumps and uncached backward requests before and after
+      - name: Compare verified IDR cold jumps and backward requests before and after
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
         run: |
           $VvcCandidateRoot = $env:GITHUB_WORKSPACE
@@ -162,7 +162,7 @@ jobs:
           $VvcPreviousSamples = $env:VIDEO_ANALYZER_VVC_SAMPLES
           if (Test-Path $VvcBaselineRoot) { throw 'Baseline path already exists; refusing to overwrite' }
           try {
-            git fetch --no-tags --depth 1 origin 49ae30b0827c3ebba3a9ce527bd9e80ad3578f9c
+            git fetch --no-tags --depth 1 origin 54215c9c7d3c4ea9282c61264b9a57d9328c181f
             if ($LASTEXITCODE -ne 0) { throw 'Baseline fetch failed' }
             git worktree add --detach $VvcBaselineRoot FETCH_HEAD
             if ($LASTEXITCODE -ne 0) { throw 'Baseline checkout failed' }
@@ -171,13 +171,18 @@ jobs:
             $env:VIDEO_ANALYZER_VTM_DECODER = Join-Path $VvcCandidateRoot 'vendor/vtm/DecoderApp.exe'
             $env:VIDEO_ANALYZER_VVC_SAMPLES = Join-Path $VvcCandidateRoot 'vendor/vvc-samples'
             $VvcSource = Join-Path $env:VIDEO_ANALYZER_VVC_SAMPLES 'APSLMCS_D_Dolby_1/APSLMCS_D_Dolby_1.bit'
+            # Derived test input: preserve all bytes of three official sequences;
+            # repeated SPS/PPS/LMCS APS and POC domains exercise IDR mapping.
+            $VvcDerived = Join-Path $VvcCandidateRoot 'artifacts/performance/vvc-three-idr.266'
+            python -c "from pathlib import Path; import sys; p=Path(sys.argv[2]); p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(Path(sys.argv[1]).read_bytes()*3)" $VvcSource $VvcDerived
+            if ($LASTEXITCODE -ne 0) { throw 'Derived fixture failed' }
             foreach ($VvcRound in 0..2) {
               $VvcOrder = if ($VvcRound % 2) { @('after','before') } else { @('before','after') }
               foreach ($VvcVariant in $VvcOrder) {
                 $VvcCheckout = if ($VvcVariant -eq 'before') { $VvcBaselineRoot } else { $VvcCandidateRoot }
                 $env:PYTHONPATH = Join-Path $VvcCheckout 'src'
-                $VvcOutput = Join-Path $VvcCandidateRoot "artifacts/performance/vvc-windows-$VvcVariant-cold-$VvcRound.json"
-                python (Join-Path $VvcCheckout 'scripts/benchmark_gui_frames.py') $VvcSource --runs 1 --cold-start --frames '31,16,1,2' --require-incremental --max-open-ms 30000 --max-frame-ms 15000 --max-heartbeat-gap-ms 1500 --out $VvcOutput
+                $VvcOutput = Join-Path $VvcCandidateRoot "artifacts/performance/vvc-windows-$VvcVariant-idr-$VvcRound.json"
+                python (Join-Path $VvcCheckout 'scripts/benchmark_gui_frames.py') $VvcDerived --runs 1 --cold-start --frames '64,65,48,49' --require-incremental --max-open-ms 30000 --max-frame-ms 15000 --max-heartbeat-gap-ms 1500 --out $VvcOutput
                 if ($LASTEXITCODE -ne 0) { throw "Cold benchmark failed: $VvcVariant / $VvcRound" }
               }
             }

@@ -201,9 +201,10 @@ class VtmBlockDataProvider:
 
     codec = "vvc"
 
-    def __init__(self, es_path: Path, decoder: Path | None = None) -> None:
+    def __init__(self, es_path: Path, decoder: Path | None = None, *, access_plan=None) -> None:
         self.es_path = Path(es_path)
         self._decoder_override = decoder
+        self._access_plan = access_plan
         self._stores = {}
         self._block_session = None
         self._block_session_key = None
@@ -415,22 +416,39 @@ class VtmBlockDataProvider:
     def _extract_incremental(self, decoder, number, channel, store, *, cancel=None):
         from time import perf_counter
         from video_analyzer.adapters.vtm.block_session import BlockSession
+        from video_analyzer.adapters.vtm.access import source_stamp
+        from video_analyzer.adapters.vtm.readiness import supports_idr_access
         started = perf_counter()
         signature = tuple((str(p.resolve()), st.st_size, st.st_mtime_ns, st.st_ctime_ns)
                           for p in (self.es_path, decoder) for st in (p.stat(),))
         key = (channel, signature)
+        plan = self._access_plan
+        anchor = 0
+        if plan is not None:
+            if source_stamp(self.es_path) != plan.stamp or not 0 <= number < len(plan.pocs):
+                self.close()
+                raise VtmbmsError('VVC 访问计划与源文件或目标序号不一致')
+            if (os.environ.get('VIDEO_ANALYZER_VTM_IDR_ACCESS') != '0' and
+                    supports_idr_access(decoder, cancel=cancel)):
+                anchor = plan.anchor(number)
         previous = self._block_session
+        previous_global = (-1 if previous is None or previous.number is None else
+                           previous.number + previous.start_frame)
         restart = (previous is None or previous.closed or self._block_session_key != key or
-                   previous.number is not None and number <= previous.number)
+                   number <= previous_global or anchor > previous_global + 1)
         if restart:
             self.close()
-            self._block_session = BlockSession(decoder, self.es_path, channel, number,
-                                                timeout=DECODE_TIMEOUT)
+            self._block_session = BlockSession(decoder, self.es_path, channel, number-anchor,
+                                                timeout=DECODE_TIMEOUT, start_frame=anchor)
             self._block_session_key = key
             self.native_launches += 1
         stream = self._block_session
+        local_number = number - stream.start_frame
         before = -1 if stream.number is None else stream.number
-        data = stream.get(number, cancel=cancel, capture_cache=store is not None)
+        data = stream.get(local_number, cancel=cancel, capture_cache=store is not None)
+        if plan is not None and (data[1] != plan.pocs[number] or source_stamp(self.es_path) != plan.stamp):
+            self.close()
+            raise VtmbmsError('VVC 原生 POC 或源快照与访问计划不一致，拒绝发布缓存')
         captured = perf_counter()
         cache_persisted = False
         if store is not None:
@@ -446,9 +464,12 @@ class VtmBlockDataProvider:
         result = self._from_store(data, number, channel)
         self.last_execution = dict(mode='incremental', native_launches=int(restart),
             cache_writer='validated_single_pass', cache_persisted=cache_persisted,
-            decoded_frames=number-before, capture_s=captured-started,
+            decoded_frames=local_number-before, capture_s=captured-started,
             persist_s=persisted-captured, convert_s=perf_counter()-persisted,
-            elapsed_s=perf_counter()-started, completed_native_frame=number,
+            elapsed_s=perf_counter()-started, completed_native_frame=local_number,
+            requested_global_frame=number, start_frame=stream.start_frame,
+            skipped_prefix_frames=stream.start_frame if restart else 0,
+            access_contract='vvc-idr-n-lp-full-source-v1' if stream.start_frame else 'full_prefix',
             poc=result.poc)
         return result
 

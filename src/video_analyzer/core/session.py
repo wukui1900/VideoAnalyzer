@@ -690,7 +690,9 @@ class AnalysisSession:
                 VtmBlockDataProvider,
             )
 
-            self._blocks_provider = VtmBlockDataProvider(self.es.data_path)
+            from video_analyzer.adapters.vtm.access import IdrAccessPlan
+            self._blocks_provider = VtmBlockDataProvider(self.es.data_path,
+                access_plan=IdrAccessPlan.from_index(self.index))
             return self._blocks_provider
 
         from video_analyzer.adapters.ffmpeg.blockdata import (

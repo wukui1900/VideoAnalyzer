@@ -20,6 +20,9 @@ args=dict(arg[2:].split('=',1) for arg in sys.argv[1:] if arg.startswith('--') a
 trace=pathlib.Path(args['TraceFile'])
 number=int(args['VAStopAfterFrame'])
 mode=sys.argv[sys.argv.index('-b')+1]
+if 'VAIdrSkipFrame' in args and mode != 'no-access':
+    start=int(args['VAIdrSkipFrame'])+(1 if mode=='bad-access' else 0)
+    print(f'VA_ACCESS version=1 skipped={start} nal_type=8',flush=True)
 while True:
     if mode=='stall':time.sleep(20)
     if mode=='eof':sys.exit(1)
@@ -90,3 +93,17 @@ def test_timeout_retires_process(decoder):
     with pytest.raises(VtmbmsError, match='超时'):
         stream.get(0)
     assert stream.closed and stream.process.poll() is not None
+
+
+@pytest.mark.parametrize('mode',['normal','bad-access','no-access'])
+def test_skip_requires_native_source_ordinal_confirmation(decoder,mode):
+    stream=BlockSession(decoder,mode,'D_BLOCK_STATISTICS_CODED',0,start_frame=32,timeout=2)
+    try:
+        if mode=='normal':
+            assert stream.get(0)[1]==0
+            assert stream.get(1)[1]==15
+            assert stream.start_frame==32
+        else:
+            with pytest.raises(VtmbmsError):stream.get(0)
+            assert stream.closed
+    finally:stream.close()

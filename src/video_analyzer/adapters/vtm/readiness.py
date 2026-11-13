@@ -51,3 +51,8 @@ def supports_stage_stop(decoder, *, cancel=None):
 def supports_block_session(decoder, *, cancel=None):
     status, channels = _probe(decoder, cancel=cancel)
     return status.state is S.READY and 'D_VA_BLOCK_SESSION' in channels
+
+
+def supports_idr_access(decoder, *, cancel=None):
+    status, channels = _probe(decoder, cancel=cancel)
+    return status.state is S.READY and {'D_VA_BLOCK_SESSION', 'D_VA_IDR_ACCESS'} <= channels
