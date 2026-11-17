@@ -430,7 +430,7 @@ def _build_partitions(blocks: BlockInfoSet):
                     (x, y + height),
                     (x, y),
                 ),
-                rgba=(210, 235, 255, 210),
+                rgba=palette.PARTITION_BORDER_COLOR,
                 line_width=1.0,
             )
         )
@@ -448,7 +448,7 @@ def _build_partitions(blocks: BlockInfoSet):
                         (p.x, p.y + p.height),
                         (p.x, p.y),
                     ),
-                    rgba=(255, 220, 120, 140),
+                    rgba=palette.SUBPARTITION_BORDER_COLOR,
                     line_width=1.0,
                     dashed=True,
                 )
@@ -457,8 +457,8 @@ def _build_partitions(blocks: BlockInfoSet):
     legend = OverlayLegend(
         title_zh=palette.OVERLAY_LABELS[OverlayKind.MB_PARTITION],
         entries=(
-            LegendEntry(label_zh="块边界", rgba=(210, 235, 255, 210)),
-            LegendEntry(label_zh="子分区边界", rgba=(255, 220, 120, 140)),
+            LegendEntry(label_zh="块边界（双色细线）", rgba=palette.PARTITION_BORDER_COLOR),
+            LegendEntry(label_zh="子分区边界（虚线）", rgba=palette.SUBPARTITION_BORDER_COLOR),
         ),
     )
     return prims, legend

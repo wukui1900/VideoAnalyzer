@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0",
+  "qt": "6.12.0",
+  "platform": "Linux offscreen",
+  "blocks": 32400,
+  "image": [
+    3840,
+    2160
+  ],
+  "merged_path_elements": 754,
+  "prepare_once_ms": 308.18885199551005,
+  "paint_ms": {
+    "before": [
+      170.48159999831114,
+      170.71308100275928,
+      186.9846929985215,
+      190.493472997332,
+      185.5522629994084,
+      190.9570409989101
+    ],
+    "after": [
+      155.65859700291185,
+      188.39458400179865,
+      189.13349699869286,
+      188.3893199992599,
+      191.45049300277606,
+      168.54726600286085
+    ]
+  },
+  "median_ms": {
+    "before": 186.26847799896495,
+    "after": 188.39195200052927
+  },
+  "note": "Six AB/BA pairs after one warmup; same merged geometry, old palette/paint code from 10a87d4 and new paint. Software Qt painting only, not decode or GPU presentation.",
+  "date": "2026-11-17",
+  "baseline": "10a87d4187d0fc381e8f40c5d7144bea124c3d22",
+  "checks": {
+    "regression": {
+      "tests": 1326,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 22
+    },
+    "contrast": {
+      "tests": 47,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "overlay_performance": {
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "colours": {
+    "main": [
+      100,
+      255,
+      255,
+      255
+    ],
+    "subpartition": [
+      255,
+      210,
+      70,
+      255
+    ],
+    "contrast": [
+      4,
+      12,
+      20,
+      255
+    ]
+  },
+  "patterns": {
+    "main": [
+      6,
+      2,
+      0
+    ],
+    "subpartition": [
+      2,
+      2,
+      4
+    ]
+  },
+  "screenshot": {
+    "path": "docs/screenshots/07_partition_contrast.png",
+    "sha256": "c92bc57f4a2511130d17e3bef41ed130fb09ea54d5e67f63be5a72f814482fc0",
+    "source": "Official STILL_B_ERICSSON_1, frame 0 / POC 0, actual VTM coding-block geometry",
+    "opacity": 0.6,
+    "rows": [
+      "native 1x picture",
+      "4x detail crop",
+      "controlled light/mid/dark backgrounds"
+    ],
+    "scope": "Qt offscreen software render; not Windows/GPU presentation. Old paint function and RGBA from baseline; same decoded picture and block geometry."
+  },
+  "collection_regression": "A combined run with the new test-only standalone Quick items hit a Qt garbage-collection segfault; explicit disconnect/destruction fixed their ownership. Forced GC checks (53 passed) and the final combined run completed successfully."
+}

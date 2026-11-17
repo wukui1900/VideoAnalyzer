@@ -44,7 +44,7 @@ def test_partition_border_remains_one_screen_pixel_at_every_zoom(qapp, scale):
     # A T-junction's shared vertical edge has one stroke and no doubled alpha.
     row = [image.pixelColor(x, 4*scale).alpha() for x in range(16*scale-3, 16*scale+4)]
     assert sum(alpha > 0 for alpha in row) == 1
-    assert max(row) == 210
+    assert max(row) == 255
 
 
 def test_qp_labels_are_exact_culled_and_missing_values_are_blank(qapp):

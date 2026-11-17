@@ -133,7 +133,7 @@ def test_quick_cosmetic_lines_align_after_scroll_at_every_zoom(loaded, zoom):
     # Source x=16 moves to screen x=(16-8)*zoom, with a one-pixel stroke.
     row = [image.pixelColor(x, 4*zoom).alpha() for x in range(8*zoom-3, 8*zoom+4)]
     assert sum(value > 0 for value in row) == 1
-    assert max(row) == 210
+    assert max(row) == 255
 
 
 def test_quick_annotation_surface_stays_within_viewport_when_zoomed(qapp):

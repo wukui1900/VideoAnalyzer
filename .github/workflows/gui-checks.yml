@@ -95,6 +95,29 @@ jobs:
           name: windows-startup-performance
           path: artifacts/performance/*.json
           retention-days: 30
+  partition-contrast-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: windows
+      QT_QUICK_BACKEND: software
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e ".[dev,gui]"
+      - name: Verify thin contrast borders at zoom, DPI and pan in both frontends
+        run: python -m pytest tests/gui/test_partition_contrast.py tests/unit/test_partition_geometry.py -q --junitxml=artifacts/checks/partition-contrast-windows.xml
+      - name: Require every contrast case to execute
+        run: python -c "import xml.etree.ElementTree as E; s=E.parse('artifacts/checks/partition-contrast-windows.xml').getroot().find('testsuite'); assert int(s.get('tests')) >= 47 and not any(int(s.get(k, 0)) for k in ('skipped', 'failures', 'errors'))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: partition-contrast-windows
+          path: artifacts/checks/partition-contrast-windows.xml
+          retention-days: 30
   vvc-native-windows:
     # VTM-23.14 is built with VS2022; windows-latest now carries VS2026.
     runs-on: windows-2022

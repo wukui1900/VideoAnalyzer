@@ -104,6 +104,8 @@ Linux 可用 `.venv/bin/python -m pip install "cmake>=3.26,<4"`，再执行 `bas
 4. **检查语法与阶段**：`Ctrl+F` 搜索当前帧已解析语法，`F3` / `Shift+F3` 切换匹配。VVC 内部阶段需兼容后端；按需打开阶段导航和对照，平时使用最终重建画面即可。
 5. **保存与导出**：用 `.vawork` 保存工作区配置，恢复时仍需原视频文件；需要可分享的图像/数据时使用 PNG、块数据或分析导出。参考 YUV 比较前先核对尺寸、位深、采样格式及帧偏移，不能把未对齐的差异当作解码错误。
 
+块划分采用亮青／深色双色细线，子分区使用琥珀色虚线；在明暗画面上增强对比，并保持缩放和高 DPI 下 1 屏幕像素的线宽。仍可使用现有不透明度滑块调整，见 [效果对比与验证](docs/partition-boundary-contrast.md)。更新代码并重启即可，无需重编原生解码后端。
+
 ### CLI 示例
 
 以下为未激活环境的 Windows 命令；Linux 将 `.\.venv\Scripts\va.exe` 换成 `.venv/bin/va`。`blocks` 和 `picture` 的 `--frame` 默认指**从 0 开始的解码序号**；`blocks` 可加 `--display-order` 改按显示序选帧。

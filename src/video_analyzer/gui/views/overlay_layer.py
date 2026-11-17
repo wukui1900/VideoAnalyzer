@@ -23,6 +23,7 @@ from video_analyzer.models.blocks import (
     FilledRect,
     LineSegment,
 )
+from video_analyzer.models.enums import OverlayKind
 
 ARROW_HEAD_RATIO = 0.3
 """箭头头部占矢量长度的比例（上限由 head_size 限制）。"""
@@ -75,6 +76,10 @@ def _paint_overlays(painter, drawable, *, cancel=None):
         vectors.append((overlay, layer_vectors))
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     for overlay, primitives in vectors:
+        if overlay.kind == OverlayKind.MB_PARTITION:
+            from video_analyzer.gui.views.block_annotations import partition_paths, paint_partition_paths
+            paint_partition_paths(painter, partition_paths(overlay, cancel=cancel))
+            continue
         if _paint_arrow_field(painter, primitives, overlay.opacity, arrow_pens, cancel=cancel):
             continue
         for index, prim in enumerate(primitives):

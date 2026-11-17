@@ -7,6 +7,8 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QGraphicsItem
 
 from video_analyzer.models.block_array import NULL_INT
+from video_analyzer.models import palette
+from video_analyzer.core.partition_geometry import partition_edges
 
 
 @dataclass(frozen=True)
@@ -27,34 +29,38 @@ def partition_paths(overlay, *, cancel=None):
     Drawing each block rectangle independently doubles opacity on shared edges.
     Grouping also removes thousands of individual painter calls on UHD frames.
     """
-    groups = {}
-    for index, primitive in enumerate(overlay.primitives):
-        if cancel is not None and index % 256 == 0:
-            cancel.raise_if_cancelled()
-        style = (primitive.rgba, overlay.opacity, primitive.dashed)
-        for (x0, y0), (x1, y1) in zip(primitive.points, primitive.points[1:]):
-            axis, position, start, end = ('h', y0, x0, x1) if y0 == y1 else ('v', x0, y0, y1)
-            if start != end:
-                groups.setdefault((style, axis, position), []).append((min(start, end), max(start, end)))
-    paths = {}
-    for index, ((style, axis, position), intervals) in enumerate(groups.items()):
-        if cancel is not None and index % 256 == 0:
-            cancel.raise_if_cancelled()
-        path = paths.setdefault(style, QPainterPath())
-        intervals.sort()
-        start, end = intervals[0]
-        for left, right in intervals[1:] + [(float('inf'), float('inf'))]:
-            if left <= end:
-                end = max(end, right)
-                continue
-            if axis == 'h':
-                path.moveTo(start, position)
-                path.lineTo(end, position)
-            else:
-                path.moveTo(position, start)
-                path.lineTo(position, end)
-            start, end = left, right
-    return tuple(paths.items())
+    paths = []
+    for style, edges in partition_edges(overlay, cancel=cancel):
+        path = QPainterPath()
+        for (x0, y0), (x1, y1) in edges:
+            path.moveTo(x0, y0)
+            path.lineTo(x1, y1)
+        paths.append((style, path))
+    return tuple(paths)
+
+
+def paint_partition_paths(painter, paths):
+    """Two complementary one-pixel runs, with no halo or doubled opacity."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for (rgba, opacity, dashed), path in paths:
+        alpha = round(rgba[3] * opacity)
+        if alpha <= 0:
+            continue
+        bright, dark, gap = palette.partition_stroke_pattern(dashed)
+        for rgb, pattern, offset in (
+                (rgba[:3], (bright, dark+gap), 0),
+                (palette.PARTITION_DARK_COLOR[:3], (dark, bright+gap), dark+gap)):
+            pen = QPen(QColor(*rgb, alpha))
+            pen.setWidthF(1.0)
+            pen.setCosmetic(True)
+            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+            pen.setDashPattern(pattern)
+            pen.setDashOffset(offset)
+            painter.setPen(pen)
+            painter.drawPath(path)
+    painter.restore()
 
 
 def qp_cells(blocks):
@@ -90,16 +96,7 @@ def paint_block_annotations(painter, annotations, exposed, *, label_budget=800):
     """Shared Widgets/Quick paint path; callers supply the image-to-viewport transform."""
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-    for (rgba, opacity, dashed), path in annotations.paths:
-        pen = QPen(QColor(*rgba[:3], round(rgba[3] * opacity)))
-        pen.setWidthF(1.0)
-        pen.setCosmetic(True)
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-        if dashed:
-            pen.setStyle(Qt.PenStyle.DashLine)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(path)
+    paint_partition_paths(painter, annotations.paths)
     transform = painter.worldTransform()
     scale = (transform.m11() ** 2 + transform.m12() ** 2) ** .5
     painter.setFont(QFont('Sans Serif', 9))

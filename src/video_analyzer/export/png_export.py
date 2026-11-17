@@ -19,6 +19,7 @@ from video_analyzer.core.lifetime import session_operation
 from video_analyzer.models.blocks import Arrow, BlockOverlay, BorderPath, FilledRect, LineSegment, Dot, ReferenceLabel
 from video_analyzer.models import palette
 from video_analyzer.models.frame import DecodedFrame
+from video_analyzer.models.enums import OverlayKind
 
 
 def frame_to_rgb(frame: DecodedFrame) -> np.ndarray:
@@ -42,6 +43,13 @@ def compose(
     h, w = rgb.shape[:2]
     for overlay in overlays:
         if not overlay.ok:
+            continue
+        if overlay.kind == OverlayKind.MB_PARTITION:
+            from video_analyzer.core.partition_geometry import partition_edges
+            for (rgba, opacity, dashed), edges in partition_edges(overlay):
+                for (x0, y0), (x1, y1) in edges:
+                    _draw_line(rgb, x0, y0, x1, y1, rgba, opacity, w, h,
+                               style='partition_dash' if dashed else 'partition')
             continue
         for prim in overlay.primitives:
             if isinstance(prim, FilledRect):
@@ -99,10 +107,17 @@ def _draw_line(rgb, x0, y0, x1, y1, rgba, opacity, w, h, *, style="solid") -> No
         valid &= np.arange(steps) % 6 < 4
     elif style == 'dot':
         valid &= np.arange(steps) % 3 == 0
+    elif style in ('partition', 'partition_dash'):
+        bright, dark, gap = palette.partition_stroke_pattern(style == 'partition_dash')
+        phase = np.arange(steps) % (bright+dark+gap)
+        valid &= phase < bright+dark
     xs, ys = xs[valid], ys[valid]
     if not len(xs):
         return
     src = np.array([r, g, b], dtype=np.float32)
+    if style in ('partition', 'partition_dash'):
+        src = np.where((phase[valid] < bright)[:, None], src,
+                       np.array(palette.PARTITION_DARK_COLOR[:3], dtype=np.float32))
     old = rgb[ys, xs].astype(np.float32)
     rgb[ys, xs] = np.clip(src * alpha + old * (1 - alpha), 0, 255).astype(np.uint8)
 
