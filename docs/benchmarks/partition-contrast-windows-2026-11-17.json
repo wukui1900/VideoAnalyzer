@@ -1,0 +1,260 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-11-17",
+  "code_commit": "433c8a6774a0f1694fb4041c5b7abf3e753af709",
+  "run_url": "https://github.com/wukui1900/VideoAnalyzer/actions/runs/44047771535",
+  "job_url": "https://github.com/wukui1900/VideoAnalyzer/actions/runs/44047771535/job/133917646610",
+  "artifact_url": "https://github.com/wukui1900/VideoAnalyzer/actions/runs/44047771535/artifacts/14311594110",
+  "job_conclusion": "success",
+  "checks": {
+    "tests": 47,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "environment": {
+    "runner": "windows-latest",
+    "python": "3.12",
+    "QT_QPA_PLATFORM": "windows",
+    "QT_QUICK_BACKEND": "software",
+    "PYTHONUTF8": "1"
+  },
+  "cases": [
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0-0.5]",
+      "time": "3.212"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0-1]",
+      "time": "0.004"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0-2]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0-8]",
+      "time": "0.005"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0.3-0.5]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0.3-1]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0.3-2]",
+      "time": "0.004"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0.3-8]",
+      "time": "0.006"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0.6-0.5]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0.6-1]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0.6-2]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[0.6-8]",
+      "time": "0.006"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[1-0.5]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[1-1]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[1-2]",
+      "time": "0.005"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_two_tones_have_no_gaps_halo_or_double_alpha[1-8]",
+      "time": "0.006"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_default_opacity_stays_visible_on_dark_mid_and_bright_picture[0]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_default_opacity_stays_visible_on_dark_mid_and_bright_picture[128]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_default_opacity_stays_visible_on_dark_mid_and_bright_picture[255]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_dense_four_pixel_blocks_keep_their_interior_clear[1]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_dense_four_pixel_blocks_keep_their_interior_clear[2]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_dense_four_pixel_blocks_keep_their_interior_clear[8]",
+      "time": "0.005"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_subpartitions_keep_visible_gaps_and_two_contrasting_colours",
+      "time": "0.002"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_native_pixel_export_uses_the_same_contrast_pattern",
+      "time": "0.021"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[0.5-1]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[0.5-1.25]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[0.5-1.5]",
+      "time": "0.075"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[0.5-2]",
+      "time": "0.004"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[1-1]",
+      "time": "0.004"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[1-1.25]",
+      "time": "0.005"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[1-1.5]",
+      "time": "0.005"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[1-2]",
+      "time": "0.005"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[2-1]",
+      "time": "0.005"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[2-1.25]",
+      "time": "0.004"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[2-1.5]",
+      "time": "0.004"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[2-2]",
+      "time": "0.005"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[8-1]",
+      "time": "0.006"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[8-1.25]",
+      "time": "0.007"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[8-1.5]",
+      "time": "0.007"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_hidpi_does_not_widen_or_fade_cosmetic_boundaries[8-2]",
+      "time": "0.007"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_widgets_and_quick_use_identical_borders_after_fractional_pan[0.5]",
+      "time": "0.028"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_widgets_and_quick_use_identical_borders_after_fractional_pan[1]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_widgets_and_quick_use_identical_borders_after_fractional_pan[2]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.gui.test_partition_contrast",
+      "name": "test_widgets_and_quick_use_identical_borders_after_fractional_pan[8]",
+      "time": "0.003"
+    },
+    {
+      "classname": "tests.unit.test_partition_geometry",
+      "name": "test_shared_edges_of_unequal_blocks_and_t_junctions_are_merged_once",
+      "time": "0.002"
+    },
+    {
+      "classname": "tests.unit.test_partition_geometry",
+      "name": "test_generic_diagonal_border_is_not_projected_onto_a_grid_axis",
+      "time": "0.002"
+    },
+    {
+      "classname": "tests.unit.test_partition_geometry",
+      "name": "test_cancelled_geometry_build_does_not_publish_partial_paths",
+      "time": "0.002"
+    }
+  ],
+  "scope": "Software Qt image painting, QGraphicsItem and QQuickPaintedItem on native Windows Qt. DPR is explicitly simulated in image devices. No codec fixture generation or backend build required. Does not establish real-monitor/GPU/multi-screen or full-workflow acceptance."
+}

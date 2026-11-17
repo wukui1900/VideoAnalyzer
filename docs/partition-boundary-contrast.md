@@ -24,4 +24,6 @@
 
 [UHD 软件绘制记录](benchmarks/partition-contrast-linux-2026-11-17.json)：3840×2160、32,400 个块的合成规则网格，合并路径 754 个元素；一轮预热后六组成对 A/B、B/A 测量，已缓存路径绘制中位 **186.3 → 188.4ms**，同一数量级。本机一次构造/合并约 308.2ms，单独记录，不计为绘制提速。只衡量软件绘制，不包含解码、完整交互延迟或 GPU 呈现，不能据此承诺所有画面 60fps。截图同时来自实际 Widgets 工作台和独立绘制，已检查颜色与小块内容。
 
-Windows 已增加独立 `partition-contrast-windows` 作业，不依赖视频素材生成或 VTM 构建，要求 47 项全部执行且无跳过；原生 Qt、缩放/DPR 和两个前端的软件绘制复验在推送后记录。真实用户显示器、多屏与 GPU 呈现仍需单独核对。
+Windows 独立 [partition-contrast-windows 作业](https://github.com/wukui1900/VideoAnalyzer/actions/runs/44047771535/job/133917646610) 已通过：**47 项全部执行，无失败、无跳过**。使用代码 `433c8a6`、原生 Windows Qt，独立于视频素材生成及 VTM 构建，核对上述缩放、设备 DPR、明暗背景、透明度、两个前端和平移后的软件绘制。DPR 由 QImage 设备显式模拟，不等于真实显示器/GPU/多屏验收。
+
+[逐项结果](benchmarks/partition-contrast-windows-2026-11-17.json) 已入库；[JUnit artifact](https://github.com/wukui1900/VideoAnalyzer/actions/runs/44047771535/artifacts/14311594110) 保留 30 天。本批只声明独立边界专项通过，不据此宣称整个 workflow 的其他作业均通过。
