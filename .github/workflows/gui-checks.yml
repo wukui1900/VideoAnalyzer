@@ -140,9 +140,9 @@ jobs:
       - name: Verify Windows snapshot identity and stale-cache rejection
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
         run: python -m pytest tests/unit/test_index_snapshot_identity.py tests/unit/test_vvc_session_identity.py -q --junitxml=artifacts/checks/vvc-snapshot-windows.xml
-      - name: Verify single-pass cache validation, cancellation and atomic writes
+      - name: Verify cache validation, VVC geometry and FFmpeg compatibility
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
-        run: python -m pytest tests/unit/test_trace_store.py tests/unit/test_vtm_completed_trace.py tests/unit/test_vtm_block_session.py tests/unit/test_vtm_idr_access.py tests/unit/test_vvc_geometry.py tests/unit/test_vvc_picture_identity.py -q --junitxml=artifacts/checks/vvc-cache-windows.xml
+        run: python -m pytest tests/unit/test_trace_store.py tests/unit/test_vtm_completed_trace.py tests/unit/test_vtm_block_session.py tests/unit/test_vtm_idr_access.py tests/unit/test_vvc_geometry.py tests/unit/test_vvc_picture_identity.py tests/unit/test_ffmpeg_decode_options.py -q --junitxml=artifacts/checks/vvc-cache-windows.xml
       - name: Require all native cases to run
         run: python -c "import xml.etree.ElementTree as E; s=E.parse('artifacts/checks/vvc-windows.xml').getroot().find('testsuite'); assert int(s.get('tests')) >= 28 and not any(int(s.get(k, 0)) for k in ('skipped', 'failures', 'errors'))"
       - name: Measure short-stream QP navigation on native Windows Qt

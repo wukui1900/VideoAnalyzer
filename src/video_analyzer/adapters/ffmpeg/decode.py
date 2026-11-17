@@ -93,8 +93,8 @@ def decode_range(
         str(es_path),
         "-vf",
         f"select='between(n\\,{start_frame}\\,{end_frame - 1})'",
-        "-vsync",
-        "0",
+        "-fps_mode",
+        "passthrough",
         "-pix_fmt",
         pix_fmt,
         "-f",
@@ -106,7 +106,7 @@ def decode_range(
         raw = _run_binary(argv, cancel=cancel)
     except ExternalToolError as exc:
         return [
-            DecodedFrame.failed(start_frame + i, f"解码失败：{exc.message_zh}")
+            DecodedFrame.failed(start_frame + i, f"解码失败：{exc}")
             for i in range(count)
         ]
 
