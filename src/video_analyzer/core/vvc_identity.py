@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from video_analyzer.models.enums import ParseState
 from video_analyzer.models.frame import VvcPictureIdentity
+from video_analyzer.core.vvc_geometry import resolve_vvc_geometry
 
 
 def access_point(nal_type):
@@ -98,12 +99,9 @@ def resolve_vvc_identities(parsed, *, light=False, cancel=None):
                     sps.sps_video_parameter_set_id != 0 or sps.sps_subpic_info_present_flag or
                     not pps.pps_no_pic_partition_flag or pps.pps_num_slices != 1 or pps.pps_mixed_nalu_types_in_pic_flag):
                 raise ValueError('VVC 场、多层、子图像或多 slice/混合 NAL 尚未建立身份')
-            size = (sps.width, sps.height, sps.bit_depth)
-            if (pps.pps_pic_width_in_luma_samples != sps.width or pps.pps_pic_height_in_luma_samples != sps.height or
-                    sps.root.get_int('sps_conformance_window_flag') or pps.root.get_int('pps_conformance_window_flag') or
-                    pps.root.get_int('pps_scaling_window_explicit_signalling_flag') or
-                    (geometry is not None and geometry != size)):
-                raise ValueError('VVC 裁剪、缩放或动态格式的输出身份尚未覆盖')
+            size = resolve_vvc_geometry(sps, pps)
+            if geometry is not None and geometry != size:
+                raise ValueError('VVC 编码尺寸、显示裁剪窗口、位深或色度格式动态变化尚未覆盖')
             geometry = size
             if ((s.nal_type in (7,8,9) and (not h.ph_gdr_or_irap_pic_flag or h.ph_gdr_pic_flag or h.sh_slice_type != 2)) or
                     (s.nal_type == 10 and (not h.ph_gdr_or_irap_pic_flag or not h.ph_gdr_pic_flag)) or
@@ -134,7 +132,9 @@ def resolve_vvc_identities(parsed, *, light=False, cancel=None):
             seen.add(poc)
             previous_bits = bits
             identities[au] = VvcPictureIdentity(status='derived',
-                reason_zh='单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对',
+                reason_zh=('单层内嵌 PH；按 PrevTid0 和显式 MSB 推导完整 POC，原生结果仍须逐次核对' +
+                           (f'；编码 {size.coded_width}×{size.coded_height}，固定右/下裁剪显示 {size.width}×{size.height}'
+                            if size.cropped else '')),
                 poc=poc,poc_lsb=h.ph_pic_order_cnt_lsb,max_poc_lsb=1<<bits,layer_id=rn.nuh_layer_id,
                 temporal_id=rn.temporal_id,access_point=access_point(s.nal_type),domain=domain,
                 decode_order=number,nal_index=s.nal_index)

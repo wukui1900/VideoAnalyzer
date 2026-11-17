@@ -300,6 +300,14 @@ class AnalysisSession:
                 self._stage_metrics['captures'] += 1
                 stages = decode_stages(self.es.data_path, decode_order, entry.poc, signals=signals,
                                        cancel=cancel, decoder=decoder, diagnostics=diagnostics)
+                geometry = self._vvc_geometry(entry)
+                if geometry is not None and geometry.cropped:
+                    for name, value in stages.items():
+                        if cancel:
+                            cancel.raise_if_cancelled()
+                        # Release each coded allocation as it is trimmed; avoid
+                        # retaining two full dictionaries of stage planes.
+                        stages[name] = geometry.crop_native_frame(value)
                 if not matches_final(stages):
                     return DecodedFrame.failed(decode_order,
                         'VTM 阶段输出与最终像素不一致（可能含裁剪、多层或不支持的输出映射），已拒绝显示')
@@ -486,6 +494,9 @@ class AnalysisSession:
             if owner is None:
                 continue
             frame = frame.model_copy(update={'decode_order': owner.decode_order})
+            if self.es.codec == 'vvc' and frame.ok and (frame.width, frame.height) != (width, height):
+                frame = DecodedFrame.failed(owner.decode_order,
+                    'VVC 解码输出尺寸与已核对的显示窗口不一致，已拒绝关联')
             if owner.decode_order == decode_order:
                 requested = frame
             self._frame_cache.put(owner.decode_order, frame)
@@ -494,16 +505,32 @@ class AnalysisSession:
 
     @session_operation
     def _dimensions(self, entry: FrameIndexEntry) -> tuple[int | None, int | None]:
-        """从该帧引用的 SPS 版本取尺寸 —— 不是用轨道信息。
+        """从该帧引用的参数集版本取显示尺寸 —— 不是用轨道信息。
+
+        VVC 固定右/下裁剪使用可见尺寸，编码块坐标仍保留原点。
 
         分辨率中途变化的流里，轨道信息只反映首个 SPS。
         """
         idx = self.require_index()
+        geometry = self._vvc_geometry(entry)
+        if geometry is not None:
+            return geometry.width, geometry.height
         if idx.parse_result and entry.sps_ref:
             sps = idx.parse_result.store.sps_versions.get(entry.sps_ref)
             if sps is not None:
                 return sps.width, sps.height
         return self.track.width, self.track.height
+
+    def _vvc_geometry(self, entry):
+        if self.es.codec != 'vvc' or self.index is None or self.index.parse_result is None:
+            return None
+        store = self.index.parse_result.store
+        sps = store.sps_versions.get(entry.sps_ref)
+        pps = store.pps_versions.get(entry.pps_ref)
+        if sps is None or pps is None:
+            return None
+        from video_analyzer.core.vvc_geometry import resolve_vvc_geometry
+        return resolve_vvc_geometry(sps, pps)
 
     @session_operation
     def _pix_fmt(self, entry: FrameIndexEntry) -> str:

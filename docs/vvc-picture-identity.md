@@ -18,7 +18,7 @@ HEVC 的前轮修正之外，本批也将 VVC 后缀 APS/SEI 和 EOS/EOB 保留�
 
 ## 准入与未知状态
 
-当前核验范围为：单层、frame-only PTL、SPS 自包含的单层上下文、单 slice、内嵌 PH、可解析头部、恒定且无裁剪/缩放的实际几何。SPS 的 RPR 能力标志为 1 不等于发生了重采样，仍检查实际 PPS/SPS 尺寸和窗口。
+当前核验范围为：单层、frame-only PTL、SPS 自包含的单层上下文、单 slice、内嵌 PH、可解析头部、恒定的编码尺寸、显示窗口、位深和色度格式。固定右侧/底部 conformance window 已支持，见 [裁剪支持与 540×960 示例](vvc-conformance-window.md)；左/上裁剪、显式缩放窗口及 PPS 尺寸不同于 SPS 最大尺寸仍拒绝。SPS 的 RPR 能力标志为 1 不等于发生了重采样，仍检查实际 PPS/SPS 尺寸和窗口。
 
 缺失/失败 VCL、损坏 NAL 头、未知参数集关联、多层/场/子图像、多 slice、未解析的 OPI/VPS/独立 PH、复杂恢复、丢弃先前输出、跨 EOS/EOB 序列，以及未覆盖的动态格式都保持 unknown。这是本实现的核验边界，不是标准宣称不支持这些结构。
 

@@ -136,15 +136,15 @@ jobs:
         id: vvc_samples
         run: python scripts/fetch_vvc_samples.py --only STILL_B_ERICSSON_1 --only APSLMCS_D_Dolby_1
       - name: Verify native parity, process reuse, backward misses and cancellation
-        run: python -m pytest tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_idr_access.py -q --junitxml=artifacts/checks/vvc-windows.xml
+        run: python -m pytest tests/native/test_vvc_incremental_blocks.py tests/native/test_vvc_idr_access.py tests/native/test_vvc_conformance_window.py -q --junitxml=artifacts/checks/vvc-windows.xml
       - name: Verify Windows snapshot identity and stale-cache rejection
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
         run: python -m pytest tests/unit/test_index_snapshot_identity.py tests/unit/test_vvc_session_identity.py -q --junitxml=artifacts/checks/vvc-snapshot-windows.xml
       - name: Verify single-pass cache validation, cancellation and atomic writes
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
-        run: python -m pytest tests/unit/test_trace_store.py tests/unit/test_vtm_completed_trace.py tests/unit/test_vtm_block_session.py tests/unit/test_vtm_idr_access.py -q --junitxml=artifacts/checks/vvc-cache-windows.xml
+        run: python -m pytest tests/unit/test_trace_store.py tests/unit/test_vtm_completed_trace.py tests/unit/test_vtm_block_session.py tests/unit/test_vtm_idr_access.py tests/unit/test_vvc_geometry.py tests/unit/test_vvc_picture_identity.py -q --junitxml=artifacts/checks/vvc-cache-windows.xml
       - name: Require all native cases to run
-        run: python -c "import xml.etree.ElementTree as E; s=E.parse('artifacts/checks/vvc-windows.xml').getroot().find('testsuite'); assert int(s.get('tests')) >= 20 and not any(int(s.get(k, 0)) for k in ('skipped', 'failures', 'errors'))"
+        run: python -c "import xml.etree.ElementTree as E; s=E.parse('artifacts/checks/vvc-windows.xml').getroot().find('testsuite'); assert int(s.get('tests')) >= 28 and not any(int(s.get(k, 0)) for k in ('skipped', 'failures', 'errors'))"
       - name: Measure short-stream QP navigation on native Windows Qt
         if: always() && steps.verify_vtm.conclusion == 'success' && steps.vvc_samples.conclusion == 'success'
         run: python scripts/benchmark_gui_frames.py vendor/vvc-samples/STILL_B_ERICSSON_1/STILL_B_ERICSSON_1.bit --runs 3 --frames 0,1,2,3,1,4 --require-incremental --max-open-ms 30000 --max-frame-ms 15000 --max-heartbeat-gap-ms 1500 --out artifacts/performance/vvc-windows-short.json

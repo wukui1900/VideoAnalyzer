@@ -33,7 +33,7 @@ def parsed(pictures):
     sps=NS(sps_seq_parameter_set_id=0,sps_video_parameter_set_id=0,sps_max_sublayers_minus1=6,
         sps_subpic_info_present_flag=0,sps_log2_max_pic_order_cnt_lsb_minus4=0,
         sps_gdr_enabled_flag=1,ptl=NS(ptl_frame_only_constraint_flag=1,ptl_multilayer_enabled_flag=0),
-        width=32,height=32,bit_depth=8,root=root(sps_conformance_window_flag=0))
+        width=32,height=32,bit_depth=8,sps_chroma_format_idc=1,root=root(sps_conformance_window_flag=0))
     pps=NS(pps_pic_parameter_set_id=0,pps_seq_parameter_set_id=0,pps_no_pic_partition_flag=1,
         pps_num_slices=1,pps_mixed_nalu_types_in_pic_flag=0,
         pps_pic_width_in_luma_samples=32,pps_pic_height_in_luma_samples=32,
@@ -166,3 +166,26 @@ def test_idr_no_leading_pictures_cannot_claim_radl_or_rasl(leading):
 def test_idr_with_radl_keeps_negative_full_poc_without_resetting_domain():
     result=resolve_vvc_identities(parsed([(header(0,7),0),(header(15,2),1)]))
     assert [r.poc for r in result.values()]==[0,-1]
+
+
+def test_fixed_bottom_crop_preserves_full_picture_identity():
+    value=parsed([(header(0,8),0),(header(1),0)])
+    value.store.sps_versions[(0,1)].root=root(sps_conformance_window_flag=1,
+        sps_conf_win_left_offset=0,sps_conf_win_right_offset=0,
+        sps_conf_win_top_offset=0,sps_conf_win_bottom_offset=4)
+    results=resolve_vvc_identities(value)
+    assert [i.poc for i in results.values()]==[0,1]
+    assert all(i.status=='derived' and '32×24' in i.reason_zh for i in results.values())
+
+
+@pytest.mark.parametrize('change',['window','chroma'])
+def test_changing_output_window_or_chroma_revokes_whole_stream_identity(change):
+    from copy import copy
+    value=parsed([(header(0,8),0),(header(1),0)])
+    second=copy(value.store.sps_versions[(0,1)])
+    if change=='window':second.root=root(sps_conformance_window_flag=1,
+        sps_conf_win_left_offset=0,sps_conf_win_right_offset=0,
+        sps_conf_win_top_offset=0,sps_conf_win_bottom_offset=4)
+    else:second.sps_chroma_format_idc=2
+    value.store.sps_versions[(0,2)]=second;value.slices[1].sps_key=(0,2)
+    assert all(i.status=='unknown' for i in resolve_vvc_identities(value).values())

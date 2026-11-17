@@ -94,6 +94,8 @@ $env:VIDEO_ANALYZER_VTM_DECODER = "C:\tools\vtm\DecoderApp.exe"
 
 Linux 可用 `.venv/bin/python -m pip install "cmake>=3.26,<4"`，再执行 `bash scripts/build_vtm.sh`；脚本固定 VTM 版本并检查分析通道。完整支持范围、IBC 限制和官方样本见 [VVC 素材指南](docs/vvc-native-samples.md)。
 
+固定右侧／底部的显示裁剪现已支持，例如编码画布 `544×960` 从右侧裁掉 4 像素后显示 `540×960`。更新 Python 代码并重启即可使用此修复，无需为裁剪修复重新编译 VTM；IDR 加速的后端更新要求仍如上。左侧／顶部裁剪、缩放和动态格式尚未覆盖时会明确提示，详见 [VVC 裁剪支持](docs/vvc-conformance-window.md)。
+
 ## 日常使用
 
 1. **打开与定位**：启动默认 Widgets 界面，按 `Ctrl+O` 打开视频/裸流，在帧表或 Filmstrip 选帧；`Left` / `Right` 前后逐帧，`Shift+Left` / `Shift+Right` 前后 10 帧。留意显示序与解码序，导出时按所选顺序解释帧号。
