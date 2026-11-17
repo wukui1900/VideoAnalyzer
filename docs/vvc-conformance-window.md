@@ -31,4 +31,12 @@
 
 本地核心/GUI/契约及阶段/IDR 组合回归 **1269 通过、22 跳过**；在补齐 540×960、四像素边缘和最终负例后的裁剪专项 **32 项通过、无跳过**，两组有重叠，不相加。跳过包含既有需单独生成的原生素材等，不作为通过。测试在 Linux/offscreen 执行。
 
-Windows VVC CI 已接入 8 项原生裁剪检查与几何/身份单元检查，强制原生检查总数至少 28 且无跳过。Windows 首轮运行 [44000063140](https://github.com/wukui1900/VideoAnalyzer/actions/runs/44000063140/job/133761596167) 中，裁剪 GUI、像素、块、阶段等原生检查通过；28 项中只有 2 项 FFmpeg 子进程回退失败，另 22 项快照、114 项缓存/几何/身份检查通过且无跳过。runner 安装的是 FFmpeg 9.0.2，其已移除旧 `-vsync` CLI 选项。回退路径现改为 `-fps_mode passthrough`，保持不补帧/丢帧的输出顺序，并保留失败退出码及 stderr 尾部诊断。参照 [FFmpeg 9.0.2 选项定义](https://github.com/FFmpeg/FFmpeg/blob/n9.0.2/fftools/ffmpeg_opt.c)。兼容性、像素后端对照及裁剪复验在本地 **41 通过、1 跳过**；跳过为既有独占时序检查。Windows 修正后结果待推送后补记；不将先前 IDR 性能数据当作本批裁剪验收。
+Windows VVC CI 已接入 8 项原生裁剪检查与几何/身份单元检查，强制原生检查总数至少 28 且无跳过。Windows 首轮运行 [44000063140](https://github.com/wukui1900/VideoAnalyzer/actions/runs/44000063140/job/133761596167) 中，裁剪 GUI、像素、块、阶段等原生检查通过；28 项中只有 2 项 FFmpeg 子进程回退失败，另 22 项快照、114 项缓存/几何/身份检查通过且无跳过。runner 安装的是 FFmpeg 9.0.2，其已移除旧 `-vsync` CLI 选项。回退路径现改为 `-fps_mode passthrough`，保持不补帧/丢帧的输出顺序，并保留失败退出码及 stderr 尾部诊断。参照 [FFmpeg 9.0.2 选项定义](https://github.com/FFmpeg/FFmpeg/blob/n9.0.2/fftools/ffmpeg_opt.c)。兼容性、像素后端对照及裁剪复验在本地 **41 通过、1 跳过**；跳过为既有独占时序检查。
+
+## Windows 最终复验
+
+修正后的 [Windows VVC 专项](https://github.com/wukui1900/VideoAnalyzer/actions/runs/44002388962/job/133769385585) 完整通过：**28 项原生、22 项快照、116 项缓存/几何/身份/FFmpeg 兼容性检查，合计 166 项无失败、无跳过**。28 项原生包含本批全部 8 项裁剪检查；之前失败的两个 FFmpeg 子进程用例均通过。540×960 的精确平面单元用例也在 Windows 实际运行。既有短流/1080p/成对 IDR 性能回归的 15 个测量进程均通过，不据此声称裁剪本身提速。
+
+代码为 `2519107` 加 `4313038`；[持久验证记录](benchmarks/vvc-conformance-window-2026-11-17.json) 保存首轮失败与最终汇总、逐项裁剪测试、派生样本摘要、540×960 单元用例和构建清单。后端清单/摘要与当前五补丁定义相符，本批没有修改 VTM 源码补丁。
+
+[Windows 原始报告及后端 artifact](https://github.com/wukui1900/VideoAnalyzer/actions/runs/44002388962/artifacts/14293735271) 保留 30 天。整套 workflow 仍有其他作业未通过（通用功能、HEVC 素材生成、Windows 启动性能）；本批只声明 VVC 专项通过，不将其替代完整工作流或用户原视频/硬件验收。

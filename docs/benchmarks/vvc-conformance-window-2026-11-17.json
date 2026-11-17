@@ -1,0 +1,224 @@
+{
+  "schema_version": "1.0",
+  "date": "2026-11-17",
+  "fix_commits": [
+    "251910774adde69e6e3700ae96cd48027021b3ef",
+    "4313038b5c2dd8368047e848dcc3b7edcf203476"
+  ],
+  "run_url": "https://github.com/wukui1900/VideoAnalyzer/actions/runs/44002388962",
+  "job_url": "https://github.com/wukui1900/VideoAnalyzer/actions/runs/44002388962/job/133769385585",
+  "artifact_url": "https://github.com/wukui1900/VideoAnalyzer/actions/runs/44002388962/artifacts/14293735271",
+  "job_conclusion": "success",
+  "local": {
+    "broad": {
+      "passed": 1269,
+      "skipped": 22
+    },
+    "final_crop": {
+      "passed": 32,
+      "skipped": 0
+    },
+    "ffmpeg_compatibility_and_parity": {
+      "passed": 41,
+      "skipped": 1
+    },
+    "note": "Suites overlap; do not add counts. Linux/offscreen. Portrait case is exact geometry/plane unit validation, not the user video."
+  },
+  "official_source": {
+    "name": "STILL_B_ERICSSON_1",
+    "sha256": "2dfd9fed35fab58ba24958698eee399f056a3cc372653f524281011215c0ae80",
+    "coded_width": 416,
+    "coded_height": 240
+  },
+  "derived_fixtures": [
+    {
+      "offset_units": {
+        "right": 2,
+        "bottom": 0
+      },
+      "visible_width": 412,
+      "visible_height": 240,
+      "sha256": "f2ab738a058c7a4fd5d0ba257ab2a0c03cb0b7d5288aadada5aac6d97cdfc60a"
+    },
+    {
+      "offset_units": {
+        "right": 4,
+        "bottom": 4
+      },
+      "visible_width": 408,
+      "visible_height": 232,
+      "sha256": "e7c316155c9799dfd18328fc3532253213234555ebaefefd2d61de9a66962207"
+    }
+  ],
+  "derivation": "Only SPS conformance metadata, RBSP alignment and EPB are rewritten; every original VCL payload is asserted byte-identical.",
+  "portrait_case": {
+    "coded_width": 544,
+    "coded_height": 960,
+    "chroma_format": "4:2:0",
+    "right_offset_units": 2,
+    "visible_width": 540,
+    "visible_height": 960,
+    "user_video_provided": false
+  },
+  "checks": {
+    "vvc-cache-windows.xml": {
+      "tests": 116,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "vvc-snapshot-windows.xml": {
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "vvc-windows.xml": {
+      "tests": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "windows_crop_cases": [
+    {
+      "classname": "tests.native.test_vvc_conformance_window",
+      "name": "test_crop_pixels_blocks_and_native_stages_share_one_visible_origin[right-four-pixels]",
+      "time": "4.117"
+    },
+    {
+      "classname": "tests.native.test_vvc_conformance_window",
+      "name": "test_crop_pixels_blocks_and_native_stages_share_one_visible_origin[right-bottom-eight-pixels]",
+      "time": "4.063"
+    },
+    {
+      "classname": "tests.native.test_vvc_conformance_window",
+      "name": "test_cropped_gui_can_open_select_overlay_and_pick_block[right-four-pixels]",
+      "time": "0.874"
+    },
+    {
+      "classname": "tests.native.test_vvc_conformance_window",
+      "name": "test_cropped_gui_can_open_select_overlay_and_pick_block[right-bottom-eight-pixels]",
+      "time": "0.959"
+    },
+    {
+      "classname": "tests.native.test_vvc_conformance_window",
+      "name": "test_uncropped_decoder_output_cannot_be_cached_as_visible_picture[right-four-pixels]",
+      "time": "0.030"
+    },
+    {
+      "classname": "tests.native.test_vvc_conformance_window",
+      "name": "test_uncropped_decoder_output_cannot_be_cached_as_visible_picture[right-bottom-eight-pixels]",
+      "time": "0.027"
+    },
+    {
+      "classname": "tests.native.test_vvc_conformance_window",
+      "name": "test_ffmpeg_subprocess_uses_visible_plane_sizes[right-four-pixels]",
+      "time": "0.129"
+    },
+    {
+      "classname": "tests.native.test_vvc_conformance_window",
+      "name": "test_ffmpeg_subprocess_uses_visible_plane_sizes[right-bottom-eight-pixels]",
+      "time": "0.123"
+    }
+  ],
+  "windows_portrait_unit": [
+    {
+      "classname": "tests.unit.test_vvc_geometry",
+      "name": "test_portrait_544_coded_pixels_display_as_540_without_coordinate_shift",
+      "time": "0.004"
+    }
+  ],
+  "performance_regression_reports": {
+    "vvc-windows-after-idr-0.json": {
+      "passed": true,
+      "processes": 1
+    },
+    "vvc-windows-before-idr-2.json": {
+      "passed": true,
+      "processes": 1
+    },
+    "vvc-windows-after-idr-2.json": {
+      "passed": true,
+      "processes": 1
+    },
+    "vvc-windows-after-idr-1.json": {
+      "passed": true,
+      "processes": 1
+    },
+    "vvc-windows-before-idr-0.json": {
+      "passed": true,
+      "processes": 1
+    },
+    "vvc-windows-before-idr-1.json": {
+      "passed": true,
+      "processes": 1
+    },
+    "vvc-windows-1080p.json": {
+      "passed": true,
+      "processes": 6
+    },
+    "vvc-windows-short.json": {
+      "passed": true,
+      "processes": 3
+    }
+  },
+  "manifest": {
+    "schema_version": "1.0",
+    "source_commit": "ba166fd31acc050329d40012cd945b52023fdf57",
+    "source_url": "https://vcgit.hhi.fraunhofer.de/jvet/VVCSoftware_VTM.git",
+    "configuration": "Release",
+    "generator": "Visual Studio 17 2022",
+    "architecture": "x64",
+    "tracing": true,
+    "decoder_sha256": "9dbaefbf2b2fe315982667b016d7d1e452b1953ea22d7518c408414797109796",
+    "cmake_version": "cmake version 3.31.10\r\n\r\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+    "patches": [
+      {
+        "name": "vtm-analysis-stages.patch",
+        "sha256": "99c4388daeb95ded820e2366edf87c5ec5d0ffec82866bb871f895d0ff9eecd1"
+      },
+      {
+        "name": "vtm-analysis-stop.patch",
+        "sha256": "615e89f0b5feb89c00247e0824fcf89e8cacb5ccf32a0fe7fc70354268923946"
+      },
+      {
+        "name": "vtm-block-frame.patch",
+        "sha256": "66951b43ef9f8d9dc88ad285c2fbf874d08e42d8c3fc41dfc5a80937ce73a5cf"
+      },
+      {
+        "name": "vtm-block-session.patch",
+        "sha256": "229a227b0e931c87451105967da761b0a690d413ca0f1ae840230323c8c2753a"
+      },
+      {
+        "name": "vtm-idr-access.patch",
+        "sha256": "c9971bcc43e6a225d0a355f3d5bf12f751467303a521ec785782426255fdbeb8"
+      }
+    ]
+  },
+  "initial_run": {
+    "url": "https://github.com/wukui1900/VideoAnalyzer/actions/runs/44000063140",
+    "checks": {
+      "vvc-snapshot-windows.xml": {
+        "tests": 22,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "vvc-cache-windows.xml": {
+        "tests": 114,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "vvc-windows.xml": {
+        "tests": 28,
+        "failures": 2,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "failure": "FFmpeg CLI fallback failed for both crop fixtures; other 26 native cases passed. Runner installed FFmpeg 9.0.2, which removed -vsync; replaced by -fps_mode passthrough and retained error diagnostics."
+  },
+  "workflow_scope": "Only VVC-specific job passed. Overall workflow still has other failing jobs (functional, HEVC fixture generation, Windows startup performance); do not equate this result with full-workflow or user-hardware acceptance."
+}
