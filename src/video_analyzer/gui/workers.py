@@ -245,7 +245,7 @@ class TaskRunner:
 
         pool = (self._cleanup_pool if isinstance(worker, CleanupWorker) else
                 self._render_pool if key == 'overlay' else
-                self._background_pool if key in ('detail','blocks') else self._pool)
+                self._background_pool if key in ('detail', 'blocks', 'second_frame', 'dpb', 'cpb') else self._pool)
         pool.start(worker)
 
     def _retire(self, worker: Worker | IterWorker) -> None:

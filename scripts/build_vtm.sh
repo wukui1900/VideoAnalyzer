@@ -43,7 +43,7 @@ if [ "$(git -C "$WORK" rev-parse HEAD)" != "$VTM_COMMIT" ]; then
 fi
 
 # Apply reviewed analysis hooks in order; never reset local source edits.
-PATCHES=("$ROOT/packaging/patches/vtm-analysis-stages.patch" "$ROOT/packaging/patches/vtm-analysis-stop.patch" "$ROOT/packaging/patches/vtm-block-frame.patch" "$ROOT/packaging/patches/vtm-block-session.patch" "$ROOT/packaging/patches/vtm-idr-access.patch")
+PATCHES=("$ROOT/packaging/patches/vtm-analysis-stages.patch" "$ROOT/packaging/patches/vtm-analysis-stop.patch" "$ROOT/packaging/patches/vtm-block-frame.patch" "$ROOT/packaging/patches/vtm-block-session.patch" "$ROOT/packaging/patches/vtm-idr-access.patch" "$ROOT/packaging/patches/vtm-reference-poc.patch")
 # Find the latest applied hook: later hooks overlap earlier patch context.
 APPLIED_COUNT=0
 for ((i=${#PATCHES[@]}-1; i>=0; i--)); do

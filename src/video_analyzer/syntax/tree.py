@@ -79,11 +79,29 @@ class TreeBuilder:
         # 若用 ES 坐标相减，跨越 EPB 的字段长度会虚增 8 比特
         # （0x03 占了原始流的一个字节但不属于该元素）。
         # bit_offset 仍用 ES 绝对坐标，供 UI 定位到文件字节（章程 I.3）。
+        width = self._reader.pos - start
+        first = self._abs_bit(start)
+        spans = []
+        if width and self._rbsp.epb_positions:
+            last = self._abs_bit(self._reader.pos - 1) + 1
+            if last - first != width:
+                position = first
+                for epb in self._rbsp.epb_positions:
+                    bit = self._base + epb * 8
+                    if bit >= last:
+                        break
+                    if position <= bit:
+                        if position < bit:
+                            spans.append((position, bit - position))
+                        position = bit + 8
+                if position < last:
+                    spans.append((position, last - position))
         node = SyntaxNode(
             name=name,
             value=value,
-            bit_offset=self._abs_bit(start),
-            bit_length=self._reader.pos - start,
+            bit_offset=first,
+            bit_length=width,
+            es_bit_spans=tuple(spans),
             rbsp_bit_offset=start,
             descriptor=descriptor,
             source=SourceKind.INTERNAL,

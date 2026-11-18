@@ -74,7 +74,8 @@ class AnalysisLegendPanel(QScrollArea):
                 line.setContentsMargins(0, 1, 0, 1)
                 swatch = QLabel()
                 swatch.setFixedSize(12, 12)
-                swatch.setStyleSheet(f'background: rgb{entry.rgba[:3]}; border-radius: 2px;')
+                color = f'rgb{entry.rgba[:3]}' if entry.rgba[3] else 'transparent'
+                swatch.setStyleSheet(f'background: {color}; border: 1px solid #658099; border-radius: 2px;')
                 label = QLabel(entry.label_zh)
                 label.setWordWrap(True)
                 line.addWidget(swatch)

@@ -260,10 +260,12 @@ def block_set_sizeof(blocks) -> int:
     它在 v0.5 期间用错方法量了三次。旁路的变长字段
     （MV / extra / GPM）仍是 Python 对象，故按常数补算一份。
     """
+    grid = getattr(blocks, 'transform_grid', None)
+    overhead = (len(grid.flags) if grid is not None else 0) + 256 * len(getattr(blocks, 'dpb', None) or ())
     seq = getattr(blocks, "blocks", ()) or ()
     n = len(seq)
     array = getattr(seq, "array", None)
     if array is not None:
         # 主数组精确 + 变长旁路估算（后者只有真正拥有的块才有条目）
-        return array.nbytes + array.extra_bytes()
-    return n * BLOCK_INFO_BYTES
+        return overhead + array.nbytes + array.extra_bytes()
+    return overhead + n * BLOCK_INFO_BYTES

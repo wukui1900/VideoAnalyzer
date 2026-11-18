@@ -7,7 +7,6 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QGraphicsItem
 
 from video_analyzer.models.block_array import NULL_INT
-from video_analyzer.models import palette
 from video_analyzer.core.partition_geometry import partition_edges
 
 
@@ -40,7 +39,7 @@ def partition_paths(overlay, *, cancel=None):
 
 
 def paint_partition_paths(painter, paths):
-    """Two complementary one-pixel runs, with no halo or doubled opacity."""
+    """Draw one cosmetic black stroke per merged partition edge."""
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
     painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -48,18 +47,14 @@ def paint_partition_paths(painter, paths):
         alpha = round(rgba[3] * opacity)
         if alpha <= 0:
             continue
-        bright, dark, gap = palette.partition_stroke_pattern(dashed)
-        for rgb, pattern, offset in (
-                (rgba[:3], (bright, dark+gap), 0),
-                (palette.PARTITION_DARK_COLOR[:3], (dark, bright+gap), dark+gap)):
-            pen = QPen(QColor(*rgb, alpha))
-            pen.setWidthF(1.0)
-            pen.setCosmetic(True)
-            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-            pen.setDashPattern(pattern)
-            pen.setDashOffset(offset)
-            painter.setPen(pen)
-            painter.drawPath(path)
+        pen = QPen(QColor(*rgba[:3], alpha))
+        pen.setWidthF(1.0)
+        pen.setCosmetic(True)
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+        if dashed:
+            pen.setDashPattern([4, 4])
+        painter.setPen(pen)
+        painter.drawPath(path)
     painter.restore()
 
 

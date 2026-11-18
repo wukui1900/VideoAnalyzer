@@ -179,6 +179,11 @@ def _parse_one(
             result.store.add_pps(pps, rn.index)
             nal.syntax_root = pps.root
             nal.parse_state = ParseState.PARSED
+        elif rn.nal_type == NAL_PREFIX_SEI and slice_headers:
+            from video_analyzer.syntax.h264.sei import parse_sei
+
+            nal.syntax_root = parse_sei(body, base_bit)
+            nal.parse_state = ParseState.PARSED
         elif rn.is_vcl and parse_slices:
             _parse_slice_nal(
                 rn, nal, result, first_slice_flags, base_bit, body,

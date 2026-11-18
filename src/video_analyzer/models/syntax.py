@@ -20,6 +20,7 @@ class SyntaxNode(BaseModel):
     value: int | list[int] | bytes | None = None
     bit_offset: int = Field(ge=0, description="ES 内绝对比特偏移")
     bit_length: int = Field(ge=0, description="结构节点为其子节点跨度")
+    es_bit_spans: tuple[tuple[int, int], ...] = Field(default=(), exclude=True)
     descriptor: str | None = Field(
         default=None, description="u(n) / ue(v) / se(v) / f(n) / b(8)"
     )

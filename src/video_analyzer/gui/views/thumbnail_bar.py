@@ -23,11 +23,20 @@ class ThumbnailBar(QWidget):
 
     frame_selected = Signal(int)
     viewport_changed = Signal()
+    range_selected = Signal(int, int)
+    zoom_requested = Signal(int, int)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._entries: list[FrameIndexEntry] = []
-        self.preview_mode = False
+        self.mode = "size"
+        self._cell_width = CELL_WIDTH
+        self._drag_start = None
+        self._range = None
+        self._bitrate = {}
+        self._bitrate_basis = ""
+        self._max_bitrate = self._qp_span = 1
+        self._qp_floor = 0
         self._images = LruCache(max_items=96, max_bytes=8 * 1024**2,
             sizeof=lambda item: item[0].sizeInBytes() if item[0] is not None else 0)
         self._bookmarks = set()
@@ -43,9 +52,16 @@ class ThumbnailBar(QWidget):
 
     # ------------------------------------------------------------ 数据
 
-    def set_entries(self, entries: list[FrameIndexEntry]) -> None:
+    def set_entries(self, entries: list[FrameIndexEntry], frame_rate=None, bitrate=None) -> None:
         self._images.clear()
         self._entries = list(entries)
+        self._range = self._drag_start = None
+        from video_analyzer.core.timeline_metrics import rolling_bitrate
+        self._bitrate, self._bitrate_basis = bitrate if bitrate is not None else rolling_bitrate(self._entries, frame_rate)
+        self._max_bitrate = max(1, max(self._bitrate.values(), default=0))
+        qp = [e.slice_qp for e in self._entries if e.slice_qp is not None]
+        self._qp_floor = min(0, min(qp, default=0))
+        self._qp_span = max(1, max(qp, default=0) - self._qp_floor)
         # Build order and normalization once per index, never per repaint/hover.
         self._display_entries = (sorted(self._entries, key=lambda e: e.display_order)
                                  if all(e.display_order is not None for e in self._entries)
@@ -73,17 +89,33 @@ class ThumbnailBar(QWidget):
         return (self._display_cells if self._display_order else self._decode_cells).get(decode_order)
 
     @property
+    def preview_mode(self):
+        return self.mode == "preview"
+
+    @property
     def cell_width(self):
         # Keep the native QWidget extent below Qt's 24-bit geometry limit.
-        return 104 if self.preview_mode and len(self._entries) <= 100000 else CELL_WIDTH
+        return 104 if self.preview_mode and len(self._entries) <= 100000 else min(self._cell_width, max(1, 16777215 // max(1, len(self._entries))))
+
+    @property
+    def shows_previews(self):
+        return self.preview_mode and self.cell_width == 104
 
     def set_preview_mode(self, enabled):
-        self.preview_mode = enabled
-        self.setMinimumHeight(94 if self.cell_width != CELL_WIDTH else 74)
+        self.set_mode("preview" if enabled else "size")
+
+    def set_mode(self, mode):
+        self.mode = mode
+        self.setMinimumHeight(94 if self.shows_previews else 74)
         self._update_width()
         self.resize(self.sizeHint())
         self.update()
         self.viewport_changed.emit()
+
+    def set_range(self, start, end):
+        if all(self.cell_for_decode(n) is not None for n in (start, end)):
+            self._range = (start, end)
+            self.update()
 
     def set_bookmarks(self, marks):
         self._bookmarks = set(marks)
@@ -94,7 +126,7 @@ class ThumbnailBar(QWidget):
         self.update()
 
     def missing_previews(self, left, width, limit=3):
-        if self.cell_width == CELL_WIDTH or width <= 0:
+        if not self.shows_previews or width <= 0:
             return []
         entries = self._ordered()
         first = max(0, left // self.cell_width)
@@ -107,7 +139,7 @@ class ThumbnailBar(QWidget):
 
     def sizeHint(self) -> QSize:
         return QSize(
-            min(16777215, max(1, len(self._entries)) * self.cell_width), 94 if self.cell_width != CELL_WIDTH else 74
+            min(16777215, max(1, len(self._entries)) * self.cell_width), 94 if self.shows_previews else 74
         )
 
     # ------------------------------------------------------------ 绘制
@@ -124,36 +156,56 @@ class ThumbnailBar(QWidget):
             )
             return
 
-        max_size = self._max_size
+        if self.mode == "bitrate" and not self._bitrate:
+            painter.setPen(QColor("#b7cbdc"))
+            painter.drawText(event.rect(), Qt.AlignmentFlag.AlignCenter, self._bitrate_basis)
+            return
+        width = self.cell_width
+        bounds = sorted(self.cell_for_decode(n) for n in self._range) if self._range else None
         visible = event.rect()
 
         first = max(0, visible.left() // self.cell_width)
         last = min(len(entries), visible.right() // self.cell_width + 1)
         for i in range(first, last):
             entry = entries[i]
-            x = i * self.cell_width
-            if self.cell_width != CELL_WIDTH:
+            x = i * width
+            if self.shows_previews:
                 self._paint_preview(painter, entry, x)
+                if bounds and bounds[0] <= i <= bounds[1]:
+                    painter.fillRect(QRect(x, 90, width, 3), QColor("#a8ddff"))
                 continue
-            if x + CELL_WIDTH < visible.left() or x > visible.right():
+            if x + width < visible.left() or x > visible.right():
                 continue  # 视口裁剪 —— 万帧流不能全画
 
             r, g, b = labels.frame_type_color(entry.frame_type)
             # 柱高按帧大小 —— 一眼看出 I 帧峰值与异常大帧
-            ratio = entry.size_bytes / max_size
-            bar_h = max(3, int(CELL_HEIGHT * ratio))
+            ratio = {
+                "structure": 1,
+                "size": entry.size_bytes / self._max_size,
+                "qp": None if entry.slice_qp is None else (entry.slice_qp-self._qp_floor) / self._qp_span,
+                "bitrate": self._bitrate.get(entry.decode_order, 0) / self._max_bitrate,
+            }.get("size" if self.mode == "preview" else self.mode)
+            bar_h = max(3, int(CELL_HEIGHT * ratio)) if ratio is not None else 0
             top = CELL_HEIGHT - bar_h + 2
 
             painter.fillRect(
-                QRect(x + 1, top, CELL_WIDTH - 2, bar_h), QColor(r, g, b)
+                QRect(x + min(1, width-1), top, max(1, width - 2), bar_h), QColor(r, g, b)
             )
+            if self.mode == "structure":
+                painter.setPen(QColor("#121a24"))
+                painter.drawText(QRect(x, 18, width, 20), Qt.AlignmentFlag.AlignCenter,
+                                 entry.frame_type.value[:1].upper())
+            if entry.decode_order in self._bookmarks:
+                painter.fillRect(QRect(x+max(0, (width-6)//2), 2, min(width, 6), 3), QColor("#ffd23c"))
+            if bounds and bounds[0] <= i <= bounds[1]:
+                painter.fillRect(QRect(x, CELL_HEIGHT - 1, width, 3), QColor("#a8ddff"))
             if entry.is_idr:
                 painter.setPen(QColor(255, 255, 255))
-                painter.drawRect(QRect(x + 1, 2, CELL_WIDTH - 3, CELL_HEIGHT))
+                painter.drawRect(QRect(x + 1, 2, max(0, width - 3), CELL_HEIGHT))
 
             if entry.decode_order == self._current:
                 painter.setPen(QColor(255, 210, 60))
-                painter.drawRect(QRect(x, 0, CELL_WIDTH - 1, CELL_HEIGHT + 2))
+                painter.drawRect(QRect(x, 0, width - 1, CELL_HEIGHT + 2))
 
             # 帧号：太密时只标每 5 帧
             if len(entries) <= 40 or i % 5 == 0:
@@ -164,7 +216,7 @@ class ThumbnailBar(QWidget):
                     else entry.decode_order
                 )
                 painter.drawText(
-                    QRect(x - 6, CELL_HEIGHT + 2, CELL_WIDTH + 12, LABEL_HEIGHT),
+                    QRect(x - 6, CELL_HEIGHT + 2, width + 12, LABEL_HEIGHT),
                     Qt.AlignmentFlag.AlignCenter,
                     str(num),
                 )
@@ -180,14 +232,46 @@ class ThumbnailBar(QWidget):
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         entry = self._entry_at(int(event.position().x()))
-        if entry is not None:
+        if entry is None or event.button() != Qt.MouseButton.LeftButton:
+            return
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            self._drag_start = entry.decode_order
+            self._range = (entry.decode_order, entry.decode_order)
+            self.update()
+        else:
             self.frame_selected.emit(entry.decode_order)
+
+    def mouseReleaseEvent(self, event):
+        if self._drag_start is not None and event.button() == Qt.MouseButton.LeftButton:
+            self._drag_start = None
+            ordered = self._ordered()
+            columns = sorted(self.cell_for_decode(n) for n in self._range)
+            self.range_selected.emit(ordered[columns[0]].decode_order, ordered[columns[1]].decode_order)
+
+    def wheelEvent(self, event):
+        if self.shows_previews or not event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            super().wheelEvent(event)
+            return
+        old = self.cell_width
+        self._cell_width = max(4, min(64, old + (4 if event.angleDelta().y() > 0 else -4)))
+        if self.cell_width != old:
+            x = int(event.position().x())
+            self._update_width()
+            self.resize(self.sizeHint())
+            self.update()
+            self.zoom_requested.emit(x, round(x * self.cell_width / old))
+        event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         entry = self._entry_at(int(event.position().x()))
         if entry is None:
             self.setToolTip("")
             return
+        if self._drag_start is not None:
+            self._range = (self._drag_start, entry.decode_order)
+            self.update()
+        bitrate = self._bitrate.get(entry.decode_order)
+        rate = f"\n1 秒码率 {bitrate/1000:.1f} kb/s · {self._bitrate_basis}" if bitrate is not None else ""
         disp = "-" if entry.display_order is None else entry.display_order
         qp = "-" if entry.slice_qp is None else f"{entry.slice_qp:.1f}"
         self.setToolTip(
@@ -195,7 +279,7 @@ class ThumbnailBar(QWidget):
             f"{labels.FRAME_TYPE_LABELS.get(entry.frame_type, '')}"
             f"{' (IDR)' if entry.is_idr else ''}\n"
             f"大小 {labels.format_bytes(entry.size_bytes)}  QP {qp}"
-            + ("\n预览不可用：" + self._images.peek(entry.decode_order)[1]
+            + rate + ("\n预览不可用：" + self._images.peek(entry.decode_order)[1]
                if self._images.peek(entry.decode_order) and self._images.peek(entry.decode_order)[0] is None else "")
         )
 

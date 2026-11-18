@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from video_analyzer.core.session import AnalysisSession
 from video_analyzer.core.statistics import compute_statistics
+from video_analyzer.core.timeline_metrics import rolling_bitrate
 
 
 @dataclass(frozen=True)
@@ -10,6 +11,7 @@ class PreparedSession:
     session: AnalysisSession
     statistics: object
     tools: object
+    bitrate: tuple[dict[int, int], str] | None = None
 
 
 def prepare_session(path: Path, *, cancel):
@@ -22,7 +24,8 @@ def prepare_session(path: Path, *, cancel):
         stats = compute_statistics(index, frame_rate=session.track.frame_rate)
         tools = None if index.is_light else session.tools()
         cancel.raise_if_cancelled()
-        return PreparedSession(session, stats, tools)
+        bitrate = rolling_bitrate(index.entries, session.track.frame_rate, cancel=cancel)
+        return PreparedSession(session, stats, tools, bitrate)
     except BaseException as failure:
         try:session.close()
         except BaseException as cleanup_failure:
@@ -35,4 +38,5 @@ def prepare_full_analysis(session, *, cancel, progress=None):
     stats = compute_statistics(index, frame_rate=session.track.frame_rate)
     tools = session.tools()
     cancel.raise_if_cancelled()
-    return PreparedSession(session, stats, tools)
+    bitrate = rolling_bitrate(index.entries, session.track.frame_rate, cancel=cancel)
+    return PreparedSession(session, stats, tools, bitrate)

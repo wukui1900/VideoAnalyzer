@@ -1,0 +1,80 @@
+--- a/libde265/image.h
++++ b/libde265/image.h
+@@ -472,6 +472,7 @@
+   int  PicOrderCntVal;
+   enum PictureState PicState;
+   bool PicOutputFlag;
++  std::vector<int> va_dpb_snapshot;
+ 
+   int32_t removed_at_picture_id;
+ 
+--- a/libde265/image.cc
++++ b/libde265/image.cc
+@@ -335,6 +335,7 @@
+                 will not be freed. */
+ 
+   ID = s_next_image_ID++;
++  va_dpb_snapshot.clear();
+   removed_at_picture_id = std::numeric_limits<int32_t>::max();
+ 
+   decctx = dctx;
+--- a/libde265/decctx.cc
++++ b/libde265/decctx.cc
+@@ -2355,6 +2355,23 @@
+ 
+   dpb.log_dpb_queues();
+ 
++  // Capture at decode completion, before next_picture can reorder delivery.
++  outimg->va_dpb_snapshot.clear();
++  for (int slot = 0; slot < dpb.size(); ++slot) {
++    const de265_image* entry = dpb.get_image(slot);
++    if (entry != outimg && entry->can_be_released()) {
++      continue;
++    }
++    auto& snapshot = outimg->va_dpb_snapshot;
++    snapshot.push_back(slot);
++    snapshot.push_back(entry->PicOrderCntVal);
++    snapshot.push_back(static_cast<int>(entry->PicState));
++    snapshot.push_back(entry->PicOutputFlag);
++    snapshot.push_back(entry == outimg);
++    snapshot.push_back(entry == outimg || !entry->va_dpb_snapshot.empty());
++    snapshot.push_back(entry->integrity == INTEGRITY_CORRECT);
++  }
++
+   return DE265_OK;
+ }
+ 
+--- a/libde265/de265_internals.h
++++ b/libde265/de265_internals.h
+@@ -100,6 +100,10 @@
+    Unlike CB_info, every unit carries the real QP (set_QPY fills whole blocks). */
+ LIBDE265_API void de265_internals_get_QP_info(const struct de265_image *img, int8_t *qpArray);
+ 
++/* Rows contain slot, POC, reference state, output flag, current flag, completion and integrity.
++   Returns the number of rows. Writes only if output can hold every row. */
++LIBDE265_API int de265_internals_get_DPB_snapshot(const struct de265_image *img, int capacity, int *output);
++
+ /// Get the pb info array layout
+ LIBDE265_API void de265_internals_get_PB_Info_layout(const struct de265_image *img, int *widthInUnits, int *heightInUnits, int *log2UnitSize);
+ 
+--- a/libde265/de265_internals.cc
++++ b/libde265/de265_internals.cc
+@@ -96,6 +96,18 @@
+ 	img->internals_get_QP_info(qpArray);
+ }
+ 
++LIBDE265_API int de265_internals_get_DPB_snapshot(const struct de265_image *img, int capacity, int *output)
++{
++  const auto& snapshot = img->va_dpb_snapshot;
++  const int rows = static_cast<int>(snapshot.size() / 7);
++  if (output && capacity >= rows) {
++    for (size_t i = 0; i < snapshot.size(); ++i) {
++      output[i] = snapshot[i];
++    }
++  }
++  return rows;
++}
++
+ LIBDE265_API void de265_internals_get_PB_Info_layout(const struct de265_image *img, int *widthInUnits, int *heightInUnits, int *log2UnitSize)
+ {
+ 	img->internals_get_PB_Info_layout(widthInUnits, heightInUnits, log2UnitSize);

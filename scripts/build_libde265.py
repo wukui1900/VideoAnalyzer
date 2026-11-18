@@ -35,10 +35,10 @@ def build_command(build, jobs, system=None):
     return ['cmake', '--build', build, '--config', 'Release', '--target', target, '--parallel', jobs]
 
 
-def apply_qp_patch(source, patch):
+def apply_qp_patch(source, patch, targets=PATCH_TARGETS):
     """Check/apply canonical LF copies; preserve source EOLs and local edits."""
     source, patch = Path(source), Path(patch)
-    originals = {name: (source / name).read_bytes() for name in PATCH_TARGETS}
+    originals = {name: (source / name).read_bytes() for name in targets}
     with tempfile.TemporaryDirectory(prefix='va-qp-patch-') as directory:
         staging = Path(directory)
         normalized_patch = staging / 'qp.patch'
@@ -108,6 +108,9 @@ def main():
     patch = ROOT / 'packaging' / 'patches' / 'libde265-export-qp.patch'
     try:
         print(f'QP patch: {apply_qp_patch(source, patch)}', flush=True)
+        dpb_patch = patch.with_name('libde265-export-dpb.patch')
+        targets = (*PATCH_TARGETS, 'libde265/decctx.cc', 'libde265/image.cc')
+        print(f'DPB patch: {apply_qp_patch(source, dpb_patch, targets)}', flush=True)
     except (RuntimeError, OSError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
     build = dest / 'build'
@@ -125,6 +128,8 @@ def main():
     library = bindings.load(found.resolve())
     if not library.has_qp_export:
         parser.error('Built backend lacks de265_internals_get_QP_info')
+    if not library.has_dpb_export:
+        parser.error('Built backend lacks de265_internals_get_DPB_snapshot')
     installed = dest / names[0]
     descriptor, name = tempfile.mkstemp(prefix='backend-', suffix='.tmp', dir=dest)
     os.close(descriptor)
@@ -138,7 +143,7 @@ def main():
     copying = source / 'COPYING'
     if copying.is_file():
         shutil.copy2(copying, dest / 'COPYING')
-    print(f'Installed HEVC backend {library.version}: {installed}; internals + QP verified')
+    print(f'Installed HEVC backend {library.version}: {installed}; internals + QP + DPB verified')
     return 0
 
 

@@ -135,6 +135,7 @@ class SyntaxTreeModel(QAbstractItemModel):
         self.nal_rows = {}
         self.by_au = by_au
         self.by_nal = {n.index:n for n in nals}
+        self.nal_by_root = {id(n.syntax_root): n.index for n in nals if n.syntax_root is not None}
         for i, au in enumerate(sorted(by_au)):
             self.au_rows[au] = i
             group = by_au[au]
@@ -371,6 +372,11 @@ class SyntaxTreePanel(QWidget):
         header = QVBoxLayout(self.search_header)
         header.setContentsMargins(0, 0, 0, 0)
         header.addWidget(self.scope_label)
+        self.parameter_sets = QComboBox()
+        self.parameter_sets.addItem('本帧参数集不可用')
+        self.parameter_sets.setEnabled(False)
+        self.parameter_sets.activated.connect(self._open_parameter_set)
+        header.addWidget(self.parameter_sets)
         header.addLayout(controls)
         header.addWidget(self.result_choice)
         header.addWidget(self.search_status)
@@ -411,6 +417,30 @@ class SyntaxTreePanel(QWidget):
         self.clear_search('等待当前帧语法就绪')
         self.model.set_nals(nals)
         self.nal_table.set_catalog()
+
+    def set_parameter_sets(self, sets):
+        with QSignalBlocker(self.parameter_sets):
+            self.parameter_sets.clear()
+            self.parameter_sets.addItem('本帧参数集…' if sets else '本帧参数集不可用')
+            for kind, key, index, root in sets:
+                if index is None:
+                    index = self.model.nal_by_root.get(id(root))
+                if index is not None:
+                    self.parameter_sets.addItem(f'{kind} {key[0]} · v{key[1]}', index)
+            self.parameter_sets.setEnabled(self.parameter_sets.count() > 1)
+
+    def _open_parameter_set(self, position):
+        number = self.parameter_sets.itemData(position)
+        if number is None or number not in self.model.nal_rows:
+            return
+        au, row = self.model.nal_rows[number]
+        parent = self.model.index(self.model.au_rows[au], 0)
+        index = self.model.index(row, 0, parent)
+        self.tabs.setCurrentWidget(self.tree)
+        self.tree.expand(parent)
+        self.tree.expand(index)
+        self.tree.setCurrentIndex(index)
+        self.tree.scrollTo(index)
 
     def set_frame_scope(self, entry, token, *, light=False, file_name=''):
         identity=(token,entry.decode_order if entry is not None else None)

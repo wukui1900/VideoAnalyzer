@@ -27,12 +27,19 @@ class BlockDetailPanel(QWidget):
     """Selected block crop, context and source-backed properties."""
 
     difference_requested = Signal(object)
+    context_clicked = Signal(int, int)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        self.stage_selector = QComboBox()
+        self.stage_selector.setAccessibleName('选块解码阶段')
+        self.stage_selector.hide()
+        layout.addWidget(self.stage_selector)
         self.preview = QLabel()
+        self.preview.mousePressEvent = self._preview_clicked
+        self._context_mapping = None
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.hide()
         self.preview_caption = QLabel()
@@ -40,6 +47,13 @@ class BlockDetailPanel(QWidget):
         self.preview_caption.hide()
         layout.addWidget(self.preview)
         layout.addWidget(self.preview_caption)
+        self.secondary_summary = QLabel()
+        self.secondary_summary.setWordWrap(True)
+        self.secondary_summary.hide()
+        layout.addWidget(self.secondary_summary)
+        self.reference_frames = QComboBox()
+        self.reference_frames.hide()
+        layout.addWidget(self.reference_frames)
         self.table = QTableWidget(0, 2, self)
         self.block = None
         self._comparison_rows = 0
@@ -74,7 +88,7 @@ class BlockDetailPanel(QWidget):
         return self.table.item(row, column)
 
     def show_block(self, block: BlockInfo | None, *, reason_zh: str = "", image=None,
-                   component='YUV', stage='final') -> None:
+                   component='YUV', stage='final', coding_unit=None, blocks=None) -> None:
         self.clear_block()
         if block is None:
             self.table.setRowCount(1)
@@ -86,7 +100,30 @@ class BlockDetailPanel(QWidget):
             return
 
         self.block = block
+        self.stage_selector.setVisible(self.stage_selector.count() > 0)
         rows = block_rows(block)
+        transform_units = ()
+        neighbors = ()
+        if blocks is not None and coding_unit is not None:
+            import numpy as np
+
+            _, x, y, size = coding_unit
+            array = blocks.blocks.array
+            xs, ys, widths, heights = (array.column(name) for name in ('x', 'y', 'width', 'height'))
+            indexes = np.flatnonzero((xs < x+size) & (xs+widths > x) & (ys < y+size) & (ys+heights > y))
+            neighbors = tuple((xs[i], ys[i], widths[i], heights[i]) for i in indexes)
+            grid = blocks.transform_grid
+            if grid is not None and block.width == block.height:
+                transform_units = grid.units_at(block.x, block.y, block.width)
+                for index, (tx, ty, tw, th) in enumerate(transform_units):
+                    rows.append((f'TU[{index}]', f'({tx}, {ty}) · {tw}×{th}'))
+        if coding_unit is not None:
+            name, x, y, size = coding_unit
+            rows[2:2] = [
+                (f"{name} 网格坐标", f"({x // size}, {y // size})"),
+                (f"{name} 原点 / 尺寸", f"({x}, {y}) / {size}×{size}"),
+                (f"块在 {name} 内的偏移", f"({block.x-x}, {block.y-y}) px"),
+            ]
 
         self.table.setRowCount(len(rows))
         for r, (k, v) in enumerate(rows):
@@ -96,15 +133,31 @@ class BlockDetailPanel(QWidget):
             self.table.setItem(r, 1, item)
 
         if image is not None and not image.isNull():
-            self.preview_image = block_preview(block, image)
+            self.preview_image = block_preview(block, image, coding_unit=coding_unit, neighbors=neighbors, transform_units=transform_units)
+            if coding_unit is not None and self.preview_image is not None:
+                _, x, y, size = coding_unit
+                source = QRect(x, y, size, size).intersected(image.rect())
+                self._context_mapping = (source, _fit_preview(QRectF(6, 24, 160, 140), source))
         if self.preview_image is not None:
             self.preview.setPixmap(QPixmap.fromImage(self.preview_image))
-            self.preview.setToolTip('左：邻域及选块位置；右：选块放大、实际分区和 MV。最近邻缩放。')
+            self.preview.setToolTip('左图显示选块位置，右图显示选块、分区和运动矢量。')
             self.preview.show()
             self.preview_caption.setText(f'{component} · {stage} · ({block.x}, {block.y}) · {block.width}×{block.height} · QP {_or_unavailable(block.qp)}')
         else:
             self.preview_caption.setText('当前帧图像不可用；不生成示意像素')
         self.preview_caption.show()
+
+    def _preview_clicked(self, event):
+        if event.button() != Qt.MouseButton.LeftButton or self._context_mapping is None:
+            return
+        source, target = self._context_mapping
+        point = event.position()
+        point.setX(point.x() - (self.preview.width() - self.preview_image.width()) / 2)
+        point.setY(point.y() - (self.preview.height() - self.preview_image.height()) / 2)
+        if target.contains(point):
+            x = min(source.right(), source.x() + int((point.x()-target.x()) * source.width()/target.width()))
+            y = min(source.bottom(), source.y() + int((point.y()-target.y()) * source.height()/target.height()))
+            self.context_clicked.emit(x, y)
 
     def clear_comparison(self, text='选中块并打开参考 YUV，可查看块级 PSNR'):
         for _ in range(self._comparison_rows):
@@ -154,6 +207,10 @@ class BlockDetailPanel(QWidget):
         self.clear_comparison()
         self.block = None
         self.table.setRowCount(0)
+        self._context_mapping = None
+        self.stage_selector.hide()
+        self.secondary_summary.hide()
+        self.reference_frames.hide()
         self.preview.clear()
         self.preview.hide()
         self.preview_caption.clear()
@@ -161,22 +218,34 @@ class BlockDetailPanel(QWidget):
         self.preview_image = None
 
 
-def block_preview(block, image):
+def _fit_preview(area, source):
+    scale = min(area.width() / source.width(), area.height() / source.height())
+    target = QRectF(0, 0, source.width() * scale, source.height() * scale)
+    target.moveCenter(area.center())
+    return target
+
+
+def block_preview(block, image, *, coding_unit=None, neighbors=(), transform_units=()):
     """Bounded context and nearest-neighbour block crops from the displayed frame."""
     rect = QRect(block.x, block.y, block.width, block.height).intersected(image.rect())
     if rect.isEmpty():
         return None
     context = rect.adjusted(-max(16, rect.width()), -max(16, rect.height()),
                             max(16, rect.width()), max(16, rect.height())).intersected(image.rect())
+    context_title = '邻域 · 黄色为选块'
+    if coding_unit is not None:
+        name, x, y, size = coding_unit
+        context = QRect(x, y, size, size).intersected(image.rect())
+        context_title = f'{name} · 黄色为选块'
     result = QImage(340, 170, QImage.Format.Format_RGB32)
     result.fill(QColor('#111923'))
     painter = QPainter(result)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
-    for area, source, title in ((QRectF(6, 24, 160, 140), context, '邻域 · 黄色为选块'),
-                                (QRectF(174, 24, 160, 140), rect, f'选块 · {block.width}×{block.height}')):
-        scale = min(area.width() / source.width(), area.height() / source.height())
-        target = QRectF(0, 0, source.width()*scale, source.height()*scale)
-        target.moveCenter(area.center())
+    for index, (area, source, title) in enumerate((
+            (QRectF(6, 24, 160, 140), context, context_title),
+            (QRectF(174, 24, 160, 140), rect, f'选块 · {block.width}×{block.height}'))):
+        target = _fit_preview(area, source)
+        scale = target.width() / source.width()
         painter.setPen(QColor('#dbeaff'))
         painter.drawText(QRectF(area.left(), 2, area.width(), 20), Qt.AlignmentFlag.AlignCenter, title)
         painter.drawImage(target, image, QRectF(source))
@@ -190,9 +259,17 @@ def block_preview(block, image):
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(QRectF(rect))
-        if source == rect:
+        if index == 0:
+            painter.setPen(QPen(QColor('#131921'), 0))
+            for x, y, width, height in neighbors:
+                if (x, y, width, height) != (block.x, block.y, block.width, block.height):
+                    painter.drawRect(QRectF(int(x), int(y), int(width), int(height)))
+        else:
             for part in block.partitions:
                 painter.drawRect(QRectF(part.x, part.y, part.width, part.height))
+            painter.setPen(QPen(QColor('#55daee'), 0, Qt.PenStyle.DotLine))
+            for geometry in transform_units:
+                painter.drawRect(QRectF(*geometry))
             from video_analyzer.gui.views.overlay_layer import _draw_arrow
             from video_analyzer.models.blocks import Arrow
             from video_analyzer.models import palette

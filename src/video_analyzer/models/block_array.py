@@ -395,6 +395,11 @@ class BlockArray:
             )
         return out
 
+    def extra_value_column(self, name: str) -> np.ndarray | None:
+        """Return the scalar value for each block, using the stored missing sentinel."""
+        values = self._extra_values.get(name)
+        return values["v0"] if values is not None else None
+
     def mv_column(self, name: str) -> np.ndarray:
         """MV 的列视图 —— 供 MV 叠加层批量取用。"""
         if self._mv is None:

@@ -532,6 +532,53 @@ class AnalysisSession:
         from video_analyzer.core.vvc_geometry import resolve_vvc_geometry
         return resolve_vvc_geometry(sps, pps)
 
+    def parameter_sets_for_frame(self, entry):
+        if entry is None or self.index is None or self.index.parse_result is None:
+            return ()
+        store = getattr(self.index.parse_result, 'store', None)
+        association = entry.timestamp_association
+        refs = [('vps', association.vps_ref if association else None),
+                ('sps', entry.sps_ref), ('pps', entry.pps_ref)]
+        if entry.sps_ref and refs[0][1] is None and entry.nal_indices:
+            sps = getattr(store, 'sps_versions', {}).get(entry.sps_ref)
+            vps_id = getattr(sps, 'sps_video_parameter_set_id', None)
+            candidates = [(ordinal, key) for key, ordinal in getattr(store, 'vps_nal_index', {}).items()
+                          if key[0] == vps_id and ordinal < entry.nal_indices[0]]
+            if candidates:
+                refs[0] = ('vps', max(candidates)[1])
+        result = []
+        for kind, key in refs:
+            if key is not None:
+                obj = getattr(store, kind + '_versions', {}).get(key)
+                ordinal = getattr(store, kind + '_nal_index', {}).get(key)
+                if obj is not None:
+                    from video_analyzer.syntax.registry import get
+
+                    label = get(self.es.codec).sps_label if kind == 'sps' else kind.upper()
+                    result.append((label, key, ordinal, getattr(obj, 'root', None)))
+        return tuple(result)
+
+    @session_operation
+    def coding_unit_at(self, decode_order: int, x: int, y: int) -> tuple[str, int, int, int] | None:
+        """Return the containing CTU, superblock or macroblock in coded coordinates."""
+        from video_analyzer.syntax.registry import get
+
+        unit = get(self.es.codec).coding_unit
+        if unit is None:
+            return None
+        name, size = unit
+        if isinstance(size, str):
+            index = self.index
+            entry = index.entry(decode_order) if index is not None else None
+            parsed = index.parse_result if index is not None else None
+            if parsed is None or entry is None or entry.sps_ref is None:
+                return None
+            sps = parsed.store.sps_versions.get(entry.sps_ref)
+            size = getattr(sps, size, None)
+            if not size:
+                return None
+        return name, x // size * size, y // size * size, size
+
     @session_operation
     def _pix_fmt(self, entry: FrameIndexEntry) -> str:
         idx = self.require_index()
@@ -594,6 +641,11 @@ class AnalysisSession:
                       if cancellable is not None and cancel is not None
                       else provider.get_blocks(self.es, number))
             extracted = perf_counter()
+            if result.dpb is not None:
+                entry = self.index.entry(decode_order)
+                current = tuple(row for row in result.dpb if row.current and row.intact)
+                if entry is None or entry.poc is None or len(current) != 1 or current[0].poc != entry.poc:
+                    result = result.model_copy(update={'dpb': None})
             result = self._validate_vvc_blocks(result,decode_order)
             result = result.model_copy(update={'frame_decode_order': decode_order})
             result = self._enrich_blocks(result, decode_order)

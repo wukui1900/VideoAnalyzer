@@ -106,15 +106,17 @@ PARTITION_LABELS: dict[int, str] = {
     4: "8x8 以下",
 }
 
-# Complementary colours share one pixel-wide stroke; no halo covers small CUs.
-PARTITION_BORDER_COLOR: Rgba = (100, 255, 255, 255)
-SUBPARTITION_BORDER_COLOR: Rgba = (255, 210, 70, 255)
-PARTITION_DARK_COLOR: Rgba = (4, 12, 20, 255)
+PARTITION_BORDER_COLOR: Rgba = (0, 0, 0, 255)
+SUBPARTITION_BORDER_COLOR: Rgba = PARTITION_BORDER_COLOR
 
-
-def partition_stroke_pattern(dashed: bool) -> tuple[int, int, int]:
-    """Lengths of bright, dark and empty runs, in screen/native export pixels."""
-    return (2, 2, 4) if dashed else (6, 2, 0)
+PREDICTION_COLORS: dict[str, tuple[str, Rgba]] = {
+    "skip": ("跳过 (Skip)", (0, 0, 0, 0)),
+    "uni": ("单向帧间预测", (151, 209, 255, 160)),
+    "bi": ("双向帧间预测", (164, 239, 183, 160)),
+    "intra": ("帧内预测", (255, 167, 172, 160)),
+    "inter_unknown": ("帧间预测（方向不可用）", (190, 190, 190, 120)),
+    "unknown": ("预测类型不可用", (128, 128, 128, 100)),
+}
 
 OVERLAY_LABELS: dict[OverlayKind, str] = {
     OverlayKind.MB_TYPE: "块类型",

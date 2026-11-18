@@ -15,7 +15,7 @@ import json
 import subprocess
 import threading
 from dataclasses import dataclass
-from typing import Sequence
+from typing import Sequence, TextIO
 
 DEFAULT_TIMEOUT = 120.0
 
@@ -85,6 +85,7 @@ def run(
     cancel: CancelToken | None = None,
     check: bool = True,
     poll_interval: float = 0.1,
+    stderr_target: TextIO | None = None,
 ) -> RunResult:
     """执行命令并返回结果。
 
@@ -100,7 +101,7 @@ def run(
         proc = subprocess.Popen(
             argv,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.PIPE if stderr_target is None else stderr_target,
             text=True,
             # GUI launches must not allocate/focus a console for helper tools.
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
@@ -112,6 +113,7 @@ def run(
 
     stdout, stderr = _communicate(proc, argv, timeout=timeout, cancel=cancel, poll=poll_interval)
 
+    stderr = stderr or ""
     result = RunResult(argv=argv, returncode=proc.returncode, stdout=stdout, stderr=stderr)
     if check and proc.returncode != 0:
         raise ExternalToolError(

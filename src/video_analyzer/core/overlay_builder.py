@@ -4,13 +4,13 @@
 **与具体标准解耦**（跨版本不变量 4）—— 后续标准只需产出 BlockInfo，
 本模块不用改。
 
-配色一律取自 ``models/palette``（单一配色源）—— 与 YUView CSV
-导出同源，保证同一份数据在两个工具里颜色一致。
+配色取自 ``models/palette``。
 配色放 models 而非 gui，是因为 export/ 也要用它（章程 V.1 单向依赖）。
 """
 
 from __future__ import annotations
 
+import numpy as np
 from pydantic import TypeAdapter
 
 from video_analyzer.models import palette
@@ -110,7 +110,7 @@ def build_overlay(
     }[kind]
     if kind == OverlayKind.QP_HEATMAP:
         primitives, legend = builder(blocks, quantizer_style)
-    elif kind in (OverlayKind.REFERENCE_INDEX, OverlayKind.SIMPLE_MOTION):
+    elif kind in (OverlayKind.MB_TYPE, OverlayKind.REFERENCE_INDEX, OverlayKind.SIMPLE_MOTION):
         primitives, legend = builder(blocks, cancel=cancel)
     else:
         primitives, legend = builder(blocks)
@@ -127,35 +127,48 @@ def build_overlay(
 # ------------------------------------------------------------ 宏块类型
 
 
-def _build_mb_type(blocks: BlockInfoSet):
+def _build_mb_type(blocks: BlockInfoSet, *, cancel=None):
     payload = []
-    seen: set[MbType] = set()
-    noncanonical = set()
-    # **按列批量取**而非逐块构造 `BlockInfo` 视图（v0.6）：
-    # 本函数只要 5 个标量字段，而视图构造要装配全部字段 + 变长旁路。
-    # UHD 一帧 32400 块，逐块构造实测让叠加层从 200ms 涨到 275ms。
-    for x, y, w, h, mb_type in _columns(
-        blocks, "x", "y", "width", "height", "mb_type"
-    ):
-        mb_type = _MB_TYPES[mb_type]
-        rgba = palette.mb_type_color(mb_type)
-        payload.append(dict(x=x, y=y, width=w, height=h, rgba=rgba))
-        seen.add(mb_type)
-        if (w, h) != (16, 16) and mb_type in (MbType.INTRA_16X16, MbType.INTER_16X16):
-            noncanonical.add(mb_type)
+    seen = set()
+    array = blocks.blocks.array
+    directions = np.zeros(len(blocks.blocks), dtype=np.uint8)
+    owners = array.mv_column("block")
+    lists = array.mv_column("list_idx")
+    if len(owners):
+        np.bitwise_or.at(directions, owners, 1 << lists)
+    inter_dir = array.extra_value_column("InterDir") if blocks.source is SourceKind.VTM_TRACE else None
+    if inter_dir is not None:
+        known = (inter_dir >= 1) & (inter_dir <= 3)
+        directions[known] = inter_dir[known]
 
-    # Batch validation retains every model constraint while avoiding one Python
-    # BaseModel.__init__ call per CU (32,400 calls on a UHD AVC frame).
-    prims = _RECTANGLES.validate_python(payload)
+    for i, (x, y, w, h, kind, skip) in enumerate(_columns(
+        blocks, "x", "y", "width", "height", "mb_type", "is_skip"
+    )):
+        if cancel is not None and i % 256 == 0:
+            cancel.raise_if_cancelled()
+        mb_type = _MB_TYPES[kind]
+        if skip == 1 or mb_type is MbType.SKIP:
+            prediction = "skip"
+        elif mb_type.is_intra:
+            prediction = "intra"
+        elif mb_type is MbType.UNKNOWN:
+            prediction = "unknown"
+        elif blocks.source is SourceKind.LIBAOM_INSPECT and mb_type is MbType.INTER_8X8:
+            prediction = "bi"
+        elif blocks.source is SourceKind.LIBAOM_INSPECT and mb_type is MbType.INTER_16X16:
+            prediction = "uni"
+        else:
+            prediction = {1: "uni", 2: "uni", 3: "bi"}.get(int(directions[i]), "inter_unknown")
+        rgba = palette.PREDICTION_COLORS[prediction][1]
+        payload.append(dict(x=x, y=y, width=w, height=h, rgba=rgba))
+        seen.add(prediction)
+
     legend = OverlayLegend(
         title_zh=palette.OVERLAY_LABELS[OverlayKind.MB_TYPE],
-        entries=tuple(
-            LegendEntry(label_zh=('帧内' if t is MbType.INTRA_16X16 else '帧间')
-                        if t in noncanonical else palette.mb_type_label(t), rgba=palette.mb_type_color(t))
-            for t in sorted(seen, key=lambda x: x.value)
-        ),
+        entries=tuple(LegendEntry(label_zh=label, rgba=rgba)
+                      for key, (label, rgba) in palette.PREDICTION_COLORS.items() if key in seen),
     )
-    return prims, legend
+    return _RECTANGLES.validate_python(payload), legend
 
 
 # ------------------------------------------------------------ QP 热力图
@@ -457,7 +470,7 @@ def _build_partitions(blocks: BlockInfoSet):
     legend = OverlayLegend(
         title_zh=palette.OVERLAY_LABELS[OverlayKind.MB_PARTITION],
         entries=(
-            LegendEntry(label_zh="块边界（双色细线）", rgba=palette.PARTITION_BORDER_COLOR),
+            LegendEntry(label_zh="块边界（黑色细线）", rgba=palette.PARTITION_BORDER_COLOR),
             LegendEntry(label_zh="子分区边界（虚线）", rgba=palette.SUBPARTITION_BORDER_COLOR),
         ),
     )

@@ -1,0 +1,157 @@
+--- a/source/Lib/CommonLib/dtrace_blockstatistics.h
++++ b/source/Lib/CommonLib/dtrace_blockstatistics.h
+@@ -103,7 +103,9 @@
+   MotionBufL0,
+   MotionBufL1,
+   RefIdxL0,
++  RefPOCL0,
+   RefIdxL1,
++  RefPOCL1,
+   AffineFlag,
+   AffineMVL0,
+   AffineMVL1,
+@@ -186,9 +188,11 @@
+   { BlockStatistic::MVPIdxL0,               std::tuple<std::string, BlockStatisticType, std::string>{"MVPIdxL0",                    BlockStatisticType::Integer,                "[0, 1]"}},
+   { BlockStatistic::MVDL0,                  std::tuple<std::string, BlockStatisticType, std::string>{"MVDL0",                       BlockStatisticType::Vector,                 "Scale: 4"}},
+   { BlockStatistic::RefIdxL0,               std::tuple<std::string, BlockStatisticType, std::string>{"RefIdxL0",                    BlockStatisticType::Integer,                "[0, 4]"}},
++  { BlockStatistic::RefPOCL0,               std::tuple<std::string, BlockStatisticType, std::string>{"RefPOCL0",                    BlockStatisticType::Integer,                "[-2147483648, 2147483647]"}},
+   { BlockStatistic::MVPIdxL1,               std::tuple<std::string, BlockStatisticType, std::string>{"MVPIdxL1",                    BlockStatisticType::Integer,                "[0, 1]"}},
+   { BlockStatistic::MVDL1,                  std::tuple<std::string, BlockStatisticType, std::string>{"MVDL1",                       BlockStatisticType::Vector,                 "Scale: 4"}},
+   { BlockStatistic::RefIdxL1,               std::tuple<std::string, BlockStatisticType, std::string>{"RefIdxL1",                    BlockStatisticType::Integer,                "[0, 4]"}},
++  { BlockStatistic::RefPOCL1,               std::tuple<std::string, BlockStatisticType, std::string>{"RefPOCL1",                    BlockStatisticType::Integer,                "[-2147483648, 2147483647]"}},
+   { BlockStatistic::IMVMode,                std::tuple<std::string, BlockStatisticType, std::string>{"IMVMode",                     BlockStatisticType::Integer,                "[0, 2]"}},
+   { BlockStatistic::AffineFlag,             std::tuple<std::string, BlockStatisticType, std::string>{"AffineFlag",                  BlockStatisticType::Flag,                   ""}},
+   { BlockStatistic::AffineMVL0,             std::tuple<std::string, BlockStatisticType, std::string>{"AffineMVL0",                  BlockStatisticType::AffineTFVectors,        "Scale: 4"}},
+--- a/source/Lib/CommonLib/dtrace_blockstatistics.cpp
++++ b/source/Lib/CommonLib/dtrace_blockstatistics.cpp
+@@ -629,11 +629,19 @@
+             {
+               DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_ALL, pu, GetBlockStatisticName(BlockStatistic::MVPIdxL0), pu.mvpIdx[REF_PIC_LIST_0]);
+               DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_ALL, pu, GetBlockStatisticName(BlockStatistic::RefIdxL0), pu.refIdx[REF_PIC_LIST_0]);
++              if (!pu.cu->geoFlag && pu.refIdx[REF_PIC_LIST_0] >= 0 && pu.refIdx[REF_PIC_LIST_0] < pu.cu->slice->getNumRefIdx(REF_PIC_LIST_0))
++              {
++                DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_ALL, pu, GetBlockStatisticName(BlockStatistic::RefPOCL0), pu.cu->slice->getRefPOC(REF_PIC_LIST_0, pu.refIdx[REF_PIC_LIST_0]));
++              }
+             }
+             if (pu.interDir != 1 /* PRED_L1 */)
+             {
+               DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_ALL, pu, GetBlockStatisticName(BlockStatistic::MVPIdxL1), pu.mvpIdx[REF_PIC_LIST_1]);
+               DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_ALL, pu, GetBlockStatisticName(BlockStatistic::RefIdxL1), pu.refIdx[REF_PIC_LIST_1]);
++              if (!pu.cu->geoFlag && pu.refIdx[REF_PIC_LIST_1] >= 0 && pu.refIdx[REF_PIC_LIST_1] < pu.cu->slice->getNumRefIdx(REF_PIC_LIST_1))
++              {
++                DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_ALL, pu, GetBlockStatisticName(BlockStatistic::RefPOCL1), pu.cu->slice->getRefPOC(REF_PIC_LIST_1, pu.refIdx[REF_PIC_LIST_1]));
++              }
+             }
+             if (!pu.cu->affine && !pu.cu->geoFlag)
+             {
+@@ -1106,11 +1114,19 @@
+             {
+               DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_CODED, pu, GetBlockStatisticName(BlockStatistic::MVPIdxL0), pu.mvpIdx[REF_PIC_LIST_0]);
+               DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_CODED, pu, GetBlockStatisticName(BlockStatistic::RefIdxL0), pu.refIdx[REF_PIC_LIST_0]);
++              if (!pu.cu->geoFlag && pu.refIdx[REF_PIC_LIST_0] >= 0 && pu.refIdx[REF_PIC_LIST_0] < pu.cu->slice->getNumRefIdx(REF_PIC_LIST_0))
++              {
++                DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_CODED, pu, GetBlockStatisticName(BlockStatistic::RefPOCL0), pu.cu->slice->getRefPOC(REF_PIC_LIST_0, pu.refIdx[REF_PIC_LIST_0]));
++              }
+             }
+             if (pu.interDir != 1 /* PRED_L1 */)
+             {
+               DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_CODED, pu, GetBlockStatisticName(BlockStatistic::MVPIdxL1), pu.mvpIdx[REF_PIC_LIST_1]);
+               DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_CODED, pu, GetBlockStatisticName(BlockStatistic::RefIdxL1), pu.refIdx[REF_PIC_LIST_1]);
++              if (!pu.cu->geoFlag && pu.refIdx[REF_PIC_LIST_1] >= 0 && pu.refIdx[REF_PIC_LIST_1] < pu.cu->slice->getNumRefIdx(REF_PIC_LIST_1))
++              {
++                DTRACE_BLOCK_SCALAR(g_trace_ctx, D_BLOCK_STATISTICS_CODED, pu, GetBlockStatisticName(BlockStatistic::RefPOCL1), pu.cu->slice->getRefPOC(REF_PIC_LIST_1, pu.refIdx[REF_PIC_LIST_1]));
++              }
+             }
+             if (!pu.cu->affine && !pu.cu->geoFlag)
+             {
+--- a/source/Lib/DecoderLib/DecLib.cpp
++++ b/source/Lib/DecoderLib/DecLib.cpp
+@@ -1125,6 +1125,29 @@
+   m_maxDecSubPicIdx = 0;
+   m_maxDecSliceAddrInSubPic = -1;
+ 
++#if ENABLE_TRACING
++  if (g_trace_ctx && g_trace_ctx->getVACaptureFrame() == m_pcPic->getDecodingOrderNumber())
++  {
++    int slot = 0;
++    for (const Picture* pic : m_cListPic)
++    {
++      const int position = slot++;
++      if (pic->layerId != m_pcPic->layerId ||
++          (!pic->referenced && !pic->neededForOutput && pic != m_pcPic))
++      {
++        continue;
++      }
++      const int flags = (pic->referenced ? (pic->longTerm ? 2 : 1) : 0)
++                      | (pic->neededForOutput ? 4 : 0) | (pic == m_pcPic ? 8 : 0)
++                      | (pic->reconstructed ? 16 : 0)
++                      | (pic->reconstructed && pic->numSlices > 0 ? 32 : 0);
++      const char* format = "BlockStat: POC %d @(%d,%d) [0x0] VA_DPB={%d,%d}\n";
++      DTRACE(g_trace_ctx, D_BLOCK_STATISTICS_CODED, format, poc, position, pic->layerId, pic->poc, flags);
++      DTRACE(g_trace_ctx, D_BLOCK_STATISTICS_ALL, format, poc, position, pic->layerId, pic->poc, flags);
++    }
++  }
++#endif
++
+   m_pcPic->destroyTempBuffers();
+   m_pcPic->cs->destroyTemporaryCsData();
+ #if !GDR_ENABLED
+--- a/source/Lib/CommonLib/dtrace_next.h
++++ b/source/Lib/CommonLib/dtrace_next.h
+@@ -131,6 +131,7 @@
+   D_QP_PER_CTU,           // final QP per CTU at reading
+   D_MISC,                 // Miscellaneous
+   D_VA_COMPLETE,
++  D_VA_HRD,
+   D_VA_BLOCK_SESSION,
+   D_VA_IDR_ACCESS,
+   D_TU_ABS_SUM,
+@@ -237,6 +238,7 @@
+     _CNL_DEF( D_QP_PER_CTU ),
+     _CNL_DEF( D_MISC ),
+     _CNL_DEF( D_VA_COMPLETE ),
++    _CNL_DEF( D_VA_HRD ),
+     _CNL_DEF( D_VA_BLOCK_SESSION ),
+     _CNL_DEF( D_VA_IDR_ACCESS ),
+     _CNL_DEF( D_TU_ABS_SUM ),
+--- a/source/Lib/DecoderLib/DecLib.cpp
++++ b/source/Lib/DecoderLib/DecLib.cpp
+@@ -1126,6 +1126,38 @@
+   m_maxDecSliceAddrInSubPic = -1;
+ 
+ #if ENABLE_TRACING
++  if (g_trace_ctx && g_trace_ctx->isChannelActive(D_VA_HRD))
++  {
++    const auto* sps = pcSlice->getSPS();
++    const auto* general = sps->getGeneralHrdParameters();
++    const auto& schedule = sps->getOlsHrdParameters()[0];
++    const auto periods = getSeisByType(m_pcPic->SEIs, SEI::PayloadType::BUFFERING_PERIOD);
++    const auto timings = getSeisByType(m_pcPic->SEIs, SEI::PayloadType::PICTURE_TIMING);
++    if (sps->getGeneralHrdParametersPresentFlag() && sps->getMaxTLayers() == 1 &&
++        general->getGeneralNalHrdParametersPresentFlag() &&
++        !general->getGeneralDecodingUnitHrdParamsPresentFlag() && general->getHrdCpbCntMinus1() == 0 &&
++        timings.size() == 1 && periods.size() <= 1)
++    {
++      const auto* timing = static_cast<const SEIPictureTiming*>(timings.front());
++      const auto* period = periods.empty() ? nullptr : static_cast<const SEIBufferingPeriod*>(periods.front());
++      if (!timing->hasAltTimingInfo && !timing->cpbRemovalDelayDeltaEnabled[0] &&
++          (!period || (period->hasHrdParams[HrdType::NAL] && period->cpbCount == 1 &&
++                       !period->hasAltCpbParams && !period->concatenation && !period->hasDuHrdParams)))
++      {
++        const uint64_t rate = (uint64_t(schedule.getBitRateValueMinus1(0, 0)) + 1)
++                            << (6 + general->getBitRateScale());
++        const uint64_t size = (uint64_t(schedule.getCpbSizeValueMinus1(0, 0)) + 1)
++                            << (4 + general->getCpbSizeScale());
++        const CpbEntry initial = period ? period->initialCpbRemoval[HrdType::NAL][0][0] : CpbEntry{0, 0};
++        DTRACE(g_trace_ctx, D_VA_HRD, "VA_HRD %d %d %llu %llu %u %u %d %d %u %d %u %u\n",
++               m_pcPic->getDecodingOrderNumber(), poc,
++               static_cast<unsigned long long>(rate), static_cast<unsigned long long>(size),
++               general->getNumUnitsInTick(), general->getTimeScale(),
++               int(schedule.getCbrFlag(0, 0)), int(schedule.getLowDelayHrdFlag()),
++               timing->cpbRemovalDelay[0], int(period != nullptr), initial.delay, initial.offset);
++      }
++    }
++  }
+   if (g_trace_ctx && g_trace_ctx->getVACaptureFrame() == m_pcPic->getDecodingOrderNumber())
+   {
+     int slot = 0;

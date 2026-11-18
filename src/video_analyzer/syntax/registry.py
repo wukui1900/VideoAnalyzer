@@ -52,11 +52,20 @@ class CodecSyntax:
     """Optional reset-domain predicate; IRAP may also include CRA."""
     supports_light_index: bool = True
     """Whether skipping complete slice headers actually saves parsing work."""
+    coding_unit: tuple[str, int | str] | None = None
+    """Unit label and either a fixed size or a parameter-set size property."""
+    cpb_analysis: Callable[..., Any] | None = None
+    native_cpb: bool = False
+    reference_inventory: Callable[..., Any] | None = None
+    reference_reset_nal_types: frozenset[int] = frozenset()
+    sps_label: str = "SPS"
 
 
 def _h264() -> CodecSyntax:
     from video_analyzer.syntax.nal_scanner import scan
     from video_analyzer.syntax.h264.parser import parse_stream
+    from video_analyzer.syntax.h264.cpb import analyze_cpb
+    from video_analyzer.syntax.h264.references import reference_inventory
     from video_analyzer.syntax.h264.poc import PocState, compute_poc
     from video_analyzer.syntax.h264.tools import analyze_tools
 
@@ -77,12 +86,16 @@ def _h264() -> CodecSyntax:
         poc_state_factory=PocState,
         is_irap=_irap,
         scan_stream=scan,
+        coding_unit=("宏块", 16),
+        cpb_analysis=analyze_cpb,
+        reference_inventory=reference_inventory,
     )
 
 
 def _hevc() -> CodecSyntax:
     from video_analyzer.syntax.nal_scanner import scan
     from video_analyzer.syntax.hevc.parser import parse_stream
+    from video_analyzer.syntax.hevc.cpb import analyze_cpb
     from video_analyzer.syntax.hevc.poc import HevcPocState, compute_poc
     from video_analyzer.syntax.hevc.tools import analyze_tools
 
@@ -101,6 +114,9 @@ def _hevc() -> CodecSyntax:
         poc_state_factory=HevcPocState,
         is_irap=_irap,
         scan_stream=partial(scan, codec="hevc"),
+        coding_unit=("CTU", "ctb_size"),
+        cpb_analysis=analyze_cpb,
+        reference_reset_nal_types=frozenset((19, 20)),
     )
 
 
@@ -158,6 +174,8 @@ def _av1() -> CodecSyntax:
         poc_state_factory=_Av1DisplayOrderState,
         is_irap=_irap,
         scan_stream=scan_obus,
+        coding_unit=("超级块", "superblock_size"),
+        sps_label="序列头",
         supports_light_index=False,
     )
 
@@ -192,6 +210,8 @@ def _vvc() -> CodecSyntax:
         is_irap=_irap,
         is_idr=_idr,
         scan_stream=partial(scan, codec="vvc"),
+        coding_unit=("CTU", "ctu_size"),
+        native_cpb=True,
         supports_light_index=False,
     )
 

@@ -159,5 +159,6 @@ def test_alpha_blending_preserves_underlying_visibility(qapp_module):
 
     overlay = build_overlay(OverlayKind.MB_TYPE, _synthetic(2, 2), opacity=0.6)
     img = render_overlays([overlay], 32, 32)
-    alpha = img.pixelColor(8, 8).alpha()
+    assert img.pixelColor(8, 8).alpha() == 0
+    alpha = img.pixelColor(24, 8).alpha()
     assert 0 < alpha < 255, f"alpha={alpha}，叠加层应半透明"

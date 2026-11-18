@@ -1,4 +1,4 @@
-"""Intel-style task layouts; display/analysis data stays untouched when rearranging panels."""
+"""Dock arrangements for common analysis tasks."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QDockWidget, QToolBar, QToolButton
@@ -39,6 +39,7 @@ class LayoutMixin:
         finally:
             self._task_resizing = False
             self.setUpdatesEnabled(updates)
+            self.layout().activate()
 
     def _apply_layout_preset(self, key):
         self._task_resizing = True
@@ -52,8 +53,20 @@ class LayoutMixin:
         self.removeDockWidget(self.thumb_dock)
         self.addDockWidget(Qt.DockWidgetArea.TopDockWidgetArea, self.thumb_dock)
         self.thumb_dock.show()
+        for dock, area in (
+            (self.stream_dock, Qt.DockWidgetArea.LeftDockWidgetArea),
+            (self.syntax_dock, Qt.DockWidgetArea.BottomDockWidgetArea),
+            (self.hex_dock, Qt.DockWidgetArea.BottomDockWidgetArea),
+        ):
+            self.removeDockWidget(dock)
+            self.addDockWidget(area, dock)
+            dock.show()
+        self.splitDockWidget(self.syntax_dock, self.hex_dock, Qt.Orientation.Horizontal)
+        self.resizeDocks([self.syntax_dock, self.hex_dock], [425, 425], Qt.Orientation.Horizontal)
+        self.resizeDocks([self.syntax_dock], [max(140, self.height() // 4)], Qt.Orientation.Vertical)
+        self.resizeDocks([self.stream_dock], [185], Qt.Orientation.Horizontal)
         primary, secondary = {
-            'browse': (self.syntax_dock, None),
+            'browse': (self.blocks_dock, None),
             'blocks': (self.blocks_dock, self.legend_dock),
             'stages': (self.flow_dock, self.samples_dock),
         }[key]
@@ -67,7 +80,7 @@ class LayoutMixin:
             self.resizeDocks([primary, secondary], [250, 200], Qt.Orientation.Vertical)
         width = max(320, min(480, round(self.width() * .29)))
         self.resizeDocks([primary], [width], Qt.Orientation.Horizontal)
-        self._set_frame_drawer('hidden' if self.height()<900 else 'compact', automatic=True)
+        self._set_frame_drawer('hidden' if self.height() < 1000 else 'compact', automatic=True)
         # Keep common navigation/mode controls in two rows; detailed display controls remain in the menu.
         for toolbar in self.findChildren(QToolBar):
             toolbar.setVisible(toolbar.objectName() not in ('layer_toolbar', 'display_toolbar'))
@@ -91,7 +104,7 @@ class LayoutMixin:
                 self.resizeDocks([self._task_primary], [width], Qt.Orientation.Horizontal)
                 self._last_task_width = target
             if getattr(self, '_drawer_auto', False):
-                self._set_frame_drawer('hidden' if self.height() < 900 else 'compact', automatic=True)
+                self._set_frame_drawer('hidden' if self.height() < 1000 else 'compact', automatic=True)
         finally:
             self._task_resizing = False
 

@@ -54,3 +54,34 @@ def test_missing_hevc_backend_shows_specific_install_reason(qtbot, fixture_path,
     finally:
         window.runner.cancel_current()
         window.runner.wait(3000)
+
+
+@pytest.mark.skipif(not bindings.available(), reason='libde265 internal backend required')
+def test_native_dpb_and_transform_units_for_reordered_frame(qtbot, fixture_path):
+    lib = bindings.load()
+    if not getattr(lib, 'has_dpb_export', False):
+        pytest.skip('libde265 is built without the optional DPB export')
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+    window.open_file(fixture_path('hevc_basic.mp4'))
+    try:
+        qtbot.waitUntil(lambda: window._displayed_frame == 0 and not window.runner.busy, timeout=30000)
+        window.goto_frame(1)
+        qtbot.waitUntil(lambda: window._displayed_frame == 1 and not window.runner.busy, timeout=30000)
+        window._on_block_clicked(100, 100)
+        qtbot.waitUntil(lambda: window.blocks_panel.block is not None and not window.runner.busy, timeout=30000)
+        blocks = window._visible_blocks
+        current = [row for row in blocks.dpb if row.current]
+        assert len(current) == 1 and current[0].decoded and current[0].intact
+        assert current[0].poc == window.session.index.entry(1).poc
+        assert any(row.reference == 'short-term' and not row.current for row in blocks.dpb)
+        assert any(window.blocks_panel.item(i, 0).text().startswith('TU[')
+                   for i in range(window.blocks_panel.rowCount()))
+        window._show_reference_inventory()
+        from PySide6.QtWidgets import QTableWidget
+        table = window._dpb_dialog.findChild(QTableWidget)
+        qtbot.waitUntil(lambda: table.rowCount() == len(blocks.dpb), timeout=5000)
+        window._dpb_dialog.close()
+    finally:
+        window.close()

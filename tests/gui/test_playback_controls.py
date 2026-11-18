@@ -82,11 +82,11 @@ def test_play_advances_and_pause_holds(qtbot, window):
 
 
 def test_play_button_text_reflects_state(qtbot, window):
-    assert window.btn_play.text() == "▶"
+    assert window.btn_play.text() == "播放"
     window.playback.play()
-    assert window.btn_play.text() == "⏸"
+    assert window.btn_play.text() == "暂停"
     window.playback.pause()
-    assert window.btn_play.text() == "▶"
+    assert window.btn_play.text() == "播放"
 
 
 def test_manual_step_pauses_playback(qtbot, window):

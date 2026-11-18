@@ -67,6 +67,12 @@ def validate_workspace(data):
     marks = data.get('bookmarks', [])
     if not isinstance(marks, list) or len(marks) > 10000 or any(not _integer(n, 0, 2**31 - 1) for n in marks):
         raise ValueError('工作区帧标记无效')
+    notes = data.get('bookmark_notes', [])
+    if (not isinstance(notes, list) or len(notes) > len(marks) or
+            any(not isinstance(row, list) or len(row) != 4 or
+                not all(_integer(n, 0, 2**31 - 1) for n in row[:2]) or row[0] not in marks or
+                type(row[2]) is not bool or not isinstance(row[3], str) or len(row[3]) > 1000 for row in notes)):
+        raise ValueError('工作区帧标记备注无效')
     for key in ('layout', 'splitter'):
         value = data.get(key, '')
         if not isinstance(value, str) or len(value) > MAX_WORKSPACE // 2:
@@ -87,6 +93,8 @@ def validate_workspace(data):
     for key in ('show_grid', 'show_values', 'show_ruler', 'filmstrip'):
         if type(data.get(key, key == 'show_ruler')) is not bool:
             raise ValueError('工作区像素显示选项无效')
+    if data.get('filmstrip_mode', 'structure') not in ('structure', 'preview', 'size', 'qp', 'bitrate'):
+        raise ValueError('工作区帧导航视图无效')
     pixel = data.get('selected_pixel')
     if pixel is not None and (not isinstance(pixel, list) or len(pixel) != 2 or
         any(not _integer(value, 0, 2**31-1) for value in pixel)):
@@ -185,10 +193,12 @@ class WorkspaceMixin:
                              order=self.reference_panel.order.currentData(), offset=self.reference_panel.offset.value(),
                              mode=self.reference_panel.mode.currentData(), gain=self.reference_panel.gain.value())
         return dict(version=1, source=source_identity(self.session.source.path), view=state,
-                    bookmarks=sorted(self._bookmarks), layout=bytes(layout.toBase64()).decode('ascii'),
+                    bookmarks=sorted(self._bookmarks),
+                    bookmark_notes=[[start, *note] for start, note in sorted(self._bookmark_notes.items())], layout=bytes(layout.toBase64()).decode('ascii'),
                     splitter=bytes(self.picture_splitter.saveState().toBase64()).decode('ascii'),
                     picture_visible=self.act_picture.isChecked(), info_visible=self.act_info.isChecked(),
-                    reference=reference, region=self.picture.region, selected_pixel=self._selected_pixel, filmstrip=self.act_filmstrip.isChecked(),
+                    reference=reference, region=self.picture.region, selected_pixel=self._selected_pixel,
+                    filmstrip=self.act_filmstrip.isChecked(), filmstrip_mode=self.thumbnails.mode,
                     **{key: act.isChecked() for key, act in self.inspection_actions.items()})
 
     def _save_workspace_dialog(self):
@@ -242,7 +252,7 @@ class WorkspaceMixin:
         for kind, action in self.overlay_actions.items():
             with QSignalBlocker(action):
                 action.setChecked(kind.value in state.overlays)
-        self.act_filmstrip.setChecked(data.get('filmstrip', False))
+        self._set_filmstrip_view(data.get('filmstrip_mode', 'preview' if data.get('filmstrip') else 'size'))
         self._sync_analysis_mode()
         self.thumbnails.set_display_order(state.display_order)
         for key, action in self.inspection_actions.items():
@@ -255,6 +265,8 @@ class WorkspaceMixin:
         self._task_primary = None
         self.restoreState(QByteArray.fromBase64(data.get('layout', '').encode('ascii')))
         self._bookmarks = {n for n in data.get('bookmarks', []) if n < self.session.frame_count}
+        self._bookmark_notes = {a: (b, display, note) for a, b, display, note in data.get('bookmark_notes', [])
+                                if a in self._bookmarks and b < self.session.frame_count}
         self._update_bookmark_menu()
         self._pending_viewport = (self.session, state.current_frame, state.scale, QPointF(state.center_x, state.center_y), data)
         self.stage_note.setText(' 最终像素 · FFmpeg' if state.stage == 'final' else ' 原始中间平面 · VTM')
@@ -308,14 +320,16 @@ class WorkspaceMixin:
         """The application opts in; embedded/test windows never write desktop settings."""
         self._preferences = settings if settings is not None else QSettings('VideoAnalyzer', 'Workbench')
         settings = self._preferences
-        self.act_filmstrip.setChecked(settings.value('filmstrip', True, type=bool))
+        mode = settings.value('filmstrip_mode')
+        if mode not in ('structure', 'preview', 'size', 'qp', 'bitrate'):
+            legacy_mode = settings.value('filmstrip')
+            mode = ('preview' if settings.value('filmstrip', type=bool) else 'size') if legacy_mode is not None else 'structure'
+        self._set_filmstrip_view(mode)
         geometry = settings.value('geometry')
         layout = settings.value('layout')
         if isinstance(geometry, QByteArray):
             self.restoreGeometry(geometry)
-        if isinstance(layout, QByteArray):
-            self.restoreState(layout)
-        else:
+        if not isinstance(layout, QByteArray) or not self.restoreState(layout, 2):
             self.apply_layout_preset('browse')
         try:
             recent = json.loads(settings.value('recent', '[]'))
@@ -330,7 +344,7 @@ class WorkspaceMixin:
             if self.act_focus.isChecked():
                 self.act_focus.setChecked(False)
             self._preferences.setValue('geometry', self.saveGeometry())
-            self._preferences.setValue('layout', self.saveState())
-            self._preferences.setValue('filmstrip', self.act_filmstrip.isChecked())
+            self._preferences.setValue('layout', self.saveState(2))
+            self._preferences.setValue('filmstrip_mode', self.thumbnails.mode)
             self._preferences.setValue('recent', json.dumps(self._recent_paths))
             self._preferences.sync()

@@ -21,6 +21,8 @@ from video_analyzer.models.cache import LruCache, block_set_sizeof
 from video_analyzer.models.blocks import (
     BlockInfo,
     BlockInfoSet,
+    BlockPartition,
+    TransformGrid,
     MotionVector,
 )
 from video_analyzer.models.enums import (
@@ -120,6 +122,22 @@ def _mb_type_of(cb: _CodingBlock) -> MbType:
     if cb.part_mode == 0:
         return MbType.INTER_16X16
     return MbType.INTER_8X8
+
+
+def _prediction_partitions(cb):
+    if cb.pcm or cb.part_mode == 0:
+        return ()
+    n = cb.size
+    half, quarter = n // 2, n // 4
+    if cb.part_mode == 3:
+        regions = [(x, y, half, half) for y in (0, half) for x in (0, half)]
+    elif cb.part_mode in (1, 4, 5):
+        first = {1: half, 4: quarter, 5: n-quarter}[cb.part_mode]
+        regions = [(0, 0, n, first), (0, first, n, n-first)]
+    else:
+        first = {2: half, 6: quarter, 7: n-quarter}[cb.part_mode]
+        regions = [(0, 0, first, n), (first, 0, n-first, n)]
+    return tuple(BlockPartition(x=cb.x+x, y=cb.y+y, width=w, height=h) for x, y, w, h in regions)
 
 
 class Libde265BlockDataProvider:
@@ -347,14 +365,23 @@ class Libde265BlockDataProvider:
                 intra_pred_mode=intra_dirs.get((cb.x, cb.y)),
                 slice_index=slice_of.get((cb.x, cb.y)),
                 is_skip=cb.pred_mode == PRED_SKIP,
+                partitions=_prediction_partitions(cb),
                 motion_vectors=tuple(motion.get((cb.x, cb.y), ())),
                 source=SourceKind.LIBDE265,
             )
             for cb in coding_blocks
         )
 
-        width, height = lib.image_size(img)
+        dpb = lib.dpb_snapshot(img) if hasattr(lib, "dpb_snapshot") else None
+        transform = None
+        if hasattr(lib, 'tu_layout'):
+            w, h, log2 = lib.tu_layout(img)
+            if w > 0 and h > 0 and 2 <= log2 <= 6:
+                transform = TransformGrid(width=w, height=h, log2_unit=log2,
+                                          flags=bytes(lib.tu_info(img, w*h)))
         return BlockInfoSet(
+            dpb=dpb,
+            transform_grid=transform,
             frame_decode_order=frame_no,
             availability=AvailabilityState.AVAILABLE,
             mb_width=cb_w,

@@ -12,6 +12,7 @@ from video_analyzer.models.blocks import (
     BlockInfoSet,
     BlockPartition,
     BorderPath,
+    ExtraStat,
     FilledRect,
     MotionVector,
 )
@@ -20,6 +21,7 @@ from video_analyzer.models.enums import (
     MbType,
     OverlayKind,
     QpGranularity,
+    SourceKind,
 )
 
 
@@ -65,10 +67,31 @@ def test_mb_type_produces_one_rect_per_block():
 
 
 def test_mb_type_colors_come_from_palette():
-    """配色必须取自 palette —— 与 YUView CSV 导出同源。"""
-    bs = _blocks(_mb(0, 0, mb_type=MbType.SKIP))
+    l0 = MotionVector(part_x=16, part_y=0, part_w=16, part_h=16, list_idx=0, mv_x=0, mv_y=0)
+    l1 = l0.model_copy(update={"part_x": 32, "list_idx": 1})
+    bs = _blocks(
+        _mb(0, 0, mb_type=MbType.SKIP),
+        _mb(16, 0, motion_vectors=(l0,)),
+        _mb(32, 0, motion_vectors=(l0.model_copy(update={"part_x": 32}), l1)),
+        _mb(48, 0, mb_type=MbType.INTRA_16X16),
+        _mb(64, 0, is_skip=True, motion_vectors=(l0.model_copy(update={"part_x": 64}),)),
+        mb_width=5,
+    )
     ov = build_overlay(OverlayKind.MB_TYPE, bs)
-    assert ov.primitives[0].rgba == palette.mb_type_color(MbType.SKIP)
+    assert [p.rgba for p in ov.primitives] == [
+        palette.PREDICTION_COLORS[key][1] for key in ("skip", "uni", "bi", "intra", "skip")
+    ]
+
+
+def test_vvc_prediction_overlay_uses_signaled_inter_dir_without_vectors():
+    bs = _blocks(
+        _mb(0, 0, extra={"InterDir": ExtraStat(name="InterDir", value=2)}),
+        _mb(16, 0, extra={"InterDir": ExtraStat(name="InterDir", value=3)}),
+    ).model_copy(update={"source": SourceKind.VTM_TRACE})
+    overlay = build_overlay(OverlayKind.MB_TYPE, bs)
+    assert [p.rgba for p in overlay.primitives] == [
+        palette.PREDICTION_COLORS[key][1] for key in ("uni", "bi")
+    ]
 
 
 def test_mb_type_legend_lists_present_types_only():
@@ -229,7 +252,7 @@ def test_overlay_carries_frame_number_and_opacity(kind):
 def test_native_cu_legend_does_not_report_legacy_16x16_bucket_as_actual_size():
     blocks = _blocks(BlockInfo(x=0, y=0, width=32, height=32, mb_type=MbType.INTRA_16X16))
     overlay = build_overlay(OverlayKind.MB_TYPE, blocks)
-    assert overlay.legend.entries[0].label_zh == '帧内'
+    assert overlay.legend.entries[0].label_zh == '帧内预测'
     assert overlay.primitives[0].width == 32
 
 

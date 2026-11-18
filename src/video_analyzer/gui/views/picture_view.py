@@ -80,6 +80,21 @@ class PictureView(QGraphicsView):
         self._hover_box.setVisible(False)
         self._scene.addItem(self._hover_box)
 
+        self._ctu_box = QGraphicsRectItem()
+        unit_pen = QPen(QColor('#46e4f2'), 3)
+        unit_pen.setCosmetic(True)
+        self._ctu_box.setPen(unit_pen)
+        self._ctu_box.setZValue(21)
+        self._ctu_box.hide()
+        self._scene.addItem(self._ctu_box)
+        self._selected_box = QGraphicsRectItem()
+        self._selected_box.setPen(pen)
+        self._selected_box.setZValue(22)
+        self._selected_box.hide()
+        self._scene.addItem(self._selected_box)
+        self._selected_block = None
+        self._selected_unit = None
+
         self._region_item = QGraphicsRectItem()
         self._region_item.setPen(QPen(QColor('#6de1ff'), 0))
         self._region_item.setZValue(25)
@@ -186,6 +201,7 @@ class PictureView(QGraphicsView):
         self._annotations.setVisible(visible)
         if not visible:
             self._hover_box.hide()
+        self.select_block(self._selected_block, self._selected_unit)
 
     # ------------------------------------------------------------ 缩放
 
@@ -268,18 +284,27 @@ class PictureView(QGraphicsView):
         self._blocks = blocks
         self._hover_box.setVisible(False)
 
-    def select_block(self, block) -> None:
-        if block is None or not self._info_visible:
-            self._hover_box.setVisible(False)
-        else:
-            self._hover_box.setRect(block.x, block.y, block.width, block.height)
-            self._hover_box.setVisible(True)
+        if blocks is None:
+            self.select_block(None)
+
+    def select_block(self, block, coding_unit=None) -> None:
+        self._selected_block = block
+        self._selected_unit = coding_unit
+        self._hover_box.hide()
+        self._selected_box.setVisible(self._info_visible and block is not None)
+        self._ctu_box.setVisible(self._info_visible and block is not None and coding_unit is not None)
+        if block is not None:
+            self._selected_box.setRect(block.x, block.y, block.width, block.height)
+        if coding_unit is not None:
+            _, x, y, size = coding_unit
+            width, height = self._frame_size
+            self._ctu_box.setRect(x, y, min(size, width-x), min(size, height-y))
 
     def _update_hover_box(self, x: int, y: int) -> None:
-        if not self._info_visible:
-            return
-        block = self._blocks.block_at(x, y) if self._blocks is not None else None
-        self.select_block(block)
+        block = self._blocks.block_at(x, y) if self._info_visible and self._blocks is not None else None
+        self._hover_box.setVisible(block is not None and self._selected_block is None)
+        if self._hover_box.isVisible():
+            self._hover_box.setRect(block.x, block.y, block.width, block.height)
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.ShiftModifier:

@@ -20,7 +20,7 @@ $Revision = & git -C $Source rev-parse HEAD
 if ($LASTEXITCODE -ne 0 -or $Revision.Trim() -ne $PinnedCommit) {
     throw 'Existing source is not the verified VTM-23.14 commit; use another destination. No source was reset.'
 }
-$Patches = @('vtm-analysis-stages.patch', 'vtm-analysis-stop.patch', 'vtm-block-frame.patch', 'vtm-block-session.patch', 'vtm-idr-access.patch') |
+$Patches = @('vtm-analysis-stages.patch', 'vtm-analysis-stop.patch', 'vtm-block-frame.patch', 'vtm-block-session.patch', 'vtm-idr-access.patch', 'vtm-reference-poc.patch') |
     ForEach-Object { [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\packaging\patches\$_")) }
 function Test-AppliedPatch([string]$PatchFile) {
     $PreviousPreference = $ErrorActionPreference

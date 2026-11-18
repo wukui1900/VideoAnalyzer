@@ -13,6 +13,7 @@ class ByteContext:
     bit_length: int
     file_size: int = 0
     selected: bool = True
+    bit_spans: tuple[tuple[int, int], ...] = ()
 
     def as_dict(self):
         return dict(offset=self.offset, hex=self.data.hex(" "),
@@ -29,7 +30,7 @@ class ByteContext:
 
 
 def read_byte_context(path: Path, bit_offset: int, bit_length: int = 0,
-                      *, max_bytes: int = 256) -> ByteContext:
+                      *, max_bytes: int = 256, bit_spans=()) -> ByteContext:
     """返回包含所选比特起点的上下文；不声称窗口覆盖超长字段的全部数据。"""
     if bit_offset < 0 or bit_length < 0:
         raise ValueError("比特偏移和长度不能为负数")
@@ -45,7 +46,7 @@ def read_byte_context(path: Path, bit_offset: int, bit_length: int = 0,
             raise ValueError("比特偏移超出文件范围")
         stream.seek(start)
         data = stream.read(max_bytes)
-    return ByteContext(start, data, bit_offset, bit_length, size)
+    return ByteContext(start, data, bit_offset, bit_length, size, bit_spans=bit_spans)
 
 
 def read_byte_window(path: Path, offset: int, *, max_bytes: int = 256) -> ByteContext:

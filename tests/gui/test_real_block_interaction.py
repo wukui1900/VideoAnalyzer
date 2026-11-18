@@ -22,6 +22,14 @@ def test_actual_viewport_click_opens_block_details(qtbot, fixture_path, name):
         qtbot.waitUntil(lambda: window.blocks_panel.rowCount() > 5, timeout=5000)
         assert window.blocks_dock.isVisible()
         assert window.blocks_panel.item(0, 0).text() == '位置'
+        assert window.picture._selected_box.isVisible()
+        assert window.picture._ctu_box.isVisible()
+        unit = 'CTU' if name.endswith('.266') else '宏块'
+        assert window.blocks_panel.item(4, 0).text() == f'块在 {unit} 内的偏移'
+        window.picture._update_hover_box(0, 0)
+        assert window.picture._selected_box.isVisible() and window.picture._ctu_box.isVisible()
+        window._clear_fixed_selection()
+        assert not window.picture._selected_box.isVisible() and not window.picture._ctu_box.isVisible()
     finally:
         window.runner.cancel_current()
         window.runner.wait(3000)

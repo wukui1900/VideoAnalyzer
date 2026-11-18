@@ -14,6 +14,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QSignalBlocker
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
+    QComboBox,
     QDockWidget,
     QHBoxLayout,
     QSlider,
@@ -65,12 +66,14 @@ from video_analyzer.gui.views.sample_view import SamplePanel
 from video_analyzer.gui.views.reference_panel import ReferencePanel
 from video_analyzer.gui.reference import ReferenceMixin
 from video_analyzer.gui.block_statistics import BlockStatisticsMixin
+from video_analyzer.gui.stream_comparison import StreamComparisonMixin
+from video_analyzer.gui.stream_inspection import StreamInspectionMixin
 from video_analyzer.models.cache import LruCache
 from video_analyzer.models import palette
 from video_analyzer.models.enums import OverlayKind, SourceKind
 
 
-class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, WorkbenchMixin, WorkspaceMixin, RegionMixin, FilmstripMixin, LayoutMixin, NavigationMixin, CapabilitiesMixin, CanvasControlsMixin, QMainWindow):
+class MainWindow(StreamInspectionMixin, StreamComparisonMixin, BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, StageComparisonMixin, ReferenceMixin, WorkbenchMixin, WorkspaceMixin, RegionMixin, FilmstripMixin, LayoutMixin, NavigationMixin, CapabilitiesMixin, CanvasControlsMixin, QMainWindow):
     """主窗口。"""
 
     def __init__(self, registry=None, *, startup_timing=None, frame_timing=None) -> None:
@@ -159,7 +162,11 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         lay.setContentsMargins(0,0,0,0)
         self.stream_summary = QLabel("打开码流，开始逐帧分析")
         self.stream_summary.setObjectName("stream_summary")
-        lay.addWidget(self.stream_summary)
+        self.stream_summary.setWordWrap(True)
+        self.stream_summary.setTextFormat(Qt.TextFormat.PlainText)
+        self.stream_summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.stream_summary.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.stream_summary.setMinimumWidth(170)
         self.empty_widget = QWidget()
         empty = QVBoxLayout(self.empty_widget)
         empty.addStretch()
@@ -191,7 +198,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             source.horizontalScrollBar().valueChanged.connect(target.horizontalScrollBar().setValue)
             source.verticalScrollBar().valueChanged.connect(target.verticalScrollBar().setValue)
         bar = QWidget(self); row = QHBoxLayout(bar)
-        self.btn_play = QPushButton("▶")
+        self.btn_play = QPushButton("播放")
         self.btn_play.clicked.connect(self.playback.toggle)
         row.addWidget(self.btn_play)
         self.seek = QSlider(Qt.Orientation.Horizontal, self)
@@ -204,9 +211,19 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.setCentralWidget(central)
 
     def _build_docks(self) -> None:
-        # 缩略图条（底部，横向滚动）
+        stream_panel = QWidget(self)
+        stream_layout = QVBoxLayout(stream_panel)
+        stream_layout.setContentsMargins(0, 0, 0, 0)
+        self.stream_jumps = QComboBox()
+        self.stream_jumps.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.stream_jumps.activated.connect(lambda position: self._jump_to_decode(self.stream_jumps.itemData(position))
+            if self.stream_jumps.itemData(position) is not None else None)
+        stream_layout.addWidget(self.stream_jumps)
+        stream_layout.addWidget(self.stream_summary, 1)
+        self.stream_dock = self._add_dock("码流信息", stream_panel, Qt.DockWidgetArea.LeftDockWidgetArea)
+        # 顶部帧导航
         self.thumbnails = self._startup_construct('ThumbnailBar',ThumbnailBar,self)
-        self.thumbnails.frame_selected.connect(self.goto_frame)
+        self.thumbnails.frame_selected.connect(self._jump_to_decode)
         thumb_scroll = QScrollArea(self)
         self.thumb_scroll = thumb_scroll
         thumb_scroll.setWidget(self.thumbnails)
@@ -216,15 +233,17 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         )
         thumb_scroll.setFixedHeight(96)
         self.thumb_dock = self._add_dock(
-            labels.PANEL["thumbnails"], thumb_scroll, Qt.DockWidgetArea.BottomDockWidgetArea
+            "帧导航", thumb_scroll, Qt.DockWidgetArea.TopDockWidgetArea
         )
 
         # Stable dock shells participate in restoreState before the heavy views exist.
         self._syntax_host = DeferredPanel(self._create_syntax_panel, self,
             message='打开码流后显示当前帧语法；也可使用 Ctrl+F 打开查找。')
         self.syntax_dock = self._add_dock(
-            labels.PANEL["syntax"], self._syntax_host, Qt.DockWidgetArea.RightDockWidgetArea
+            "语法元素", self._syntax_host, Qt.DockWidgetArea.BottomDockWidgetArea
         )
+        self.syntax_dock.setObjectName(f"dock_{labels.PANEL['syntax']}")
+        self.thumb_dock.setObjectName(f"dock_{labels.PANEL['thumbnails']}")
 
         self.tools = self._startup_construct('ToolsPanel',ToolsPanel,self)
         self.tools_dock = self._add_dock(
@@ -233,6 +252,10 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
 
         self.blocks_panel = self._startup_construct('BlockDetailPanel',BlockDetailPanel,self)
         self.blocks_panel.difference_requested.connect(self._jump_block_difference)
+        self.blocks_panel.context_clicked.connect(self._on_block_clicked)
+        for key, title in (('final', '重建'), ('prediction', '预测'), ('residual', '残差')):
+            self.blocks_panel.stage_selector.addItem(title, key)
+        self.blocks_panel.stage_selector.activated.connect(self._select_block_stage)
         self.blocks_dock = self._add_dock(
             labels.PANEL["blocks"], self.blocks_panel, Qt.DockWidgetArea.RightDockWidgetArea
         )
@@ -254,7 +277,8 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.frames_dock = self._add_dock("帧列表", self.frame_table, Qt.DockWidgetArea.BottomDockWidgetArea)
         self.hex_panel = self._startup_construct('HexPanel',HexPanel,self)
         self.hex_panel.offset_requested.connect(self._show_byte_window)
-        self.hex_dock = self._add_dock("原始字节", self.hex_panel, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.hex_dock = self._add_dock("HEX Viewer", self.hex_panel, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.hex_dock.setObjectName("dock_原始字节")
         self.samples_panel = self._startup_construct('SamplePanel',SamplePanel,self)
         self.samples_dock = self._add_dock('原始采样值', self.samples_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         self.reference_panel = self._startup_construct('ReferencePanel',ReferencePanel,self)
@@ -273,12 +297,12 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.legend_panel = self._startup_construct('AnalysisLegendPanel',AnalysisLegendPanel,self)
         self.legend_dock = self._add_dock('分析图例', self.legend_panel, Qt.DockWidgetArea.RightDockWidgetArea)
         for first,second in ((self.flow_dock,self.legend_dock),(self.samples_dock,self.flow_dock),
-            (self.samples_dock,self.region_dock),(self.syntax_dock,self.tools_dock),
+            (self.samples_dock,self.region_dock),
             (self.tools_dock,self.blocks_dock),(self.blocks_dock,self.samples_dock)):
             with self._startup_span('tabify:'+first.objectName()+'->'+second.objectName()):self.tabifyDockWidget(first,second)
         self.syntax_dock.raise_()
-        for first,second in ((self.thumb_dock,self.stats_dock),(self.stats_dock,self.issues_dock),
-            (self.issues_dock,self.frames_dock),(self.frames_dock,self.hex_dock),(self.hex_dock,self.reference_dock)):
+        for first,second in ((self.stats_dock,self.issues_dock),(self.issues_dock,self.frames_dock),
+            (self.frames_dock,self.reference_dock)):
             with self._startup_span('tabify:'+first.objectName()+'->'+second.objectName()):self.tabifyDockWidget(first,second)
         self.thumb_dock.raise_()
 
@@ -380,6 +404,10 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         for kind in OverlayKind:
             act = QAction(palette.OVERLAY_LABELS[kind], self)
             act.setCheckable(True)
+            shortcut = {OverlayKind.MB_PARTITION: 'Alt+2', OverlayKind.MOTION_VECTOR: 'Alt+3',
+                        OverlayKind.MB_TYPE: 'Alt+4'}.get(kind)
+            if shortcut:
+                act.setShortcut(QKeySequence(shortcut))
             act.toggled.connect(self._on_overlay_toggled)
             overlay_menu.addAction(act)
             self.overlay_actions[kind] = act
@@ -561,6 +589,12 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
 
         def commit(value):
             session, stats, tools = value.session, value.statistics, value.tools
+            self._close_second_stream()
+            self._reference_lookup = self._reference_origin = None
+            if self._cpb_dialog is not None:
+                self._cpb_dialog.close()
+            if self._dpb_dialog is not None:
+                self._dpb_dialog.close()
             self.runner.cancel_current()
             self.requests.reset()
             self._clear_block_statistics()
@@ -576,6 +610,8 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             self.hex_panel.clear()
             self.close_reference()
             self._bookmarks.clear()
+            self._bookmark_notes.clear()
+            self._timeline_range = None
             self._update_bookmark_menu()
             self.empty_widget.hide()
             self.picture.show()
@@ -607,7 +643,8 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
                     self.stage_control.setCurrentIndex(0)
                 self.stage_note.setText(' 最终像素 · FFmpeg')
             self._sync_analysis_mode()
-            self._on_index_finished(session.require_index(), stats=stats, tools=tools, frame_no=frame_no)
+            self._on_index_finished(session.require_index(), stats=stats, tools=tools, frame_no=frame_no,
+                                    bitrate=getattr(value, "bitrate", None))
 
         worker = IterWorker(prepare, result_getter=lambda: prepared['value'],
             result_disposer=lambda value:self.runner.submit(CleanupWorker(value.session.close)))
@@ -618,14 +655,15 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.progress.setValue(progress.done)
         self.lbl_mode.setText(f"{progress.stage_zh} {progress.done}/{progress.total}")
 
-    def _on_index_finished(self, index, *, stats=None, tools=None, frame_no=0) -> None:
+    def _on_index_finished(self, index, *, stats=None, tools=None, frame_no=0, bitrate=None) -> None:
         self._set_busy(False)
         if index is None or self.session is None:
             return
 
-        self.thumbnails.set_entries(list(index.entries))
+        self.thumbnails.set_entries(list(index.entries), self.session.track.frame_rate, bitrate)
         self.frame_table.set_entries(index.entries)
         self._keyframes = sorted(e.decode_order for e in index.entries if e.is_idr)
+        self._set_stream_diagnostics(index.entries)
         self._sync_workbench()
         self.syntax.set_nals(self.session.nals)
         parsed = index.parse_result
@@ -737,7 +775,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
                 self._stop_previews()
             else:
                 self._schedule_previews()
-        self.btn_play.setText("⏸" if self.playback.state.playing else "▶")
+        self.btn_play.setText("暂停" if self.playback.state.playing else "播放")
         self._update_position_label()
 
     def _position_text(self, frame_no: int) -> str:
@@ -800,6 +838,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         if decode_order != self.state.current_frame:
             self._invalidate("blocks")
         self._invalidate("detail")
+        self._invalidate("second_frame")
         syntax_changed=self.syntax.scope_token!=(id(self.session.index),decode_order)
         if syntax_changed:
             self._invalidate("hex")
@@ -823,8 +862,10 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self._update_position_label()
         self.thumbnails.set_current(decode_order)
         self.frame_table.set_current(decode_order)
-        self.syntax.set_frame_scope(self.session.index.entry(decode_order),id(self.session.index),
+        entry = self.session.index.entry(decode_order)
+        self.syntax.set_frame_scope(entry,id(self.session.index),
             light=self.session.index.is_light,file_name=self.session.source.path.name)
+        self.syntax.set_parameter_sets(self.session.parameter_sets_for_frame(entry))
         self._sync_workbench()
         self._flow_update('status', 'set_status', f'正在获取解码帧 {decode_order} 的所选阶段…')
         self._follow_strip_frame()
@@ -879,6 +920,10 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             return frame, image
 
         self._submit(Worker(decode), 'frame', self._on_frame_decoded, failed=self._on_frame_display_failed, cancelled=self._cancel_stage_frame)
+        if syntax_changed and self.hex_dock.isVisible() and not self.playback.state.playing:
+            entry = session.index.entry(decode_order)
+            if entry is not None and entry.size_bytes:
+                self._show_byte_window(entry.byte_offset)
         # Pixel and metadata providers are independently serialized. Start only
         # the explicitly requested frame; a light index must finish its normal
         # mapping upgrade before native block identities can be used.
@@ -937,7 +982,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.picture.set_frame(frame, image=image)
         if self._active_frame_trace is not None:self._active_frame_trace.mark('pixels.published')
         self.samples_panel.set_frame(frame)
-        if (self.thumbnails.cell_width != 14 and not self.playback.state.playing and
+        if (self.thumbnails.shows_previews and not self.playback.state.playing and
             (self.state.stage, self.state.component, self.state.color_matrix, self.state.full_range) ==
                 ('final', 'YUV', 'bt601', False)):
             self.thumbnails.put_thumbnail(frame.decode_order, image.scaled(184, 104,
@@ -947,6 +992,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self._update_selection_summary()
         self._refresh_region()
         self._refresh_reference()
+        self._refresh_second_stream()
         self._refresh_stage_comparison()
         self._sync_workbench()
         self.lbl_pixel.setText("")
@@ -1048,6 +1094,14 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             )
         return f"{base}　{' '.join(extra)}"
 
+    def _select_block_stage(self, index):
+        key = self.blocks_panel.stage_selector.itemData(index)
+        if key == self.state.stage:
+            return
+        if self._selected_pixel is not None:
+            self._pending_click = (self.state.current_frame, *self._selected_pixel, self.state.show_chroma_tree)
+        self.stage_control.setCurrentIndex(self.stage_control.findData(key))
+
     def _on_block_clicked(self, x: int, y: int) -> None:
         """点击宏块显示详情（FR-030）。
 
@@ -1070,6 +1124,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             return
         self.blocks_dock.show()
         self.blocks_dock.raise_()
+        self.picture.select_block(None)
         if self._displayed_frame != self.state.current_frame or self.session.index.is_light:
             self._pending_click = (self.state.current_frame, x, y, self.state.show_chroma_tree)
             self.blocks_panel.show_block(None, reason_zh="正在建立帧映射并加载块信息…")
@@ -1077,8 +1132,6 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
                 self.goto_frame(self.state.current_frame)
             return
         self.blocks_panel.show_block(None, reason_zh="正在加载块信息…")
-        self.blocks_dock.show()
-        self.blocks_dock.raise_()
 
         def show(blocks):
             self.blocks_dock.show()
@@ -1086,15 +1139,22 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
             self._visible_blocks = blocks
             self.picture.set_blocks(blocks)
             block = blocks.block_at(x, y) if blocks.ok else None
-            self.picture.select_block(block)
+            coding_unit = self.session.coding_unit_at(self.state.current_frame, x, y) if block is not None else None
+            self.picture.select_block(block, coding_unit)
             self._selected_block_summary = (f"块 ({block.x},{block.y}) {block.width}×{block.height} · QP {block.qp if block.qp is not None else '—'} · {blocks.source.value}" if block is not None else None)
             self._update_selection_summary()
             self._sync_workbench()
+            selector = self.blocks_panel.stage_selector
+            selector.setCurrentIndex(selector.findData(self.state.stage))
+            for i in range(selector.count()):
+                selector.model().item(i).setEnabled(self._stage_status(selector.itemData(i)).can_request)
             self.blocks_panel.show_block(block, reason_zh=(
                 blocks.unavailable_reason_zh if not blocks.ok else "当前位置无块数据"),
                 image=self.picture._base_item.pixmap().toImage(),
-                component=self.state.component, stage=self.state.stage)
+                component=self.state.component, stage=self.state.stage, coding_unit=coding_unit, blocks=blocks)
             self._refresh_block_comparison()
+            self._update_second_block()
+            self._show_block_references(block)
             self._on_pixel_hovered(x, y)
 
         self._load_current_blocks('detail', show)
@@ -1111,6 +1171,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         ]
         self.picture.set_overlay(None)
         self._refresh_overlays()
+        self._refresh_second_stream()
 
     def _on_chroma_tree_toggled(self, checked: bool) -> None:
         self.playback.pause()
@@ -1128,6 +1189,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         self.blocks_panel.clear_block()
         self.picture.set_overlay(None)
         self._refresh_overlays()
+        self._refresh_second_stream()
 
     def _clear_overlays(self) -> None:
         for act in self.overlay_actions.values():
@@ -1160,7 +1222,8 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         def ready(prepared):
             self._upgrading = False
             self._on_index_finished(session.require_index(), stats=prepared.statistics,
-                                    tools=prepared.tools, frame_no=self.state.current_frame)
+                                    tools=prepared.tools, frame_no=self.state.current_frame,
+                                    bitrate=getattr(prepared, "bitrate", None))
         def failed(message):
             self._upgrading = False
             self._analysis_cancelled = True
@@ -1309,7 +1372,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
 
         def read(*, cancel=None):
             cancel.raise_if_cancelled()
-            return read_byte_context(path, offset, length or 0)
+            return read_byte_context(path, offset, length, bit_spans=getattr(node, "es_bit_spans", ()))
 
         self.hex_panel.clear("正在读取原始字节…")
         self._reveal_syntax_bytes()
@@ -1480,6 +1543,7 @@ class MainWindow(BlockStatisticsMixin, BlockRequestsMixin, SyntaxSearchMixin, St
         if self._comparison_dialog is not None:
             self._comparison_dialog.close()
         self._stop_previews()
+        self._close_second_stream()
         self._save_preferences()
         self._opacity_timer.stop()
         self._image_cache.clear()

@@ -1,7 +1,7 @@
 """只显示有界、真实的 ES 字节；选择比特范围映射到所覆盖的十六进制字节。"""
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor, QFontDatabase, QTextCharFormat, QTextCursor
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QTextEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QTextEdit, QVBoxLayout, QWidget
 
 
 class HexPanel(QWidget):
@@ -30,6 +30,14 @@ class HexPanel(QWidget):
         controls.addWidget(self.previous)
         controls.addWidget(self.next)
         controls.addWidget(self.offset)
+        self.encoding = QComboBox()
+        self.encoding.addItems(['HEX', 'BIN'])
+        self.encoding.currentIndexChanged.connect(self._render_context)
+        self.copy_bits = QPushButton('复制位')
+        self.copy_bits.clicked.connect(self._copy_bits)
+        self.copy_bits.setEnabled(False)
+        controls.addWidget(self.encoding)
+        controls.addWidget(self.copy_bits)
         layout.addLayout(controls)
         self.previous.setEnabled(False)
         self.next.setEnabled(False)
@@ -41,6 +49,7 @@ class HexPanel(QWidget):
         self._context = None
         self.previous.setEnabled(False)
         self.next.setEnabled(False)
+        self.copy_bits.setEnabled(False)
         self.offset.clear()
         self.text.clear()
 
@@ -74,25 +83,55 @@ class HexPanel(QWidget):
         )
         if not context.selected:
             self.summary.setText(f'ES 原始字节 · 窗口 {context.offset}–{context.offset + len(context.data) - 1} · 文件 {context.file_size:,} 字节')
-        self.text.setPlainText(context.text())
-        start_byte = context.bit_offset // 8
-        end_byte = (context.bit_offset + max(1, context.bit_length) + 7) // 8
+        self._render_context()
+
+    def _relative_ranges(self):
+        context = self._context
+        spans = context.bit_spans or ((context.bit_offset, context.bit_length),)
+        origin = context.offset * 8
+        return [(start-origin, start-origin+length) for start, length in spans]
+
+    def _copy_bits(self):
+        if self.copy_bits.isEnabled() and self._context is not None:
+            bits = ''.join(f'{byte:08b}' for byte in self._context.data)
+            QApplication.clipboard().setText(''.join(bits[start:end] for start, end in self._relative_ranges()))
+
+    def _render_context(self):
+        context = self._context
+        if context is None:
+            return
+        binary = self.encoding.currentIndex() == 1
+        selected = self._relative_ranges()
+        bit_count = len(context.data) * 8
+        self.copy_bits.setEnabled(context.selected and all(0 <= lo < hi <= bit_count for lo, hi in selected))
+        self.text.setPlainText(context.text() if not binary else '\n'.join(
+            f'{context.offset+i:012X}  ' + ' '.join(f'{b:08b}' for b in context.data[i:i+8])
+            for i in range(0, len(context.data), 8)))
         selections = []
-        # Highlight only the visible hex column, preserving addresses and ASCII.
-        for line in range((len(context.data) + 15) // 16 if context.selected else 0):
-            row_start = context.offset + line * 16
-            left = max(start_byte, row_start)
-            right = min(end_byte, row_start + 16, context.offset + len(context.data))
-            if right <= left:
-                continue
-            block = self.text.document().findBlockByNumber(line)
-            selection = QTextEdit.ExtraSelection()
-            selection.cursor = QTextCursor(block)
-            selection.cursor.setPosition(block.position() + 14 + (left - row_start) * 3)
-            selection.cursor.setPosition(block.position() + 14 + (right - row_start) * 3 - 1,
-                                         QTextCursor.MoveMode.KeepAnchor)
-            selection.format = QTextCharFormat()
-            selection.format.setBackground(QColor("#245e83"))
-            selection.format.setForeground(QColor("#ffffff"))
-            selections.append(selection)
+        columns = 8 if binary else 16
+        if context.selected:
+            for bit_start, bit_end in selected:
+                first = max(0, bit_start // (columns * 8))
+                last = min(self.text.document().blockCount(), (bit_end+columns*8-1)//(columns*8))
+                for row in range(first, last):
+                    block = self.text.document().findBlockByNumber(row)
+                    base = row * columns * 8
+                    if binary:
+                        segments = [(max(bit_start, i), min(bit_end, i+8, bit_count), i)
+                                    for i in range(base, base+columns*8, 8)]
+                        ranges = [(14 + ((i-base)//8)*9 + lo-i, 14 + ((i-base)//8)*9 + hi-i)
+                                  for lo, hi, i in segments if lo < hi]
+                    else:
+                        lo = max(0, bit_start//8 - row*columns)
+                        hi = min(columns, (bit_end+7)//8-row*columns, len(context.data)-row*columns)
+                        ranges = [(14+lo*3, 14+hi*3-1)] if lo < hi else []
+                    for left, right in ranges:
+                        selection = QTextEdit.ExtraSelection()
+                        selection.cursor = QTextCursor(block)
+                        selection.cursor.setPosition(block.position() + left)
+                        selection.cursor.setPosition(block.position() + right, QTextCursor.MoveMode.KeepAnchor)
+                        selection.format = QTextCharFormat()
+                        selection.format.setBackground(QColor("#245e83"))
+                        selection.format.setForeground(QColor("#ffffff"))
+                        selections.append(selection)
         self.text.setExtraSelections(selections)

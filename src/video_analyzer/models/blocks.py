@@ -267,6 +267,44 @@ def _coerce_blocks(value) -> BlockSequence:
     return BlockSequence(array.finish())
 
 
+class TransformGrid(BaseModel):
+    """Copied HEVC transform split metadata, indexed in minimum TU units."""
+
+    model_config = {"frozen": True}
+    width: int
+    height: int
+    log2_unit: int
+    flags: bytes
+
+    def units_at(self, x, y, size):
+        def leaves(px, py, extent, depth):
+            gx, gy = px >> self.log2_unit, py >> self.log2_unit
+            if gx >= self.width or gy >= self.height:
+                return
+            if extent > 1 << self.log2_unit and self.flags[gy*self.width+gx] & (1 << depth):
+                half = extent // 2
+                for dy in (0, half):
+                    for dx in (0, half):
+                        yield from leaves(px+dx, py+dy, half, depth+1)
+            else:
+                yield px, py, extent, extent
+
+        return tuple(leaves(x, y, size, 0))
+
+
+class DpbPicture(BaseModel):
+    """Decoder slot state captured when the selected picture finished decoding."""
+
+    model_config = {"frozen": True}
+    slot: int
+    poc: int
+    reference: Literal["unused", "short-term", "long-term"]
+    pending_output: bool
+    current: bool
+    decoded: bool
+    intact: bool
+
+
 class BlockInfoSet(BaseModel):
     """一帧的全部逐块信息。
 
@@ -278,6 +316,8 @@ class BlockInfoSet(BaseModel):
 
     frame_decode_order: int = Field(ge=0)
     poc: int | None = None
+    dpb: tuple[DpbPicture, ...] | None = None
+    transform_grid: TransformGrid | None = Field(default=None, exclude=True)
     availability: AvailabilityState = AvailabilityState.UNAVAILABLE_NOT_LOADED
     unavailable_reason_zh: str = ""
     mb_width: int | None = None

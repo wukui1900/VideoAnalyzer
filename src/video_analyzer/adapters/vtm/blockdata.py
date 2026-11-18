@@ -36,6 +36,7 @@ from video_analyzer.models.blocks import (
     AffineMotion,
     BlockInfo,
     BlockInfoSet,
+    DpbPicture,
     ExtraStat,
     GeoPartition,
     MotionVector,
@@ -349,11 +350,15 @@ class VtmBlockDataProvider:
                 else AvailabilityState.UNAVAILABLE_NOT_LOADED, detail)
         from video_analyzer.adapters.vtm.vtmbms import parse_header
         header = parse_header(metadata['header'])
-        records = group_by_block(stats)
+        snapshots = [stat for stat in stats if stat.name == 'VA_DPB']
+        records = group_by_block([stat for stat in stats if stat.name != 'VA_DPB']) if snapshots else group_by_block(stats)
         if channel != CHANNEL_ALL:
             self._chroma_cache.put(frame_number,
                 _to_block_info_set(frame_number, poc, header, records, chroma=True))
         result = _to_block_info_set(frame_number, poc, header, records, chroma=False)
+        if snapshots:
+            dpb = _decode_dpb(snapshots, poc)
+            result = result.model_copy(update={'dpb': dpb})
         if reason:
             result = result.model_copy(update={'unavailable_reason_zh':
                 f'{reason}（本帧在中断点之前，数据完整）'})
@@ -606,6 +611,28 @@ def _to_quarter_pel(value: int, scale: int) -> int:
     return round(value * MV_QUARTER_PEL_SCALE / scale)
 
 
+def _decode_dpb(stats, current_poc):
+    if len(stats) > 256 or len({stat.x for stat in stats}) != len(stats) or len({stat.y for stat in stats}) != 1:
+        return None
+    pictures = []
+    for stat in stats:
+        if stat.vector is None or stat.x < 0 or stat.width or stat.height:
+            return None
+        poc, flags = stat.vector
+        reference = flags & 3
+        if not 0 <= flags <= 63 or reference == 3:
+            return None
+        pictures.append(DpbPicture(
+            slot=stat.x, poc=poc, reference=('unused', 'short-term', 'long-term')[reference],
+            pending_output=bool(flags & 4), current=bool(flags & 8),
+            decoded=bool(flags & 16), intact=bool(flags & 32),
+        ))
+    current = [pic for pic in pictures if pic.current]
+    if len(current) != 1 or current[0].poc != current_poc or not current[0].decoded or not current[0].intact:
+        return None
+    return tuple(pictures)
+
+
 def _motion_vectors(
     rec: dict, x: int, y: int, w: int, h: int, scales: dict[str, int]
 ) -> tuple[MotionVector, ...]:
@@ -623,6 +650,7 @@ def _motion_vectors(
             continue
         scale = scales.get(name, MV_QUARTER_PEL_SCALE)
         ref_idx = rec.get(f"RefIdxL{list_idx}")
+        ref_poc = rec.get(f"RefPOCL{list_idx}")
         out.append(
             MotionVector(
                 part_x=x,
@@ -631,6 +659,7 @@ def _motion_vectors(
                 part_h=max(h, 1),
                 list_idx=list_idx,
                 ref_idx=ref_idx if isinstance(ref_idx, int) else None,
+                ref_poc=ref_poc if isinstance(ref_poc, int) else None,
                 mv_x=_to_quarter_pel(int(mv[0]), scale),
                 mv_y=_to_quarter_pel(int(mv[1]), scale),
             )

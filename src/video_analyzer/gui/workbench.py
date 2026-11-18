@@ -5,10 +5,11 @@ from bisect import bisect_left, bisect_right
 import os
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QSignalBlocker
-from PySide6.QtGui import QAction, QColor, QKeySequence
-from PySide6.QtWidgets import QComboBox, QDockWidget, QLabel, QSlider, QSpinBox, QToolBar
+from PySide6.QtCore import Qt, QSize, QTimer, QSignalBlocker
+from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter
+from PySide6.QtWidgets import QStyle, QComboBox, QInputDialog, QDockWidget, QLabel, QSlider, QSpinBox, QToolBar
 
+from video_analyzer.gui.i18n import labels
 from video_analyzer.gui.theme import WORKBENCH_STYLE
 from video_analyzer.models.enums import OverlayKind
 
@@ -16,12 +17,17 @@ from video_analyzer.models.enums import OverlayKind
 class WorkbenchMixin:
     def _build_workbench(self):
         self.setStyleSheet(WORKBENCH_STYLE)
-        self.picture.setBackgroundBrush(QColor("#0b121b"))
+        self.picture.setBackgroundBrush(QColor("#10151b"))
         self.setDockNestingEnabled(True)
+        self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.setCorner(Qt.Corner.BottomRightCorner, Qt.DockWidgetArea.RightDockWidgetArea)
         self.setAnimated(False)
         self.setAcceptDrops(True)
         self._keyframes = []
         self._bookmarks = set()
+        self._bookmark_notes = {}
+        self._timeline_range = None
+        self._stream_diagnostics = []
         self._navigation_actions = []
         toolbar = QToolBar("分析工作台", self)
         toolbar.setObjectName("analysis_toolbar")
@@ -29,9 +35,20 @@ class WorkbenchMixin:
         self.addToolBar(toolbar)
         self.workbench_toolbar = toolbar
 
-        def action(text, slot, shortcut=None, needs_stream=False):
+        def action(text, slot, shortcut=None, needs_stream=False, icon=None):
             act = QAction(text, self)
             act.triggered.connect(slot)
+            if icon is not None:
+                artwork = self.style().standardIcon(icon)
+                if icon != QStyle.StandardPixmap.SP_DialogOpenButton:
+                    pixmap = artwork.pixmap(QSize(16, 16), self.devicePixelRatioF())
+                    painter = QPainter(pixmap)
+                    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+                    painter.fillRect(0, 0, 16, 16, QColor("#dce6f2"))
+                    painter.end()
+                    artwork = QIcon(pixmap)
+                act.setIcon(artwork)
+                act.setToolTip(text)
             if shortcut:
                 act.setShortcut(QKeySequence(shortcut))
             toolbar.addAction(act)
@@ -40,14 +57,14 @@ class WorkbenchMixin:
                 self._navigation_actions.append(act)
             return act
 
-        action("打开码流", self.open_file_dialog)
+        action("打开码流", self.open_file_dialog, icon=QStyle.StandardPixmap.SP_DialogOpenButton)
         toolbar.addSeparator()
-        action("首帧", lambda: self._jump_to(0), "Home", True)
+        action("首帧", lambda: self._jump_to(0), "Home", True, QStyle.StandardPixmap.SP_MediaSkipBackward)
         action("上一关键帧", lambda: self._step_keyframe(-1), "Ctrl+Left", True)
-        action("上一帧", lambda: self.step_frame(-1), needs_stream=True)
-        action("下一帧", lambda: self.step_frame(1), needs_stream=True)
+        action("上一帧", lambda: self.step_frame(-1), needs_stream=True, icon=QStyle.StandardPixmap.SP_MediaSeekBackward)
+        action("下一帧", lambda: self.step_frame(1), needs_stream=True, icon=QStyle.StandardPixmap.SP_MediaSeekForward)
         action("下一关键帧", lambda: self._step_keyframe(1), "Ctrl+Right", True)
-        action("末帧", lambda: self._jump_to(self.session.frame_count - 1), "End", True)
+        action("末帧", lambda: self._jump_to(self.session.frame_count - 1), "End", True, QStyle.StandardPixmap.SP_MediaSkipForward)
         toolbar.addSeparator()
         toolbar.addWidget(QLabel(" 跳转到帧 "))
         self.frame_number = QSpinBox()
@@ -84,6 +101,7 @@ class WorkbenchMixin:
         self._opacity_timer.setSingleShot(True)
         self._opacity_timer.setInterval(100)
         self._opacity_timer.timeout.connect(self._refresh_overlays)
+        self._opacity_timer.timeout.connect(self._refresh_second_stream)
         self.opacity_control.valueChanged.connect(self._opacity_changed)
         layers.addWidget(self.opacity_control)
         layers.addWidget(self.opacity_label)
@@ -171,6 +189,8 @@ class WorkbenchMixin:
         for act in self.overlay_actions.values():
             act.toggled.connect(self._sync_analysis_mode)
         analysis.addWidget(self.analysis_control)
+        for layer in (OverlayKind.MB_PARTITION, OverlayKind.MB_TYPE):
+            analysis.addAction(self.overlay_actions[layer])
         legend = analysis.addAction('分析图例')
         legend.triggered.connect(lambda: (self.legend_dock.show(), self.legend_dock.raise_()))
         self.stage_note = QLabel(' 最终重建 · 按需解码')
@@ -180,9 +200,6 @@ class WorkbenchMixin:
         for dock in self.findChildren(QDockWidget):
             panels.addAction(dock.toggleViewAction())
         panels.addSeparator()
-        self.resizeDocks([self.syntax_dock], [400], Qt.Orientation.Horizontal)
-        self.resizeDocks([self.frames_dock], [230], Qt.Orientation.Vertical)
-        self._default_layout = self.saveState()
         reset = panels.addAction("恢复默认布局")
         reset.triggered.connect(lambda: self.apply_layout_preset('browse'))
         self.bookmark_menu = self.menuBar().addMenu("帧标记")
@@ -206,11 +223,23 @@ class WorkbenchMixin:
         self.act_filmstrip.setCheckable(True)
         self.act_filmstrip.setToolTip('仅生成可见帧的最终画面；中间解码阶段不替代导航缩略图。超长码流使用紧凑条带。')
         self.act_filmstrip.toggled.connect(self._set_filmstrip_mode)
+        self.filmstrip_mode = QComboBox()
+        self.filmstrip_mode.setObjectName('filmstrip_mode')
+        self.filmstrip_mode.setAccessibleName('帧导航视图')
+        for title, mode in (('帧结构', 'structure'), ('缩略图', 'preview'), ('帧大小', 'size'), ('QP / QIndex', 'qp'), ('滑动码率', 'bitrate')):
+            self.filmstrip_mode.addItem(title, mode)
+        self.filmstrip_mode.currentIndexChanged.connect(
+            lambda: self._set_filmstrip_view(self.filmstrip_mode.currentData()))
+        toolbar.addAction(self.act_display_order)
+        toolbar.addWidget(self.filmstrip_mode)
+        self._set_filmstrip_view('structure')
         self._build_workspace_actions(panels)
         self._build_layout_presets(panels)
         self._build_stage_comparison(panels)
         self._build_syntax_search(panels)
         self._build_canvas_controls()
+        self._build_stream_comparison(panels)
+        self._build_stream_inspection(panels)
         self._sync_workbench()
 
     def _inspection_changed(self, attribute, enabled):
@@ -242,6 +271,7 @@ class WorkbenchMixin:
                 act.setChecked(kind.value == key)
         self.state.overlays = [kind.value for kind, act in self.overlay_actions.items() if act.isChecked()]
         self._refresh_overlays()
+        self._refresh_second_stream()
         if key != "picture":
             self.legend_dock.show()
             self.legend_dock.raise_()
@@ -297,21 +327,63 @@ class WorkbenchMixin:
             self.frame_number.setValue(self._sequence_position())
         self.act_bookmark.setChecked(self.state.current_frame in self._bookmarks)
         if not ready:
+            self.stream_summary.setText("打开码流，开始逐帧分析")
+            self.stream_summary.setToolTip("")
             return
         track = getattr(self.session, 'track', None)
         source = getattr(self.session, 'source', None)
         if track is None or source is None:
             return
-        self.stream_summary.setText(
-            f"{self.session.source.path.name}   ·   {track.codec.upper()}   ·   "
-            f"{track.width or '—'} × {track.height or '—'}   ·   "
-            f"{self.session.frame_count:,} 帧   ·   {track.pixel_format or '像素格式未知'}"
+        fields = (
+            ("容器", source.container.value),
+            ("轨道", track.index),
+            ("编码", track.codec.upper()),
+            ("规格", track.profile),
+            ("分辨率", track.resolution_zh),
+            ("帧率", f"{float(track.frame_rate):.3f} fps" if track.frame_rate else None),
+            ("帧数", f"{self.session.frame_count:,}"),
+            ("像素格式", track.pixel_format),
+            ("位深", track.bit_depth),
+            ("文件大小", labels.format_bytes(source.size_bytes)),
+            ("时长", f"{source.duration_sec:.3f} s" if source.duration_sec is not None else None),
         )
-        self.stream_summary.setToolTip(str(self.session.source.path))
+        summary = [source.path.name, ""] + [
+            f"{key}  {value if value is not None else '—'}" for key, value in fields]
+        summary.extend(self._stream_diagnostics)
+        self.stream_summary.setText("\n".join(summary))
+        self.stream_summary.setToolTip(str(source.path))
         summary = getattr(self.session, 'cache_summary_zh', None)
         if callable(summary):
             self.lbl_cache.setText("缓存")
             self.lbl_cache.setToolTip(summary())
+
+    def _set_stream_diagnostics(self, entries):
+        from collections import defaultdict
+        groups = defaultdict(lambda: [0, 0, None])
+        random_access = []
+        quantizers = []
+        for entry in entries:
+            group = groups[entry.frame_type.value]
+            group[0] += 1
+            group[1] += entry.size_bytes
+            if group[2] is None:
+                group[2] = entry.decode_order
+            if entry.is_idr:
+                random_access.append(entry.decode_order)
+            if entry.slice_qp is not None:
+                quantizers.append(entry.slice_qp)
+        self._stream_diagnostics = ['']
+        self.stream_jumps.clear()
+        self.stream_jumps.addItem('跳到诊断帧…', None)
+        for kind, (count, total, first) in sorted(groups.items()):
+            self._stream_diagnostics.append(f'{kind} 帧  {count:,} · 平均 {labels.format_bytes(round(total/count))}')
+            self.stream_jumps.addItem(f'首个 {kind} 帧 · D{first}', first)
+        gaps = [b-a for a, b in zip(random_access, random_access[1:])]
+        if gaps:
+            self._stream_diagnostics.append(f'随机访问帧间距  {min(gaps)}–{max(gaps)} 帧')
+            self.stream_jumps.addItem(f'首个随机访问帧 · D{random_access[0]}', random_access[0])
+        if quantizers:
+            self._stream_diagnostics.append(f'索引 QP / QIndex  {min(quantizers):g}–{max(quantizers):g}')
 
     def _jump_to(self, frame):
         if self.session is not None:
@@ -351,10 +423,34 @@ class WorkbenchMixin:
         frame = self.state.current_frame
         if frame in self._bookmarks:
             self._bookmarks.remove(frame)
+            self._bookmark_notes.pop(frame, None)
         else:
             self._bookmarks.add(frame)
         self._update_bookmark_menu()
         self._sync_workbench()
+
+    def _edit_bookmark(self, use_range=False):
+        if self.session is None:
+            return
+        frame = self.state.current_frame
+        start, end, display = self._timeline_range if use_range else (frame, frame, self.state.display_order)
+        previous = self._bookmark_notes.get(start)
+        label = f'D{start}' + (f' 至 D{end}' if end != start else '')
+        note, ok = QInputDialog.getText(self, '帧标记备注', label, text=previous[2] if previous else '')
+        if ok:
+            self._bookmarks.add(start)
+            self._bookmark_notes[start] = (end, display, note[:1000])
+            self._update_bookmark_menu()
+            self._sync_workbench()
+
+    def _jump_to_bookmark(self, start):
+        note = self._bookmark_notes.get(start)
+        if note:
+            end, display, text = note
+            self.act_display_order.setChecked(display and self._navigation().display_ready)
+            self.thumbnails.set_range(start, end)
+            self.statusBar().showMessage(text or f'D{start} 至 D{end}', 6000)
+        self._jump_to_decode(start)
 
     def _update_bookmark_menu(self):
         self.thumbnails.set_bookmarks(self._bookmarks)
@@ -364,7 +460,17 @@ class WorkbenchMixin:
         for frame in sorted(self._bookmarks):
             entry = self.session.index.entry(frame) if self.session is not None and self.session.index else None
             display = getattr(entry, "display_order", None)
-            self.bookmark_menu.addAction(f"D{frame} · S{display if display is not None else '—'}", lambda f=frame: self._jump_to_decode(f))
+            label = f"D{frame} · S{display if display is not None else '—'}"
+            note = self._bookmark_notes.get(frame)
+            if note:
+                end, _, text = note
+                label += (f' → D{end}' if end != frame else '') + (f' · {text}' if text else '')
+            self.bookmark_menu.addAction(label, lambda checked=False, f=frame: self._jump_to_bookmark(f))
+
+        self.bookmark_menu.addSeparator()
+        self.bookmark_menu.addAction('编辑当前帧备注', lambda: self._edit_bookmark()).setEnabled(self.session is not None)
+        action = self.bookmark_menu.addAction('保存所选区间…', lambda: self._edit_bookmark(True))
+        action.setEnabled(self._timeline_range is not None)
 
     def dragEnterEvent(self, event):
         urls = event.mimeData().urls()

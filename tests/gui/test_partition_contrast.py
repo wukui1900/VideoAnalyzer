@@ -1,4 +1,4 @@
-"""Contrast across backgrounds without widening small coding-block borders."""
+"""Black cosmetic coding-block borders at different scales and opacities."""
 import numpy as np
 import pytest
 
@@ -31,7 +31,7 @@ def render(opacity=.6,scale=1,background=None,dpr=1):
 
 @pytest.mark.parametrize('scale',[.5,1,2,8])
 @pytest.mark.parametrize('opacity',[0,.3,.6,1])
-def test_two_tones_have_no_gaps_halo_or_double_alpha(qapp,scale,opacity):
+def test_black_border_has_no_gaps_halo_or_double_alpha(qapp,scale,opacity):
     image=render(opacity,scale)
     for y in range(2,round(60*scale)):
         row=[image.pixelColor(x,y).alpha() for x in range(round(16*scale)-2,round(16*scale)+3)]
@@ -39,17 +39,15 @@ def test_two_tones_have_no_gaps_halo_or_double_alpha(qapp,scale,opacity):
         assert max(row)==round(255*opacity)
     if opacity:
         colours={image.pixelColor(round(16*scale),y).getRgb()[:3] for y in range(2,round(60*scale))}
-        assert any(g>100 and b>100 for r,g,b in colours)
-        assert any(max(r,g,b)<40 for r,g,b in colours)
+        assert colours == {(0, 0, 0)}
 
 
 @pytest.mark.parametrize('background',[0,128,255])
-def test_default_opacity_stays_visible_on_dark_mid_and_bright_picture(qapp,background):
+def test_default_opacity_blends_black_over_the_picture(qapp,background):
     from PySide6.QtGui import QColor
     image=render(background=QColor(background,background,background))
     contrast=[max(abs(c-background) for c in image.pixelColor(16,y).getRgb()[:3]) for y in range(2,62)]
-    assert max(contrast)>=70
-    assert np.mean(contrast)>=50
+    assert set(contrast) == {round(background * .6)}
     assert image.pixelColor(17,12)==QColor(background,background,background)
 
 
@@ -65,18 +63,17 @@ def test_dense_four_pixel_blocks_keep_their_interior_clear(qapp,scale):
                for y in range(0,24,4) for x in range(0,24,4))
 
 
-def test_subpartitions_keep_visible_gaps_and_two_contrasting_colours(qapp):
+def test_subpartitions_keep_visible_gaps_with_black_strokes(qapp):
     overlay=BlockOverlay(kind=OverlayKind.MB_PARTITION,frame_decode_order=0,opacity=.6,
         legend=OverlayLegend(title_zh='test'),primitives=(BorderPath(points=((16,0),(16,64)),
             rgba=palette.SUBPARTITION_BORDER_COLOR,dashed=True),))
     image=render_overlays([overlay],32,64)
     pixels=[image.pixelColor(16,y) for y in range(1,63)]
     assert {p.alpha() for p in pixels}=={0,153}
-    assert any(p.red()>200 for p in pixels if p.alpha())
-    assert any(p.red()<40 for p in pixels if p.alpha())
+    assert {p.getRgb()[:3] for p in pixels if p.alpha()} == {(0, 0, 0)}
 
 
-def test_native_pixel_export_uses_the_same_contrast_pattern(qapp):
+def test_native_pixel_export_uses_the_same_black_border(qapp):
     from video_analyzer.export.png_export import compose
     from video_analyzer.models.frame import DecodedFrame
     frame=DecodedFrame(decode_order=0,width=32,height=64,bit_depth=8,pixel_format='gray',
@@ -84,8 +81,7 @@ def test_native_pixel_export_uses_the_same_contrast_pattern(qapp):
     overlay=build_overlay(OverlayKind.MB_PARTITION,data(),opacity=1)
     rgb=compose(frame,[overlay])
     for y in range(1,63):
-        expected=palette.PARTITION_BORDER_COLOR if y%8<6 else palette.PARTITION_DARK_COLOR
-        assert tuple(rgb[y,16])==expected[:3]
+        assert tuple(rgb[y,16]) == (0, 0, 0)
     assert np.array_equal(rgb[12,17],rgb[12,18])
 
 

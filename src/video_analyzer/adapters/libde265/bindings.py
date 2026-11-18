@@ -75,7 +75,27 @@ class Libde265:
     def __init__(self, path: Path | None = None) -> None:
         self.path, self._lib = _load(path)
         self.has_qp_export = hasattr(self._lib, "de265_internals_get_QP_info")
+        self.has_dpb_export = hasattr(self._lib, "de265_internals_get_DPB_snapshot")
         _declare(self._lib, self.has_qp_export)
+
+    def dpb_snapshot(self, image):
+        fn = getattr(self._lib, 'de265_internals_get_DPB_snapshot', None)
+        if fn is None:
+            return None
+        count = fn(image, 0, None)
+        if not 1 <= count <= 256:
+            return None
+        data = (C.c_int * (count * 7))()
+        if fn(image, count, data) != count:
+            return None
+        from video_analyzer.models.blocks import DpbPicture
+        names = ('unused', 'short-term', 'long-term')
+        rows = [data[i:i+7] for i in range(0, len(data), 7)]
+        if any(not 0 <= row[2] < len(names) for row in rows):
+            return None
+        return tuple(DpbPicture(slot=slot, poc=poc, reference=names[state],
+                                pending_output=output, current=current, decoded=decoded, intact=intact)
+                     for slot, poc, state, output, current, decoded, intact in rows)
 
     # ---------------------------------------------------------- 版本
 
@@ -277,6 +297,10 @@ def _declare(lib: C.CDLL, has_qp: bool) -> None:
     lib.de265_internals_get_intraDir_info.restype = None
     lib.de265_internals_get_TUInfo_info.argtypes = [C.c_void_p, C.POINTER(C.c_uint8)]
     lib.de265_internals_get_TUInfo_info.restype = None
+
+    if hasattr(lib, "de265_internals_get_DPB_snapshot"):
+        lib.de265_internals_get_DPB_snapshot.argtypes = [C.c_void_p, C.c_int, C.POINTER(C.c_int)]
+        lib.de265_internals_get_DPB_snapshot.restype = C.c_int
 
     if has_qp:
         lib.de265_internals_get_QP_info.argtypes = [C.c_void_p, C.POINTER(C.c_int8)]

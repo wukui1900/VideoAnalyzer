@@ -72,7 +72,7 @@ def test_fresh_gui_entry_report_does_not_load_native_libraries_or_plots(tmp_path
     assert row['module_paths']['video_analyzer.gui.views.decode_flow'] is None
     assert row['deferred_panels_at_sample_start']=={'_syntax_host':False,'_flow_host':False}
     spans=row['startup_timing']['spans']
-    assert len([span for span in spans if span['label'].startswith('tabify:')])==11
+    assert len([span for span in spans if span['label'].startswith('tabify:')])==8
     assert {'application.construct','_build_docks'}<={span['label'] for span in spans}
     assert not {'panel:SyntaxTreePanel','panel:DecodeFlowPanel'} & {span['label'] for span in spans}
     assert type(row['checkout_dirty']) is bool

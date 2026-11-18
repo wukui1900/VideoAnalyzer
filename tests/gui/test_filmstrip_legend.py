@@ -68,6 +68,8 @@ def test_real_idle_previews_and_navigation_preserve_current_picture(window, qtbo
     image, reason = window.thumbnails._images.peek(2)
     assert image is not None and not image.isNull() and not reason
     assert window.state.current_frame == 0 and window.samples_panel.frame.decode_order == 0
+    assert window.hex_panel._context.offset == window.session.index.entry(0).byte_offset
+    assert "H264" in window.stream_summary.text()
     window.goto_frame(7)
     qtbot.waitUntil(lambda: window._displayed_frame == 7, timeout=10000)
     assert window.samples_panel.frame.decode_order == 7
@@ -101,17 +103,23 @@ def test_task_layout_preserves_session_and_exposes_expected_panels(window, key):
     expected = {'browse': window.syntax_dock, 'blocks': window.legend_dock, 'stages': window.samples_dock}[key]
     assert not expected.isHidden()
     assert window.workbench_toolbar.isVisible()
+    assert window.dockWidgetArea(window.stream_dock) == Qt.DockWidgetArea.LeftDockWidgetArea
+    for dock in (window.syntax_dock, window.hex_dock):
+        assert window.dockWidgetArea(dock) == Qt.DockWidgetArea.BottomDockWidgetArea
+        assert dock.isVisible()
 
 
-def test_filmstrip_layout_and_mode_restore_from_workspace(window, qtbot, tmp_path):
+@pytest.mark.parametrize('mode,width', [('structure', 14), ('preview', 104), ('size', 14)])
+def test_filmstrip_layout_and_mode_restore_from_workspace(window, qtbot, tmp_path, mode, width):
     from video_analyzer.gui.workspace import write_workspace
-    window.act_filmstrip.setChecked(True)
+    window.filmstrip_mode.setCurrentIndex(window.filmstrip_mode.findData(mode))
     window.apply_layout_preset('browse')
     path = tmp_path / 'filmstrip.vawork'
     write_workspace(path, window.workspace_snapshot())
-    window.act_filmstrip.setChecked(False)
+    window._set_filmstrip_view('structure' if mode == 'size' else 'size')
     window.load_workspace(path)
     qtbot.waitUntil(lambda: window._displayed_frame == 0 and not window.runner.busy, timeout=20000)
-    assert window.act_filmstrip.isChecked()
-    assert window.thumbnails.cell_width == 104
+    assert window.act_filmstrip.isChecked() == (mode == 'preview')
+    assert window.thumbnails.mode == mode
+    assert window.thumbnails.cell_width == width
     assert window.dockWidgetArea(window.thumb_dock) == Qt.DockWidgetArea.TopDockWidgetArea
